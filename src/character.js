@@ -189,6 +189,9 @@ const LEG = curve([
 /** World speed that makes the planted foot stand still, exactly as in the video. */
 export const RUN_SPEED = .154 * CYCLE / RUN_CYCLE_SECONDS;
 
+/** Phases where the right and the left boot land. */
+export const FOOTFALLS = [4 / CYCLE, 4 / CYCLE + .5];
+
 const legAt = (ph) => LEG((((ph % 1) + 1) % 1) * CYCLE);
 /** Ankle height that puts the lowest point of a pitched boot `lift` above the ground. */
 const ankleY = (deg, lift) => {

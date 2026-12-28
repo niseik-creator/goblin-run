@@ -7,7 +7,7 @@ const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness
 export function makeStudio() {
   const g = new THREE.Group(), s = new THREE.Mesh(new THREE.BoxGeometry(24, .4, 24), std(0xffffff));
   s.position.y = -.2; s.receiveShadow = true; g.add(s);
-  const solids = [{ x: 0, z: 0, top: 0, hx: 12, hz: 12, yaw: 0, h: .4 }];
+  const solids = [{ x: 0, z: 0, top: 0, hx: 12, hz: 12, yaw: 0, h: .4, snd: 'stone' }];
   return { group: g, slab: s.material, solids, bound: 11.6, spawn: new THREE.Vector3(0, 0, 0), update() {} };
 }
 
@@ -27,18 +27,18 @@ export function makeCourse() {
     const cone = new THREE.ConeGeometry(r * .97, r * 1.15 + 1, 14, 5), p = cone.attributes.position;
     for (let i = 0; i < p.count; i++) if (p.getY(i) < r * .5) { const k = 1 + .16 * Math.sin(p.getX(i) * 5 + p.getY(i) * 3) ; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
     const c = add(cone, M.dirt, x, y - .5 - (r * 1.15 + 1) / 2, z); c.rotation.x = Math.PI; c.castShadow = false;
-    solids.push({ x, z, r, top: y, h: 1.5 });
+    solids.push({ x, z, r, top: y, h: 1.5, snd: mat === M.stone ? 'stone' : 'grass' });
   };
   const slab = (x, y, z, w, l, yaw = 0, mat = M.stone, h = .5) => {
     const m = add(new THREE.BoxGeometry(w, h, l), mat, x, y - h / 2, z); m.rotation.y = yaw;
-    const s = { x, z, top: y, hx: w / 2, hz: l / 2, yaw, h, mesh: m }; solids.push(s); return s;
+    const s = { x, z, top: y, hx: w / 2, hz: l / 2, yaw, h, mesh: m, snd: mat === M.wood ? 'wood' : 'stone' }; solids.push(s); return s;
   };
   const bridge = (x0, z0, x1, z1, y, w = 2) => {
     const l = Math.hypot(x1 - x0, z1 - z0), yaw = Math.atan2(x1 - x0, z1 - z0), n = Math.round(l / .42);
     const o = new THREE.Group(); o.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); o.rotation.y = yaw; group.add(o);
     for (let i = 0; i < n; i++) { const p = add(new THREE.BoxGeometry(w, .12, .36), i % 2 ? M.wood : M.wood2, 0, -.035, (i + .5) / n * l - l / 2, o); p.rotation.y = (rnd() - .5) * .05; }
     for (const s of [-1, 1]) { for (const z of [-l / 2, 0, l / 2]) add(new THREE.CylinderGeometry(.08, .1, .9, 8), M.wood2, s * w / 2, .38, z, o); add(new THREE.BoxGeometry(.06, .06, l), M.wood, s * w / 2, .68, 0, o); }
-    solids.push({ x: o.position.x, z: o.position.z, top: y, hx: w / 2 + .1, hz: l / 2 + .1, yaw, h: .3 });
+    solids.push({ x: o.position.x, z: o.position.z, top: y, hx: w / 2 + .1, hz: l / 2 + .1, yaw, h: .3, snd: 'wood' });
   };
   const tree = (x, y, z, k = 1, mat = M.leaf) => {
     add(new THREE.CylinderGeometry(.13 * k, .2 * k, 1.2 * k, 8), M.wood2, x, y + .6 * k, z);
