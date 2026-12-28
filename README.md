@@ -15,3 +15,7 @@ npm install
 npm run dev
 npm run build   # dist/ udgives på gh-pages-branchen
 ```
+
+## Figurens mål
+
+`src/figure.json` indeholder kroppens og løbets mål. De er tilpasset automatisk ved at sammenligne figuren pixel for pixel med referencevideoen (`tools/fit.mjs`, `tools/fit.html`).

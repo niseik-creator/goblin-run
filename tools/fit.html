@@ -1,0 +1,76 @@
+<!doctype html><meta charset="utf-8"><script type="module">
+// Fits src/figure.json to segmented reference frames (see tools/fit.mjs). Every pixel is one of six material classes.
+import * as THREE from 'three';
+import { Goblin, FIG } from '/src/character.js';
+const COLS = 9, ID = { hat: 1, brim: 1, cloth: 1, skin: 2, scarf: 3, leather: 4, boot: 4, sole: 4, face: 5, eye: 5 };
+let T, W, H, F, r, rt, scene, cam, g, mats, buf, tgt;
+const views = () => F.map((f) => f.view);
+window.setup = (targets, saved) => {
+  T = targets; ({ W, H } = T); F = T.frames; const rows = Math.ceil(F.length / COLS);
+  r = new THREE.WebGLRenderer(); r.autoClear = false; r.toneMapping = THREE.NoToneMapping;
+  rt = new THREE.WebGLRenderTarget(COLS * W, rows * H, { samples: 0 }); buf = new Uint8Array(COLS * W * rows * H * 4); tgt = new Uint8Array(COLS * W * rows * H);
+  scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(); cam.matrixAutoUpdate = true; mats = { setTextured() {} };
+  for (const k in ID) mats[k] = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: '#include <skinning_pars_vertex>\nvoid main(){\n#include <skinbase_vertex>\n#include <begin_vertex>\n#include <skinning_vertex>\ngl_Position=projectionMatrix*modelViewMatrix*vec4(transformed,1.);}', fragmentShader: `void main(){gl_FragColor=vec4(${(ID[k] * 40 / 255).toFixed(5)},0.,0.,1.);}` });
+  F.forEach((f, i) => { const d = Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0)), cx = (i % COLS) * W, cy = Math.floor(i / COLS) * H;
+    for (let y = 0; y < H; y++) tgt.set(d.subarray((H - 1 - y) * W, (H - y) * W), (cy + y) * COLS * W + cx);
+    const n = f.n; f.view = saved?.[i] ?? [n < 60 || n === 400 ? 0 : n < 90 ? 5 : n < 170 ? 95 : n < 195 ? 180 : 265, 22, 100, 0, 0]; // heading, camera pitch, px per unit, dx, dy
+    f.w = n === 0 ? 5 : n === 400 ? 3 : 1; });
+  rebuild();
+};
+function rebuild() { if (g) { scene.remove(g); g.traverse((o) => o.isSkinnedMesh && (o.geometry.dispose(), o.skeleton.dispose())); } g = new Goblin(mats); scene.add(g); g.traverse((o) => { o.frustumCulled = false; }); }
+const D = Math.PI / 180, look = new THREE.Vector3(0, 1.15, 0), per = [];
+function evaluate() {
+  r.setRenderTarget(rt); rt.scissorTest = false; r.setClearColor(0, 1); r.clear();
+  F.forEach((f, i) => {
+    const [h, p, s, dx, dy] = f.view, dist = 8.7; g.rotation.y = h * D; g.apply(g.pose(f.run ? ((((f.n - 154) / 20 + (FIG.run.phase || 0)) % 1) + 1) % 1 : -1));
+    cam.position.set(0, look.y + Math.sin(p * D) * dist, Math.cos(p * D) * dist); cam.lookAt(look); cam.updateMatrixWorld();
+    const k = 2 * dist * s; cam.projectionMatrix.set(k / W, 0, -2 * dx / W, 0, 0, k / H, -2 * dy / H, 0, 0, 0, -1.02, -.2, 0, 0, -1, 0); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    rt.viewport.set((i % COLS) * W, Math.floor(i / COLS) * H, W, H); r.setRenderTarget(rt); r.render(scene, cam);
+  });
+  rt.viewport.set(0, 0, rt.width, rt.height); r.readRenderTargetPixels(rt, 0, 0, rt.width, rt.height, buf);
+  let sum = 0;
+  F.forEach((f, i) => { let e = 0; const x0 = (i % COLS) * W, y0 = Math.floor(i / COLS) * H;
+    for (let y = y0; y < y0 + H; y++) for (let q = y * rt.width + x0, z = q + W; q < z; q++) if (((buf[q * 4] + 20) / 40 | 0) !== tgt[q]) e++;
+    per[i] = e; sum += e * f.w; });
+  return sum;
+}
+window.evaluate = evaluate; window.per = () => per.slice(); window.fig = () => ({ fig: FIG, views: views() });
+window.pixels = () => { evaluate(); let s = ''; for (let i = 0; i < buf.length; i += 4) s += String.fromCharCode((buf[i] + 20) / 40 | 0); return { w: rt.width, h: rt.height, data: btoa(s) }; };
+const VS = [6, 3, 4, 4, 4].map((s) => F ? s : s); let vstep;
+window.fitViews = (n) => { // every frame is independent, so all of them are tried in the same render
+  vstep ||= F.map(() => VS.slice()); evaluate(); let best = per.slice();
+  for (let it = 0; it < n; it++) for (const k of [3, 4, 2, 0, 1]) for (const dir of [1, -1]) {
+    F.forEach((f, i) => { f.view[k] += dir * vstep[i][k]; }); evaluate();
+    F.forEach((f, i) => { if (per[i] < best[i]) best[i] = per[i]; else { f.view[k] -= dir * vstep[i][k]; if (dir < 0) vstep[i][k] = Math.max(vstep[i][k] * .7, [.4, .3, .2, .25, .25][k]); } });
+  }
+  return evaluate();
+};
+/** Parameters: [object, key, step, needs rebuild, lower, upper] */
+const P = {
+  run: () => Object.keys(FIG.run).map((k) => [FIG.run, k, /Lag|phase/.test(k) ? .025 : /^(bob|bob0|feet|stride|legZ|hipZ|sway|lean)$/.test(k) ? .012 : 4, 0]).concat([[FIG.run, 'phase', .01, 0]]),
+  leg: () => FIG.leg.slice(1, 21).flatMap((row) => [...(row[0] >= 4 && row[0] <= 8 ? [] : [[row, 1, .03, 0]]), [row, 2, 6, 0], ...(row[0] >= 4 && row[0] <= 8 ? [] : [[row, 3, .025, 0, 0, .35]])]),
+  idle: () => Object.keys(FIG.idle).map((k) => [FIG.idle, k, /feet|lean/.test(k) ? .012 : 4, 0]),
+  shape: () => Object.keys(FIG.shape).map((k) => [FIG.shape, k, /boot|fist|hand$/.test(k) ? .06 : k === 'earYaw' ? 8 : k === 'brimPow' ? .2 : k === 'brimTilt' ? .04 : .015, 1]),
+  table: () => [...FIG.hat.flatMap((q) => [[q, 1, .02, 1], [q, 2, .02, 1], [q, 3, .012, 1]]), ...FIG.ear.slice(0, -1).map((q) => [q, 1, .012, 1]), ...FIG.tunic.slice(2).flatMap((q) => [[q, 1, .012, 1], [q, 2, .012, 1]]), ...FIG.arm.slice(1, 6).map((q) => [q, 1, .008, 1]), ...FIG.sleeve.map((q) => [q, 1, .01, 1])],
+};
+const steps = {}, start = {};
+const tie = () => { const L = FIG.leg, a = L.find((q) => q[0] === 0), b = L.find((q) => q[0] === 1), z = L.find((q) => q[0] === 19); for (let k = 1; k < 4; k++) { L[0][k] = z[k]; L[L.length - 2][k] = a[k]; L[L.length - 1][k] = b[k]; } };
+window.fit = (group, seconds, scale) => {
+  FIG.run.phase ??= 0; const list = P[group](), st = list.map((p) => p[2] * (scale || 1)), s0 = start[group] ||= list.map(([o, k]) => o[k]), end = performance.now() + seconds * 1000;
+  const reg = () => { let q = 0; list.forEach(([o, k, s], i) => { q += ((o[k] - s0[i]) / s) ** 2; }); 
+    // Neighbouring points of a table must move together, otherwise the surface or the motion gets lumpy
+    const T = group === 'leg' ? [FIG.leg.slice(1, 21)] : group === 'table' ? [FIG.hat, FIG.ear, FIG.tunic, FIG.arm, FIG.sleeve] : [];
+    if (T.length) { const at = new Map(list.map(([o, k, s], i) => [o, {}])); list.forEach(([o, k, s], i) => { at.get(o)[k] = (o[k] - s0[i]) / s; });
+      for (const t of T) for (let i = 0; i < t.length; i++) for (const k of [1, 2, 3]) { const d = (j) => at.get(t[Math.min(t.length - 1, Math.max(0, j))])?.[k]; const a = d(i - 1), b = d(i), c = d(i + 1); if (b !== undefined) q += 14 * (2 * b - (a ?? b) - (c ?? b)) ** 2; } }
+    return q * 3; };
+  const run = () => { if (group === 'leg') tie(); if (list[0][3]) rebuild(); return evaluate() + reg(); };
+  let best = run(), first = best, n = 0;
+  for (let sweep = 0; performance.now() < end; sweep++) for (let i = 0; i < list.length && performance.now() < end; i++) {
+    const [o, k, s, , lo = -1e9, hi = 1e9] = list[i]; if (st[i] < s * .06) continue; const v = o[k]; let ok = false;
+    for (const dir of [1, -1]) { o[k] = Math.min(hi, Math.max(lo, v + dir * st[i])); n++; const e = run(); if (e < best) { best = e; ok = true; st[i] *= dir * 1.25; st[i] = Math.abs(st[i]); break; } o[k] = v; }
+    if (!ok) st[i] *= .55;
+  }
+  run(); return { group, first: Math.round(first), best: Math.round(best), evals: n, live: st.filter((x, i) => x >= list[i][2] * .06).length };
+};
+window.ready = true;
+</script>

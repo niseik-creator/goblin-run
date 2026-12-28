@@ -36,10 +36,13 @@ function hud() { $('gems').textContent = `◆ ${got}/${worlds.course.gems.length
 function respawn(at = world.spawn) { pos.copy(at); vel.set(0, 0, 0); grounded = true; carrier = null; }
 function restart() { clock = 0; got = 0; won = playing = false; for (const g of worlds.course.gems) { g.taken = false; g.mesh.visible = true; } safe.copy(world.spawn); hud(); }
 const JUMP = 8.7;
-// Marks the landing spot while jumping
-const spot = new THREE.Mesh(new THREE.RingGeometry(.26, .4, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .75, depthWrite: false }));
-const spotFill = new THREE.Mesh(new THREE.CircleGeometry(.4, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x1a1030, transparent: true, opacity: .38, depthWrite: false }));
-spot.add(spotFill); spot.visible = false; scene.add(spot); let under = -Infinity;
+// Soft contact shadow straight below him while jumping: shows where he lands
+const spot = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, uniforms: { a: { value: 0 } },
+  vertexShader: 'varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: 'uniform float a;varying vec2 u;void main(){float d=1.-smoothstep(0.,1.,length(u));gl_FragColor=vec4(.05,.04,.1,a*d*d*(3.-2.*d));}',
+}));
+spot.renderOrder = 1; spot.visible = false; scene.add(spot); let under = -Infinity;
 const safe = new THREE.Vector3();
 function setMode(m) {
   mode = m; world = worlds[m]; const L = LOOK[m];
@@ -77,7 +80,8 @@ function step(dt) {
   const dx = (inp.x * Math.cos(yaw) - inp.y * Math.sin(yaw)), dz = (-inp.x * Math.sin(yaw) - inp.y * Math.cos(yaw));
   if (!stun) {
     const k = 1 - Math.exp(-dt * (grounded ? 13 : 9));
-    vel.x += (dx * RUN_SPEED - vel.x) * k; vel.z += (dz * RUN_SPEED - vel.z) * k;
+    const top = RUN_SPEED * (mode === 'course' ? 1.2 : 1); // a touch quicker on the course, so that jumps carry
+    vel.x += (dx * top - vel.x) * k; vel.z += (dz * top - vel.z) * k;
   }
   if (mag > .05) { let d = Math.atan2(dx, dz) - heading; d = Math.atan2(Math.sin(d), Math.cos(d)); heading += d * (1 - Math.exp(-dt * 11)); }
 
@@ -140,7 +144,8 @@ function show(dt, snap) {
     const b = goblin.phase + (goblin.phase < a ? 1 : 0);
     if (grounded && speed > .15) for (const f of FOOTFALLS) if ((f > a && f <= b) || (f + 1 > a && f + 1 <= b)) audio.play('step', carrier?.snd, Math.min(1, speed));
   }
-  spot.visible = !grounded && under > -50 && pos.y - under > .25; if (spot.visible) spot.position.set(pos.x, under + .04, pos.z);
+  const gap = pos.y - under; spot.visible = !grounded && under > -50 && gap > .02;
+  if (spot.visible) { const k = Math.min(1, gap / 3); spot.position.set(pos.x, under + .03, pos.z); spot.scale.setScalar(1.75 - .55 * k); spot.material.uniforms.a.value = Math.min(1, gap / .35) * (.72 - .3 * k); }
   frameCamera(dt, snap); renderer.render(scene, camera);
 }
 let last = performance.now(), acc = 0; const H = 1 / 120;
