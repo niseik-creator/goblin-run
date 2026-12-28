@@ -122,3 +122,11 @@ export const capsule = (x, y, z, a, b, ra, rb = ra) => {
   const h = clamp((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz));
   return Math.hypot(px - bx * h, py - by * h, pz - bz * h) - lerp(ra, rb, h);
 };
+
+/** Re-spaces v by arc length along the first column, so that textures are not stretched. */
+export function arcUV(g, nu) {
+  const p = g.attributes.position, uv = g.attributes.uv, w = nu + 1, rows = p.count / w, acc = [0];
+  for (let j = 1; j < rows; j++) acc.push(acc[j - 1] + Math.hypot(p.getX(j * w) - p.getX(j * w - w), p.getY(j * w) - p.getY(j * w - w), p.getZ(j * w) - p.getZ(j * w - w)));
+  for (let j = 0; j < rows; j++) for (let i = 0; i < w; i++) uv.setY(j * w + i, acc[j] / acc[rows - 1]);
+  return g;
+}

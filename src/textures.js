@@ -13,26 +13,47 @@ const noise = (g, w, h, n, a, size = 1.5) => {
   for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${rnd() > .5 ? '255,255,255' : '0,0,0'},${a * rnd()})`; g.fillRect(rnd() * w, rnd() * h, size, size); }
 };
 
-/** Chunky knit "V" stitches, like the scarf in the reference. One tile = 4x4 stitches. */
-function knit(g, w, h, lo, hi) {
+/** Columns of paired, shingled loops, like the scarf in the reference. One tile = 4 columns x 4 rows. */
+function knit(g, w, h, lo, hi, mid = hi) {
   g.fillStyle = lo; g.fillRect(0, 0, w, h);
   const cw = w / 4, ch = h / 4;
-  for (let r = -1; r < 5; r++) for (let c = 0; c < 4; c++) for (const s of [-1, 1]) {
-    g.save(); g.translate((c + .5) * cw + s * cw * .24, (r + .5) * ch); g.rotate(s * .4);
-    const q = g.createRadialGradient(0, 0, 0, 0, 0, ch * .62);
-    q.addColorStop(0, hi); q.addColorStop(.6, hi); q.addColorStop(1, lo);
-    g.fillStyle = q; g.beginPath(); g.ellipse(0, 0, cw * .2, ch * .56, 0, 0, 7); g.fill(); g.restore();
+  for (let r = -2; r < 6; r++) for (let c = 0; c < 4; c++) for (const s of [-1, 1]) {
+    g.save(); g.translate((c + .5) * cw + s * cw * .235, (r + .5) * ch); g.rotate(s * .1);
+    const q = g.createLinearGradient(0, -ch * .7, 0, ch * .6);   // every loop is highest where it covers the next one
+    q.addColorStop(0, lo); q.addColorStop(.18, mid); q.addColorStop(.8, hi); q.addColorStop(1, hi);
+    g.fillStyle = q; g.beginPath(); g.ellipse(0, 0, cw * .19, ch * .7, 0, 0, 7); g.fill(); g.restore();
   }
+}
+/** Fibres of felt: lots of short, soft, curved strokes. */
+function fibres(g, w, h, n, len, width, a) {
+  g.fillStyle = '#808080'; g.fillRect(0, 0, w, h); g.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const x = rnd() * w, y = rnd() * h, t = rnd() * 6.3, k = rnd() - .5; g.strokeStyle = `rgba(${rnd() > .5 ? '255,255,255' : '0,0,0'},${a * (.4 + rnd() * .6)})`; g.lineWidth = width * (.6 + rnd() * .8);
+    for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { if (x + ox < -40 || x + ox > w + 40 || y + oy < -40 || y + oy > h + 40) continue; g.beginPath(); g.moveTo(x + ox, y + oy); g.quadraticCurveTo(x + ox + Math.cos(t) * len * .5, y + oy + Math.sin(t) * len * .5, x + ox + Math.cos(t + k) * len, y + oy + Math.sin(t + k) * len); g.stroke(); }
+  }
+}
+/** Wrinkled leather: plates separated by fine creases. */
+function hide(g, w, h) {
+  g.fillStyle = '#a0a0a0'; g.fillRect(0, 0, w, h); const P = [];
+  for (let i = 0; i < 260; i++) P.push([rnd() * w, rnd() * h, rnd() * 40]);
+  const im = g.getImageData(0, 0, w, h), d = im.data;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let a = 1e9, b = 1e9, c = 0;
+    for (const p of P) { let dx = Math.abs(p[0] - x), dy = Math.abs(p[1] - y); if (dx > w / 2) dx = w - dx; if (dy > h / 2) dy = h - dy; const q = dx * dx + dy * dy; if (q < a) { b = a; a = q; c = p[2]; } else if (q < b) b = q; }
+    const e = Math.min(1, (Math.sqrt(b) - Math.sqrt(a)) / 5), i = (y * w + x) * 4; d[i] = d[i + 1] = d[i + 2] = 70 + e * 120 + c;
+  }
+  g.putImageData(im, 0, 0);
 }
 
 export function makeTextures() {
   const B = { srgb: false };
-  const felt = (r) => canvas(256, 256, (g, w, h) => { g.fillStyle = '#808080'; g.fillRect(0, 0, w, h); noise(g, w, h, 9000, .35, 3); }, { ...B, repeat: r });
+  const felt = (r) => canvas(256, 256, (g, w, h) => fibres(g, w, h, 2600, 11, 4.5, .5), { ...B, repeat: r });
   return {
     // Always on: these are visible in the video
-    knitBump: canvas(256, 256, (g, w, h) => knit(g, w, h, '#505050', '#f4f4f4'), { ...B, repeat: [11, 4.3] }),
-    knitMap: canvas(256, 256, (g, w, h) => knit(g, w, h, '#b9b9b9', '#ffffff'), { repeat: [11, 4.3] }),
-    feltBump: felt([5, 4]),
+    knitBump: canvas(256, 256, (g, w, h) => knit(g, w, h, '#303030', '#e8e8e8', '#a8a8a8'), { ...B, repeat: [5.5, 5.4] }),
+    knitMap: canvas(256, 256, (g, w, h) => knit(g, w, h, '#c6c6c6', '#ffffff'), { repeat: [5.5, 5.4] }),
+    feltBump: felt([9, 9]), brimBump: felt([18, 6]), clothBump: felt([8, 5]),
+    hideBump: canvas(128, 128, hide, { ...B, repeat: [7, 2] }),
 
     // Texture mode
     hatMap: canvas(1024, 1024, (g, w, h) => {
@@ -75,6 +96,6 @@ export function makeTextures() {
       for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(0,40,110,${.2 + rnd() * .3})`; g.beginPath(); g.arc(rnd() * w, rnd() * h, 1.5 + rnd() * 3, 0, 7); g.fill(); }
       noise(g, w, h, 6000, .1, 2);
     }),
-    scarfMap: canvas(256, 256, (g, w, h) => { knit(g, w, h, '#7a7a7a', '#ffffff'); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#ffd98a'; g.fillRect(0, h / 2, w, h / 4); }, { repeat: [11, 4.3] }),
+    scarfMap: canvas(256, 256, (g, w, h) => { knit(g, w, h, '#7a7a7a', '#ffffff'); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#ffd98a'; g.fillRect(0, h / 2, w, h / 4); }, { repeat: [5.5, 5.4] }),
   };
 }

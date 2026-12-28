@@ -22,7 +22,7 @@ const gradient = (stops) => {
 const goblin = new Goblin(); scene.add(goblin);
 const worlds = { studio: makeStudio(), course: makeCourse() };
 const LOOK = {
-  studio: { bg: gradient([[0, '#5d5b5c'], [.3, '#5e5853'], [1, '#57504a']]), sky: 0xced6e6, ground: 0x7b625c, hemi: 1.85, sun: 0xfff1e4, power: 1.95, slab: 0x918a89, shadow: 5 },
+  studio: { bg: gradient([[0, '#5d5b5c'], [.3, '#5e5853'], [1, '#57504a']]), sky: 0xced6e6, ground: 0x7b625c, hemi: 2.1, sun: 0xfff1e4, power: 2.35, slab: 0x918a89, shadow: 5 },
   course: { bg: gradient([[0, '#3f8fd8'], [.55, '#a9dcf5'], [1, '#fdeccb']]), sky: 0xdcefff, ground: 0x8a7a60, hemi: 1.75, sun: 0xfff0d2, power: 2.3, shadow: 9 },
 };
 const controls = makeControls(), audio = makeAudio();
@@ -127,7 +127,7 @@ function frameCamera(dt, snap) {
   const yaw = controls.yaw;
   camera.position.set(camAt.x + Math.sin(yaw) * C.d * far, camAt.y + C.h * far, camAt.z + Math.cos(yaw) * C.d * far);
   camera.lookAt(camAt.x, camAt.y + C.look, camAt.z);
-  sun.target.position.copy(pos); sun.position.set(pos.x + 8, pos.y + 11, pos.z + 5.2);
+  sun.target.position.copy(pos); sun.position.set(pos.x + 8, pos.y + 9.6, pos.z + 5.6);
 }
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 44 : 39; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize(); setMode(location.hash === '#bane' ? 'course' : 'studio'); if (location.hash !== '#bane') toast('Styr med joysticket', 2600);
