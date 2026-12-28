@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Goblin, RUN_SPEED } from './character.js';
+import { Goblin, RUN_SPEED, FOOTFALLS } from './character.js';
 import { makeStudio, makeCourse } from './world.js';
 import { makeControls } from './controls.js';
 import { makeAudio } from './audio.js';
@@ -35,6 +35,11 @@ function hud() { $('gems').textContent = `◆ ${got}/${worlds.course.gems.length
 
 function respawn(at = world.spawn) { pos.copy(at); vel.set(0, 0, 0); grounded = true; carrier = null; }
 function restart() { clock = 0; got = 0; won = playing = false; for (const g of worlds.course.gems) { g.taken = false; g.mesh.visible = true; } safe.copy(world.spawn); hud(); }
+const JUMP = 8.7;
+// Marks the landing spot while jumping
+const spot = new THREE.Mesh(new THREE.RingGeometry(.26, .4, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .75, depthWrite: false }));
+const spotFill = new THREE.Mesh(new THREE.CircleGeometry(.4, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x1a1030, transparent: true, opacity: .38, depthWrite: false }));
+spot.add(spotFill); spot.visible = false; scene.add(spot); let under = -Infinity;
 const safe = new THREE.Vector3();
 function setMode(m) {
   mode = m; world = worlds[m]; const L = LOOK[m];
@@ -47,12 +52,12 @@ function setMode(m) {
   heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; respawn(); restart(); camAt.copy(pos);
   if (m === 'course') toast('Saml krystallerne og find portalen!', 3000);
 }
-$('m-studio').onclick = () => { setMode('studio'); }; $('m-course').onclick = () => { setMode('course'); };
+$('m-studio').onclick = () => { setMode('studio'); audio.play('click'); }; $('m-course').onclick = () => { setMode('course'); audio.play('click'); };
 const showSound = () => $('snd').setAttribute('aria-pressed', !audio.muted); showSound();
-$('snd').onclick = () => { audio.setMuted(!audio.muted); showSound(); };
+$('snd').onclick = () => { audio.setMuted(!audio.muted); showSound(); audio.play('click'); };
 let textured = false;
 const setTex = (on) => { textured = on; goblin.setTextured(on); $('tex').setAttribute('aria-pressed', on); };
-$('tex').onclick = () => { setTex(!textured); };
+$('tex').onclick = () => { setTex(!textured); audio.play(textured ? 'sparkle' : 'click'); };
 
 /** Is (x,z) on this platform? Boxes may be rotated. */
 function over(s, x, z, pad = 0) {
@@ -65,13 +70,13 @@ function over(s, x, z, pad = 0) {
 function step(dt) {
   world.update(dt, time);
   const inp = controls.read(), yaw = controls.yaw; stun = Math.max(0, stun - dt);
-  if (inp.jump) { buffer = .14; inp.jump = false; }
+  if (inp.jump) { buffer = .2; inp.jump = false; }
   let mag = stun ? 0 : Math.min(1, Math.hypot(inp.x, inp.y));
   if (mag && mode === 'course' && !won) playing = true;
   if (playing) clock += dt;
   const dx = (inp.x * Math.cos(yaw) - inp.y * Math.sin(yaw)), dz = (-inp.x * Math.sin(yaw) - inp.y * Math.cos(yaw));
   if (!stun) {
-    const k = 1 - Math.exp(-dt * (grounded ? 13 : 5));
+    const k = 1 - Math.exp(-dt * (grounded ? 13 : 9));
     vel.x += (dx * RUN_SPEED - vel.x) * k; vel.z += (dz * RUN_SPEED - vel.z) * k;
   }
   if (mag > .05) { let d = Math.atan2(dx, dz) - heading; d = Math.atan2(Math.sin(d), Math.cos(d)); heading += d * (1 - Math.exp(-dt * 11)); }
@@ -80,32 +85,34 @@ function step(dt) {
   let nx = pos.x + vel.x * dt, nz = pos.z + vel.z * dt;
   // Trunks and rocks push you out, tall platform sides stop you
   for (const b of world.blocks || []) if (pos.y < b.y1 && pos.y + 1.2 > b.y0) { const ex = nx - b.x, ez = nz - b.z, l = Math.hypot(ex, ez), r = b.r + .3; if (l < r && l > 1e-4) { nx = b.x + ex / l * r; nz = b.z + ez / l * r; } }
-  const wall = (x, z) => world.solids.some((s) => pos.y < s.top - .36 && pos.y + 1.7 > s.top - s.h && over(s, x, z, .22) );
+  const wall = (x, z) => world.solids.some((s) => pos.y < s.top - (grounded ? .36 : .55) && pos.y + 1.7 > s.top - s.h && over(s, x, z, .22) );
   if (wall(nx, nz) && !wall(pos.x, pos.z)) { if (!wall(nx, pos.z)) nz = pos.z; else if (!wall(pos.x, nz)) nx = pos.x; else { nx = pos.x; nz = pos.z; } }
   if (world.bound) { nx = Math.max(-world.bound, Math.min(world.bound, nx)); nz = Math.max(-world.bound, Math.min(world.bound, nz)); }
   pos.x = nx; pos.z = nz;
 
-  buffer -= dt; coyote = grounded ? .1 : coyote - dt;
-  if (buffer > 0 && coyote > 0 && !stun) { vel.y = 7; grounded = false; coyote = buffer = 0; }
-  vel.y -= 18 * dt; const y0 = pos.y; pos.y += vel.y * dt;
+  buffer -= dt; coyote = grounded ? .16 : coyote - dt;
+  if (buffer > 0 && coyote > 0 && !stun) { vel.y = JUMP; grounded = false; coyote = buffer = 0; audio.play('jump'); }
+  vel.y -= (grounded ? 18 : Math.abs(vel.y) < 2.2 ? 12 : vel.y > 0 ? 19 : 23) * dt; // hangs a little at the top, comes down briskly
+  const y0 = pos.y; pos.y += vel.y * dt;
   let floor = -Infinity, on = null;
-  for (const s of world.solids) if (s.top > floor && over(s, pos.x, pos.z, .12) && s.top <= y0 + .36) { floor = s.top; on = s; }
+  for (const s of world.solids) if (s.top > floor && over(s, pos.x, pos.z, grounded ? .12 : .3) && s.top <= y0 + (grounded ? .36 : .55)) { floor = s.top; on = s; }
   const reach = grounded ? .36 : 0;
-  if (vel.y <= 0 && pos.y <= floor + reach) { pos.y = floor; vel.y = 0; grounded = true; carrier = on; if (!on.dz && over(on, pos.x, pos.z, -.7)) safe.copy(pos); }
+  under = floor;
+  if (vel.y <= 0 && pos.y <= floor + reach) { if (!grounded && vel.y < -2.5) audio.play('land', on.snd, Math.min(1, -vel.y / 14)); pos.y = floor; vel.y = 0; grounded = true; carrier = on; if (!on.dz && over(on, pos.x, pos.z, -.7)) safe.copy(pos); }
   else { grounded = false; carrier = null; }
 
   if (mode !== 'course') return;
-  for (const p of world.pads) if (vel.y <= 0 && Math.hypot(pos.x - p.x, pos.z - p.z) < p.r && pos.y < p.top) { vel.y = p.power; grounded = false; coyote = 0; p.t = 0; }
-  for (const g of world.gems) if (!g.taken && Math.hypot(pos.x - g.x, pos.z - g.z) < .75 && Math.abs(pos.y + .85 - g.y) < 1.2) { g.taken = true; g.mesh.visible = false; got++; navigator.vibrate?.(12); }
+  for (const p of world.pads) if (vel.y <= 0 && Math.hypot(pos.x - p.x, pos.z - p.z) < p.r && pos.y < p.top) { vel.y = p.power; grounded = false; coyote = 0; p.t = 0; audio.play('bounce'); }
+  for (const g of world.gems) if (!g.taken && Math.hypot(pos.x - g.x, pos.z - g.z) < .75 && Math.abs(pos.y + .85 - g.y) < 1.2) { g.taken = true; g.mesh.visible = false; got++; audio.play('gem'); navigator.vibrate?.(12); }
   const b = world.beam, bx = pos.x - b.x, bz = pos.z - b.z;
   if (!stun && pos.y > b.y - .1 && pos.y < b.y + .55) {
     const ax = Math.cos(b.a), az = -Math.sin(b.a), along = bx * ax + bz * az, off = bx * az - bz * ax;
-    if (Math.abs(along) < b.half && Math.abs(off) < .42) { const s = -Math.sign(along) || 1; vel.set(az * s * 6.5, 4.5, -ax * s * 6.5); grounded = false; stun = .45; navigator.vibrate?.(35); }
+    if (Math.abs(along) < b.half && Math.abs(off) < .42) { const s = -Math.sign(along) || 1; vel.set(az * s * 6.5, 4.5, -ax * s * 6.5); grounded = false; stun = .45; audio.play('hit'); navigator.vibrate?.(35); }
   }
-  if (pos.y < -9) { respawn(safe); toast('Ups! Prøv igen', 1200); }
+  if (pos.y < -9) { respawn(safe); audio.play('fall'); toast('Ups! Prøv igen', 1200); }
   const q = world.portal;
   if (!won && Math.hypot(pos.x - q.x, pos.z - q.z) < 1 && Math.abs(pos.y - q.y) < 1.5) {
-    won = true; playing = false; const n = world.gems.length;
+    won = true; playing = false; audio.play('win'); const n = world.gems.length;
     toast(got === n ? `Perfekt! Alle ${n} krystaller på ${fmt(clock)}` : `I mål på ${fmt(clock)} med ${got}/${n} krystaller`, 4500);
     setTimeout(() => { if (mode === 'course' && won) { respawn(world.spawn); restart(); heading = Math.PI; } }, 2600);
   }
@@ -127,7 +134,13 @@ addEventListener('resize', resize); resize(); setMode(location.hash === '#bane' 
 
 function show(dt, snap) {
   goblin.position.copy(pos); goblin.rotation.y = heading;
-  if (!frozen) goblin.update(dt, Math.hypot(vel.x, vel.z) / RUN_SPEED, !grounded, vel.y);
+  if (!frozen) {
+    const speed = Math.hypot(vel.x, vel.z) / RUN_SPEED, a = goblin.phase; goblin.update(dt, speed, !grounded, vel.y);
+    // The boots touch down at these two points of the run cycle
+    const b = goblin.phase + (goblin.phase < a ? 1 : 0);
+    if (grounded && speed > .15) for (const f of FOOTFALLS) if ((f > a && f <= b) || (f + 1 > a && f + 1 <= b)) audio.play('step', carrier?.snd, Math.min(1, speed));
+  }
+  spot.visible = !grounded && under > -50 && pos.y - under > .25; if (spot.visible) spot.position.set(pos.x, under + .04, pos.z);
   frameCamera(dt, snap); renderer.render(scene, camera);
 }
 let last = performance.now(), acc = 0; const H = 1 / 120;

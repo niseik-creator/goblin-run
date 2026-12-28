@@ -7,7 +7,7 @@ const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness
 export function makeStudio() {
   const g = new THREE.Group(), s = new THREE.Mesh(new THREE.BoxGeometry(24, .4, 24), std(0xffffff));
   s.position.y = -.2; s.receiveShadow = true; g.add(s);
-  const solids = [{ x: 0, z: 0, top: 0, hx: 12, hz: 12, yaw: 0, h: .4 }];
+  const solids = [{ x: 0, z: 0, top: 0, hx: 12, hz: 12, yaw: 0, h: .4, snd: 'stone' }];
   return { group: g, slab: s.material, solids, bound: 11.6, spawn: new THREE.Vector3(0, 0, 0), update() {} };
 }
 
@@ -27,18 +27,18 @@ export function makeCourse() {
     const cone = new THREE.ConeGeometry(r * .97, r * 1.15 + 1, 14, 5), p = cone.attributes.position;
     for (let i = 0; i < p.count; i++) if (p.getY(i) < r * .5) { const k = 1 + .16 * Math.sin(p.getX(i) * 5 + p.getY(i) * 3) ; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
     const c = add(cone, M.dirt, x, y - .5 - (r * 1.15 + 1) / 2, z); c.rotation.x = Math.PI; c.castShadow = false;
-    solids.push({ x, z, r, top: y, h: 1.5 });
+    solids.push({ x, z, r, top: y, h: 1.5, snd: mat === M.stone ? 'stone' : 'grass' });
   };
   const slab = (x, y, z, w, l, yaw = 0, mat = M.stone, h = .5) => {
     const m = add(new THREE.BoxGeometry(w, h, l), mat, x, y - h / 2, z); m.rotation.y = yaw;
-    const s = { x, z, top: y, hx: w / 2, hz: l / 2, yaw, h, mesh: m }; solids.push(s); return s;
+    const s = { x, z, top: y, hx: w / 2, hz: l / 2, yaw, h, mesh: m, snd: mat === M.wood ? 'wood' : 'stone' }; solids.push(s); return s;
   };
   const bridge = (x0, z0, x1, z1, y, w = 2) => {
     const l = Math.hypot(x1 - x0, z1 - z0), yaw = Math.atan2(x1 - x0, z1 - z0), n = Math.round(l / .42);
     const o = new THREE.Group(); o.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); o.rotation.y = yaw; group.add(o);
     for (let i = 0; i < n; i++) { const p = add(new THREE.BoxGeometry(w, .12, .36), i % 2 ? M.wood : M.wood2, 0, -.035, (i + .5) / n * l - l / 2, o); p.rotation.y = (rnd() - .5) * .05; }
     for (const s of [-1, 1]) { for (const z of [-l / 2, 0, l / 2]) add(new THREE.CylinderGeometry(.08, .1, .9, 8), M.wood2, s * w / 2, .38, z, o); add(new THREE.BoxGeometry(.06, .06, l), M.wood, s * w / 2, .68, 0, o); }
-    solids.push({ x: o.position.x, z: o.position.z, top: y, hx: w / 2 + .1, hz: l / 2 + .1, yaw, h: .3 });
+    solids.push({ x: o.position.x, z: o.position.z, top: y, hx: w / 2 + .1, hz: l / 2 + .1, yaw, h: .3, snd: 'wood' });
   };
   const tree = (x, y, z, k = 1, mat = M.leaf) => {
     add(new THREE.CylinderGeometry(.13 * k, .2 * k, 1.2 * k, 8), M.wood2, x, y + .6 * k, z);
@@ -61,12 +61,12 @@ export function makeCourse() {
   island(0, 0, -18.5, 6.8, M.grass2); tree(-4.6, 0, -16.8, 1.2); tree(-3.4, 0, -21.8, 1, M.leaf2); tree(3.6, 0, -15, 1.05); tree(-.8, 0, -23.6, .8); rock(1.4, 0, -19.6, .8);
   gem(-2.4, 0, -18.4); gem(0, 0, -21.6); gem(3.6, 0, -18.2);
   // 3. Stepping stones
-  for (const [x, y, z, r] of [[7.2, .25, -23.4, 1.15], [9.8, .55, -25.8, 1.1], [12.8, .9, -27.6, 1.1]]) { island(x, y, z, r, M.stone); gem(x, y, z); }
+  for (const [x, y, z, r] of [[7.2, .25, -23.4, 1.6], [10, .5, -25.9, 1.6], [13, .8, -27.7, 1.55]]) { island(x, y, z, r, M.stone); gem(x, y, z); }
   // 4. Mushroom island with a high ledge
   island(17.8, 1, -30, 4.2); tree(20.6, 1, -28.2, .9); tree(15.6, 1, -32.6, .8, M.leaf2); pad(18, 1, -32.4, 10.6);
-  slab(18, 3.6, -36.2, 3.4, 3.4, 0, M.stone, 1); gem(18, 3.6, -36.2); gem(18, 4.3, -33.4);
+  slab(18, 3.6, -36.2, 4, 3.6, 0, M.stone, 1); gem(18, 3.6, -36.2); gem(18, 4.3, -33.4);
   // 5. Moving raft
-  const raft = slab(18, 3, -41, 2.8, 2.8, 0, M.wood, .35);
+  const raft = slab(18, 3, -41, 3.6, 3.4, 0, M.wood, .35);
   // 6. Spinning beam
   island(18, 2.4, -51, 5); gem(15.2, 2.4, -51); gem(20.8, 2.4, -51); gem(18, 2.4, -53.6);
   add(new THREE.CylinderGeometry(.35, .5, 1.1, 14), M.wood2, 18, 2.95, -51); blocks.push({ x: 18, z: -51, r: .5, y0: 2.4, y1: 3.5 });
@@ -74,7 +74,7 @@ export function makeCourse() {
   // 7. Narrow bridges heading back left
   bridge(13.3, -52, 7.4, -54.6, 2.4, 1.3); gem(10.4, 2.4, -53.3); island(5.4, 2.4, -55.5, 2.4, M.grass2); bridge(4.4, -53.4, 1.2, -47.8, 2.4, 1.3); gem(2.8, 2.4, -50.6);
   // 8. Stairs up to the portal
-  slab(.2, 2.4, -46.4, 2.6, 2.6); slab(-2.6, 3, -45, 2.2, 2.2, .4); slab(-5.2, 3.7, -43.2, 2.1, 2.1, -.3); slab(-7.6, 4.4, -40.8, 2, 2, .5); gem(-2.6, 3, -45); gem(-5.2, 3.7, -43.2); gem(-7.6, 4.4, -40.8);
+  slab(.2, 2.4, -46.4, 3, 3); slab(-2.9, 3, -45, 2.8, 2.8, .4); slab(-5.7, 3.7, -43, 2.8, 2.8, -.3); slab(-8, 4.4, -40.5, 2.7, 2.7, .5); gem(-2.9, 3, -45); gem(-5.7, 3.7, -43); gem(-8, 4.4, -40.5);
   island(-10, 4.9, -35.6, 4.2); tree(-13, 4.9, -34.2, .9); tree(-6.9, 4.9, -34.6, .8, M.leaf2);
   const portal = new THREE.Group(); portal.position.set(-11.2, 6.35, -37.6); portal.rotation.y = .25; group.add(portal);
   add(new THREE.TorusGeometry(1.35, .24, 14, 40), M.stone, 0, 0, 0, portal);

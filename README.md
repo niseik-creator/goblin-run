@@ -6,7 +6,7 @@ Et lille mobilspil i three.js. Figuren, løbecyklussen (40 frames ved 60 fps) og
 - **Bane**: svævende øer med krystaller, hoppesvamp, flåde, roterende bom og portal
 - **Tekstur**: slår teksturer på figuren til og fra
 
-Baggrundsmusikken og fuglekvidderet laves i `src/audio.js` med Web Audio.
+Musikken er en original melodi, renderet af `tools/music.py` med samples fra FluidR3 GM (Frank Wen, via [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts), CC BY 3.0). Spillelydene laves i `src/audio.js`.
 
 Styring: gennemsigtigt joystick og hop-knap. Træk på resten af skærmen for at dreje kameraet. På computer: WASD/piletaster og mellemrum.
 

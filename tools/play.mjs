@@ -24,12 +24,12 @@ console.log(await p.evaluate(() => {
       if (g.state().won) return true;
     } log.push([x, z, n > max ? 'TIMEOUT' : 'ok', +g.pos.x.toFixed(1), +g.pos.y.toFixed(1), +g.pos.z.toFixed(1)]); return n <= max; };
   const wait = (f) => { inp.x = inp.y = 0; let n = 0; while (!f() && n++ < 3000) g.tick(1); };
-  go(0, -3.2); go(0, -14); go(2.6, -19); go(5.6, -21.6); go(7.2, -23.4, { jumpAt: 2.2 }); go(9.8, -25.8, { jumpAt: 3 }); go(12.8, -27.6, { jumpAt: 3 }); go(15.6, -29.3, { jumpAt: 3 });
+  go(0, -3.2); go(0, -14); go(2.6, -19); go(5.6, -21.6); go(7.2, -23.4, { jumpAt: 2.2 }); go(10, -25.9, { jumpAt: 3 }); go(13, -27.7, { jumpAt: 3 }); go(15.6, -29.3, { jumpAt: 3 });
   go(18, -30.4); go(18, -36, { max: 600 }); go(18, -37.3, { r: .15 });
   wait(() => raft.z > -40.5 && raft.dz > 0); go(18, -40.3, { jumpAt: 2.9, r: .8 }); wait(() => raft.z < -43.9 && raft.dz < 0);
   go(18, -47.2, { jumpAt: 3.2, r: .4 }); log.push(['beam', g.state().grounded]);
   for (const [x, z] of [[15.2, -48], [13.8, -51.8], [7.4, -54.6], [5.2, -55], [4.4, -53.4], [1.2, -47.8], [.2, -46.4]]) go(x, z);
-  go(-2.6, -45, { jumpAt: 2.6 }); go(-5.2, -43.2, { jumpAt: 2.8 }); go(-7.6, -40.8, { jumpAt: 3 }); go(-8.6, -37.6, { jumpAt: 3 }); const done = go(-11.2, -37.4, { r: .1 });
+  go(-2.9, -45, { jumpAt: 2.6 }); go(-5.7, -43, { jumpAt: 2.8 }); go(-8, -40.5, { jumpAt: 3 }); go(-8.6, -37.6, { jumpAt: 3 }); const done = go(-11.2, -37.4, { r: .1 });
   return JSON.stringify({ done, state: g.state(), log });
 }));
 await snap('m6'); await b.close();
