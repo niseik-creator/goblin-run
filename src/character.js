@@ -25,7 +25,7 @@ function materials() {
     scarf: m(0x57921f, { bumpMap: T.knitBump, map: T.knitMap, bumpScale: 2, roughness: .95 }),
     leather: m(0x6d381f, { bumpMap: T.hideBump, bumpScale: 1.1, roughness: .6 }),
     boot: m(0x4b2924, { roughness: .55 }),
-    sole: m(0x91502f, { roughness: .65 }),
+    sole: m(0x7d4122, { roughness: .65 }),
     face: m(0x070707, { roughness: 1 }),
     eye: new THREE.MeshBasicMaterial({ color: 0xffe36b }),
   };
@@ -71,7 +71,7 @@ function brimGeometry() {
     const th = u * TAU, top = v < .5, q = top ? v * 2 : (1 - v) * 2;
     const t = sin(q * PI / 2), r = lerp(.27, G.brimR, t);
     const side = sin(th) * sin(th), drop = lerp(G.brimFront, G.brimSide, side) * pow(t, G.brimPow);
-    const lip = T * (top ? 1 : -1) * sqrt(Math.max(0, 1 - pow(t, 13))) * lerp(.7, 1.12, pow(t, 3));
+    const lip = T * (top ? 1 : -1) * sqrt(Math.max(0, 1 - pow(t, 14))) * lerp(.62, 1.75, pow(t, 4));
     return [sin(th) * r, G.brimY - drop + lip + cos(th) * r * G.brimTilt, cos(th) * r * G.brimLen + G.brimZ];
   });
 }
@@ -89,9 +89,9 @@ function bandGeometry() {
 function scarfGeometry() {
   return surface(96, 36, (u, v) => {
     const th = u * TAU, a = v * TAU, f = (cos(th) + 1) / 2; // f: 1 in front, 0 at the back
-    const ca = sign(cos(a)) * pow(abs(cos(a)), .55), sa = sign(sin(a)) * pow(abs(sin(a)), .6);
+    const ca = sign(cos(a)) * pow(abs(cos(a)), .42), sa = sign(sin(a)) * pow(abs(sin(a)), .46);
     const hh = lerp(G.scarfHB, G.scarfHF, pow(f, .8)), cy = lerp(G.scarfYB, G.scarfYF, f), th2 = G.scarfT;
-    const r = G.scarfR + ca * th2 - G.scarfTaper * pow(Math.max(0, -sa), 2.2) - .008 * Math.max(0, sa);
+    const r = G.scarfR + ca * th2 - G.scarfTaper * pow(Math.max(0, -sa), 4) - .008 * Math.max(0, sa);
     return [sin(th) * r, cy + sa * hh, cos(th) * r * .98 + .012 + (sa < 0 ? sa * .02 * f : 0)];
   });
 }
@@ -127,22 +127,13 @@ function sleeveGeometry() {
   });
 }
 
-const UP = () => G.upper, FORE = .22;
-const ARM = curve(FIG.arm);
-function armGeometry() {
-  const L = UP() + FORE;
-  return chainSkin(surface(24, 34, (u, v) => {
-    const th = u * TAU, r = ARM(v)[0];
-    return [sin(th) * r, -v * L, cos(th) * r * 1.04];
-  }), (x, y) => smooth(-UP() + .05, -UP() - .05, y));
-}
-
+const UP = () => G.upper, FORE = .20;
 function earGeometry() {
   const L = G.earL, W = curve(FIG.ear);
   return chainSkin(surface(36, 36, (u, v) => {
     const th = u * TAU, w = W(v)[0], c = cos(th), s = sin(th), t = lerp(G.earT, .030, v) * sqrt(Math.min(1, (1 - v) / .05 + .02));
-    let z = s * t * sqrt(Math.min(1, v / .02 + .3));
-    if (s > 0) z -= .098 * smooth(.04, .26, v) * smooth(.94, .5, v) * smooth(.62, 0, abs(c - .3));   // hollow inside of the ear
+    let z = s * t;
+    if (s > 0) z -= G.earFold * Math.exp(-(((c - .30) / .30) ** 2)) * smooth(0, .16, v) * smooth(.92, .55, v) + t * .30 * smooth(.3, .9, c);
     return [c * w + .035 * sin(v * PI), v * L, z + .035 * c * c * (w / .128) + .05 * v * v];
   }), (x, y) => smooth(.17, .42, y));
 }
@@ -157,44 +148,45 @@ const outline = (th, grow) => { // superellipse-ish foot outline
 const memo = {}, once = (k, f) => (memo[k] ||= f()); // sculpted parts are shared between instances
 function bootGeometry() {
   const sdf = (x, y, z) => {
-    const shaft = Math.max(capsule(x, y, z, [0, .2, -.045], [0, -.2, -.055], .104, .146), y - .002 + (z + .045) * .42);
-    const foot = ellipsoid(x, y + .235, z - .13, .152, .178, .232);
+    const shaft = Math.max(capsule(x, y, z, [0, .2, -.045], [0, -.2, -.045], .108, .150), y - .002 + (z + .045) * .42);
+    const foot = ellipsoid(x, y + .20, z - .12, .153, .200, .238);
     const heel = ellipsoid(x, y + .24, z + .07, .138, .15, .152);
-    let d = smin(shaft, foot, .11); d = smin(d, heel, .06);
+    let d = smin(shaft, foot, .15); d = smin(d, heel, .06);
     d = Math.max(d, -.31 - y);
     return Math.max(d, -Math.max(Math.hypot(x, z + .045) - .078, -(y + .1)));
   };
   return sculpt(sdf, [-.2, -.35, -.27], [.2, .15, .42], .0165, (x, y, z) => [z * 1.5 + x, y * 1.5]);
 }
 const soleGeometry = () => surface(48, 14, (u, v) => {
-  if (v === 0 || v === 1) return [0, v ? SOLE_Y : -.27, .07];
-  const a = (v - 1 / 14) / (12 / 14) * PI - PI / 2, y = -.3 - sign(sin(a)) * pow(abs(sin(a)), .6) * .03;
+  if (v === 0 || v === 1) return [0, v ? SOLE_Y : -.276, .07];
+  const a = (v - 1 / 14) / (12 / 14) * PI - PI / 2, y = -.303 - sign(sin(a)) * pow(abs(sin(a)), .6) * .027;
   const [x, z] = outline(u * TAU, .004 + .02 * pow(Math.max(0, cos(a)), .45) - .012); return [x, y, z];
 });
 const cuffGeometry = () => surface(36, 12, (u, v) => {
-  const t = u * TAU, a = v * TAU, r = .103 + cos(a) * .023, z = cos(t) * r; return [sin(t) * r, -.004 - z * .42 + sin(a) * .026, z - .045];
+  const t = u * TAU, a = v * TAU, r = .112 + cos(a) * .026, z = cos(t) * r; return [sin(t) * r, -.004 - z * .42 + sin(a) * .032, z - .045];
 });
 
-// Hands are sculpted as one piece. Origin at the wrist, fingers towards -Y, thumb in front (+Z), palm towards the body (-X).
-const wrist = (x, y, z) => capsule(x, y, z, [0, FORE, 0], [0, -.02, 0], .078, .083);
+// Arm and hand are sculpted as one piece and skinned to shoulder, elbow and wrist.
+// Origin in the shoulder, hand towards -Y, thumb in front (+Z), palm towards the body (-X).
 const chain = (x, y, z, pts) => { let d = 9; for (let i = 1; i < pts.length; i++) d = Math.min(d, capsule(x, y, z, pts[i - 1], pts[i], pts[i - 1][3], pts[i][3])); return d; };
-function openHand() {
-  return sculpt((x, y, z) => {
-    let d = smin(wrist(x, y, z), ellipsoid(x - .004, y + .06, z, .070, .125, .084), .03), f = 9;
-    for (const [q, l] of [[.052, .95], [-.004, 1], [-.058, .9]])
-      f = smin(f, chain(x, y, z, [[.010, -.05, q * .7, .052], [.018, -.12, q * .85, .049], [.018, -.20 * l, q, .044], [.006, -.27 * l, q, .037], [-.014, -.335 * l, q * .92, .029]]), .012);
-    d = smin(d, f, .02);
-    return smin(d, chain(x, y, z, [[-.006, .02, .026, .062], [-.034, -.06, .056, .054], [-.060, -.145, .076, .042], [-.080, -.245, .082, .028]]), .025);
-  }, [-.15, -.40, -.15], [.13, .32, .16], .0145);
-}
-function fistHand() {
-  return sculpt((x, y, z) => {
-    let d = smin(wrist(x, y, z), ellipsoid(x - .004, y + .09, z, .074, .092, .098), .05), f = 9;
-    for (const q of [.064, 0, -.062])
-      f = Math.min(f, chain(x, y, z, [[.044, -.115, q, .040], [.004, -.176, q, .040], [-.062, -.160, q, .038], [-.074, -.095, q, .032]]));
+function armGeometry(closed) {
+  const w = UP() + FORE, A = [[0, .02, 0, .060], [0, -.10, 0, .073], [0, -UP(), 0, .083], [0, -w + .03, 0, .086]];
+  const open = (x, y, z, d) => {
+    d = smin(d, ellipsoid(x - .002, y + .06, z, .080, .105, .086), .04); let f = 9;
+    for (const [q, l] of [[.050, .96], [-.004, 1], [-.058, .92]])
+      f = smin(f, chain(x, y, z, [[.014, -.05, q * .8, .050], [.040, -.13, q, .046], [.046, -.20 * l, q, .042], [.032, -.265 * l, q, .036], [.004, -.318 * l, q * .95, .028]]), .012);
+    d = smin(d, f, .022);
+    return smin(d, chain(x, y, z, [[-.020, .02, .030, .058], [-.046, -.05, .056, .051], [-.066, -.12, .074, .043], [-.074, -.175, .080, .037], [-.072, -.215, .082, .030]]), .024);
+  };
+  const fist = (x, y, z, d) => {
+    d = smin(d, ellipsoid(x - .004, y + .09, z, .078, .095, .100), .05); let f = 9;
+    for (const q of [.066, 0, -.064])
+      f = Math.min(f, chain(x, y, z, [[.046, -.115, q, .042], [.004, -.180, q, .042], [-.066, -.164, q, .040], [-.078, -.095, q, .033]]));
     d = smin(d, f, .012);
-    return smin(d, chain(x, y, z, [[-.01, -.03, .078, .042], [-.066, -.062, .112, .036], [-.098, -.11, .088, .030]]), .016);
-  }, [-.16, -.25, -.15], [.13, .32, .18], .0145);
+    return smin(d, chain(x, y, z, [[-.01, -.02, .078, .044], [-.068, -.06, .114, .038], [-.102, -.11, .090, .031]]), .018);
+  };
+  const g = sculpt((x, y, z) => (closed ? fist : open)(x, y + w, z, chain(x, y, z, A)), [-.16, -w - (closed ? .26 : .38), -.155], [.14, .10, .175], .0145);
+  return chainSkin(g, (x, y) => smooth(-UP() + .09, -UP() - .09, y) + smooth(-w + .075, -w - .055, y));
 }
 
 // ---------------------------------------------------------------- animation, traced frame by frame
@@ -226,7 +218,7 @@ function idlePose(t) {
     bob: .006 * b, hipPitch: 0, hipYaw: 0, pitch: .4 + .5 * b, yaw: s * .8, roll: 0,
     headPitch: Q.headPitch + 1.1 * b, headYaw: s * 1.6, headRoll: .5 * s, hat: 1.2 * sin(t * 2.1 - .8), hatSide: s * 1.2,
     earUp: Q.earUp + 1.8 * b, earTip: Q.earTip + 2 * sin(t * 2.1 - .6), earFwd: Q.earFwd,
-    aRs: -2 + b, aRo: Q.armOut + .8 * b, aRe: Q.armBend, aRi: Q.armIn, aLs: -2 + b, aLo: Q.armOut + .8 * b, aLe: Q.armBend, aLi: Q.armIn, fist: 0,
+    aRs: -2 + b, aRo: Q.armOut + .8 * b, aRe: Q.armBend, aRi: Q.armIn, aLs: -2 + b, aLo: Q.armOut + .8 * b, aLe: Q.armBend, aLi: Q.armIn, fist: 0, wrist: Q.wrist,
     rx: Q.feet, rz: 0, rp: 0, rl: 0, lx: Q.feet, lz: 0, lp: 0, ll: 0, toe: Q.toe, hipZ: -.01, sway: 0, lean: Q.lean,
   };
 }
@@ -239,7 +231,7 @@ function runPose(ph) {
     bob: R.bob0 + R.bob * c2, hipPitch: R.hipPitch, hipYaw: R.hipYaw * c, pitch: R.pitch + R.pitch2 * c2, yaw: R.yaw * c, roll: R.roll * c,
     headPitch: R.headPitch + R.headNod * c2, headYaw: R.headYaw * h, headRoll: R.headRoll * h, hat: R.hatLift + R.hatNod * w(2, R.hatLag), hatSide: R.hatSway * w(1, R.swayLag),
     earUp: R.earUp + R.earFlap * ear, earTip: R.tip + R.tipFlap * tip, earFwd: R.earFwd + R.earFwdFlap * ear,
-    aRs, aRo, aRe, aRi, aLs, aLo, aLe, aLi, fist: 1,
+    aRs, aRo, aRe, aRi, aLs, aLo, aLe, aLi, fist: 1, wrist: 0,
     rx: R.feet, rz: r[0] * R.stride + R.legZ, rp: r[1], rl: Math.max(0, r[2]), lx: R.feet, lz: l[0] * R.stride + R.legZ, lp: l[1], ll: Math.max(0, l[2]), toe: R.toe, hipZ: R.hipZ, sway: R.sway * w(1, R.swayBody), lean: R.lean,
   };
 }
@@ -248,7 +240,7 @@ function jumpPose(vy) {
   return {
     bob: .04, hipPitch: 8, hipYaw: 0, pitch: 4 - 4 * u, yaw: 0, roll: 0, headPitch: -10 - 8 * u, headYaw: 0, headRoll: 0,
     hat: 14 * u, hatSide: 0, earUp: 54 - 16 * u, earTip: 12 + 26 * u, earFwd: 14,
-    aRs: 20, aRo: 62 - 18 * u, aRe: 55, aRi: 0, aLs: 20, aLo: 62 - 18 * u, aLe: 55, aLi: 0, fist: 1,
+    aRs: 20, aRo: 62 - 18 * u, aRe: 55, aRi: 0, aLs: 20, aLo: 62 - 18 * u, aLe: 55, aLi: 0, fist: 1, wrist: 0,
     rx: .16, rz: .22, rp: 14, rl: .16, lx: .16, lz: -.24, lp: -48, ll: .1, toe: 3, hipZ: 0, sway: 0, lean: 0,
   };
 }
@@ -298,12 +290,12 @@ export class Goblin extends THREE.Group {
     });
 
     // arms
-    const armG = armGeometry(), openG = once('open', openHand), fistG = once('fist', fistHand), sleeveG = sleeveGeometry();
+    const openG = once(`open${G.upper}`, () => armGeometry(false)), fistG = once(`fist${G.upper}`, () => armGeometry(true)), sleeveG = sleeveGeometry();
     this.arms = [-1, 1].map((s) => {
       const root = new THREE.Group(); root.position.set(s * G.shX, G.shY, 0); root.scale.x = s; chest.add(root);
       const a = node(root), b = node(a, 0, -UP(), 0), h = node(b, 0, -FORE, 0);
-      mesh(sleeveG, M.cloth, a); skinned(armG, M.skin, a, [a, b]);
-      return { a, b, h, open: mesh(openG, M.skin, h), fist: mesh(fistG, M.skin, h), s };
+      mesh(sleeveG, M.cloth, a);
+      return { a, b, h, open: skinned(openG, M.skin, a, [a, b, h]), fist: skinned(fistG, M.skin, a, [a, b, h]), s };
     });
 
     // legs
@@ -353,8 +345,8 @@ export class Goblin extends THREE.Group {
       const [s, o, e, n] = i ? [p.aLs, p.aLo, p.aLe, p.aLi] : [p.aRs, p.aRo, p.aRe, p.aRi];
       A.a.rotation.set(-s * D, 0, o * D, 'XYZ');
       A.b.rotation.set(-e * D, 0, n * D, 'ZXY');
-      A.h.rotation.set(0, 0, lerp(-4, 0, p.fist) * D);
-      A.fist.visible = p.fist > .45; A.open.visible = !A.fist.visible; A.fist.scale.setScalar(lerp(.86, G.fist, p.fist)); A.open.scale.setScalar(G.hand);
+      A.h.rotation.set(0, 0, p.wrist * D);
+      A.fist.visible = p.fist > .45; A.open.visible = !A.fist.visible;
     }
     const v = this._v ||= new THREE.Vector3(), q = new THREE.Vector3(0, -1, 0);
     for (const [i, L] of this.legs.entries()) {

@@ -13,15 +13,15 @@ const noise = (g, w, h, n, a, size = 1.5) => {
   for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${rnd() > .5 ? '255,255,255' : '0,0,0'},${a * rnd()})`; g.fillRect(rnd() * w, rnd() * h, size, size); }
 };
 
-/** Columns of paired, shingled loops, like the scarf in the reference. One tile = 4 columns x 4 rows. */
+/** Columns of broad, overlapping scallops, like the scarf in the reference. One tile = 4 columns x 4 rows. */
 function knit(g, w, h, lo, hi, mid = hi) {
   g.fillStyle = lo; g.fillRect(0, 0, w, h);
   const cw = w / 4, ch = h / 4;
-  for (let r = -2; r < 6; r++) for (let c = 0; c < 4; c++) for (const s of [-1, 1]) {
-    g.save(); g.translate((c + .5) * cw + s * cw * .235, (r + .5) * ch); g.rotate(s * .1);
-    const q = g.createLinearGradient(0, -ch * .7, 0, ch * .6);   // every loop is highest where it covers the next one
-    q.addColorStop(0, lo); q.addColorStop(.18, mid); q.addColorStop(.8, hi); q.addColorStop(1, hi);
-    g.fillStyle = q; g.beginPath(); g.ellipse(0, 0, cw * .19, ch * .7, 0, 0, 7); g.fill(); g.restore();
+  for (let r = 6; r > -3; r--) for (let c = -1; c < 5; c++) for (const s of [1, -1]) {   // upper rows lie on top of lower ones
+    const n = (c + 4) % 4, m = (r + 4) % 4, wob = .07 * Math.sin(n * 2.1 + m * 1.7);
+    g.save(); g.translate((c + .5 + wob * .4) * cw + s * cw * .19, (r + .4 + (n % 2) * .35 + s * .09 + wob) * ch); g.rotate(s * .1);
+    const q = g.createLinearGradient(0, -ch * .7, 0, ch * .66); q.addColorStop(0, mid); q.addColorStop(.5, hi); q.addColorStop(.84, hi); q.addColorStop(1, lo);
+    g.fillStyle = q; g.beginPath(); g.ellipse(0, 0, cw * .27, ch * .68, 0, 0, 7); g.fill(); g.restore();
   }
 }
 /** Fibres of felt: lots of short, soft, curved strokes. */
@@ -50,8 +50,8 @@ export function makeTextures() {
   const felt = (r) => canvas(256, 256, (g, w, h) => fibres(g, w, h, 2600, 11, 4.5, .5), { ...B, repeat: r });
   return {
     // Always on: these are visible in the video
-    knitBump: canvas(256, 256, (g, w, h) => knit(g, w, h, '#303030', '#e8e8e8', '#a8a8a8'), { ...B, repeat: [5.5, 5.4] }),
-    knitMap: canvas(256, 256, (g, w, h) => knit(g, w, h, '#c6c6c6', '#ffffff'), { repeat: [5.5, 5.4] }),
+    knitBump: canvas(256, 256, (g, w, h) => knit(g, w, h, '#4a4a4a', '#d8d8d8', '#989898'), { ...B, repeat: [5.25, 4] }),
+    knitMap: canvas(256, 256, (g, w, h) => knit(g, w, h, '#cfcfcf', '#ffffff', '#f0f0f0'), { repeat: [5.25, 4] }),
     feltBump: felt([9, 9]), brimBump: felt([18, 6]), clothBump: felt([8, 5]),
     hideBump: canvas(128, 128, hide, { ...B, repeat: [7, 2] }),
 
@@ -96,6 +96,6 @@ export function makeTextures() {
       for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(0,40,110,${.2 + rnd() * .3})`; g.beginPath(); g.arc(rnd() * w, rnd() * h, 1.5 + rnd() * 3, 0, 7); g.fill(); }
       noise(g, w, h, 6000, .1, 2);
     }),
-    scarfMap: canvas(256, 256, (g, w, h) => { knit(g, w, h, '#7a7a7a', '#ffffff'); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#ffd98a'; g.fillRect(0, h / 2, w, h / 4); }, { repeat: [5.5, 5.4] }),
+    scarfMap: canvas(256, 256, (g, w, h) => { knit(g, w, h, '#7a7a7a', '#ffffff'); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#ffd98a'; g.fillRect(0, h / 2, w, h / 4); }, { repeat: [5.25, 4] }),
   };
 }

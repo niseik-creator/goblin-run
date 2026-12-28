@@ -50,8 +50,8 @@ const P = {
   run: () => Object.keys(FIG.run).map((k) => [FIG.run, k, /Lag|phase/.test(k) ? .025 : /^(bob|bob0|feet|stride|legZ|hipZ|sway|lean)$/.test(k) ? .012 : 4, 0]).concat([[FIG.run, 'phase', .01, 0]]),
   leg: () => FIG.leg.slice(1, 21).flatMap((row) => [...(row[0] >= 4 && row[0] <= 8 ? [] : [[row, 1, .03, 0]]), [row, 2, 6, 0], ...(row[0] >= 4 && row[0] <= 8 ? [] : [[row, 3, .025, 0, 0, .35]])]),
   idle: () => Object.keys(FIG.idle).map((k) => [FIG.idle, k, /feet|lean/.test(k) ? .012 : 4, 0]),
-  shape: () => Object.keys(FIG.shape).map((k) => [FIG.shape, k, /boot|fist|hand$/.test(k) ? .06 : k === 'earYaw' ? 8 : k === 'brimPow' ? .2 : k === 'brimTilt' ? .04 : .015, 1]),
-  table: () => [...FIG.hat.flatMap((q) => [[q, 1, .02, 1], [q, 2, .02, 1], [q, 3, .012, 1]]), ...FIG.ear.slice(0, -1).map((q) => [q, 1, .012, 1]), ...FIG.tunic.slice(2).flatMap((q) => [[q, 1, .012, 1], [q, 2, .012, 1]]), ...FIG.arm.slice(1, 6).map((q) => [q, 1, .008, 1]), ...FIG.sleeve.map((q) => [q, 1, .01, 1])],
+  shape: () => Object.keys(FIG.shape).map((k) => [FIG.shape, k, /boot/.test(k) ? .06 : k === 'earYaw' ? 8 : k === 'brimPow' ? .2 : k === 'brimTilt' ? .04 : .015, 1]),
+  table: () => [...FIG.hat.flatMap((q) => [[q, 1, .02, 1], [q, 2, .02, 1], [q, 3, .012, 1]]), ...FIG.ear.slice(0, -1).map((q) => [q, 1, .012, 1]), ...FIG.tunic.slice(2).flatMap((q) => [[q, 1, .012, 1], [q, 2, .012, 1]]), ...FIG.sleeve.map((q) => [q, 1, .01, 1])],
 };
 const steps = {}, start = {};
 const tie = () => { const L = FIG.leg, a = L.find((q) => q[0] === 0), b = L.find((q) => q[0] === 1), z = L.find((q) => q[0] === 19); for (let k = 1; k < 4; k++) { L[0][k] = z[k]; L[L.length - 2][k] = a[k]; L[L.length - 1][k] = b[k]; } };
@@ -59,7 +59,7 @@ window.fit = (group, seconds, scale) => {
   FIG.run.phase ??= 0; const list = P[group](), st = list.map((p) => p[2] * (scale || 1)), s0 = start[group] ||= list.map(([o, k]) => o[k]), end = performance.now() + seconds * 1000;
   const reg = () => { let q = 0; list.forEach(([o, k, s], i) => { q += ((o[k] - s0[i]) / s) ** 2; }); 
     // Neighbouring points of a table must move together, otherwise the surface or the motion gets lumpy
-    const T = group === 'leg' ? [FIG.leg.slice(1, 21)] : group === 'table' ? [FIG.hat, FIG.ear, FIG.tunic, FIG.arm, FIG.sleeve] : [];
+    const T = group === 'leg' ? [FIG.leg.slice(1, 21)] : group === 'table' ? [FIG.hat, FIG.ear, FIG.tunic, FIG.sleeve] : [];
     if (T.length) { const at = new Map(list.map(([o, k, s], i) => [o, {}])); list.forEach(([o, k, s], i) => { at.get(o)[k] = (o[k] - s0[i]) / s; });
       for (const t of T) for (let i = 0; i < t.length; i++) for (const k of [1, 2, 3]) { const d = (j) => at.get(t[Math.min(t.length - 1, Math.max(0, j))])?.[k]; const a = d(i - 1), b = d(i), c = d(i + 1); if (b !== undefined) q += 14 * (2 * b - (a ?? b) - (c ?? b)) ** 2; } }
     return q * 3; };
