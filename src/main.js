@@ -1,0 +1,142 @@
+import * as THREE from 'three';
+import { Goblin, RUN_SPEED } from './character.js';
+import { makeStudio, makeCourse } from './world.js';
+import { makeControls } from './controls.js';
+
+const $ = (id) => document.getElementById(id), view = $('game');
+const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(39, 1, .1, 220);
+const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight();
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; sun.shadow.radius = 3;
+scene.add(hemi, sun, sun.target);
+const gradient = (stops) => {
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d'), q = g.createLinearGradient(0, 0, 0, 256);
+  stops.forEach(([p, s]) => q.addColorStop(p, s)); g.fillStyle = q; g.fillRect(0, 0, 4, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+};
+
+const goblin = new Goblin(); scene.add(goblin);
+const worlds = { studio: makeStudio(), course: makeCourse() };
+const LOOK = {
+  studio: { bg: gradient([[0, '#5d5b5c'], [.3, '#5e5853'], [1, '#57504a']]), sky: 0xced6e6, ground: 0x7b625c, hemi: 1.85, sun: 0xfff1e4, power: 1.95, slab: 0x918a89, shadow: 5 },
+  course: { bg: gradient([[0, '#3f8fd8'], [.55, '#a9dcf5'], [1, '#fdeccb']]), sky: 0xdcefff, ground: 0x8a7a60, hemi: 1.75, sun: 0xfff0d2, power: 2.3, shadow: 9 },
+};
+const controls = makeControls();
+const pos = new THREE.Vector3(), vel = new THREE.Vector3(), camAt = new THREE.Vector3(), desired = new THREE.Vector3();
+let mode = 'studio', world = worlds.studio, heading = 0, grounded = true, coyote = 0, buffer = 0, carrier = null, clock = 0, time = 0, playing = false, got = 0, won = false, stun = 0, frozen = false;
+
+function toast(s, ms = 2200) { $('toast').textContent = s; $('toast').classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('on'), ms); }
+const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+function hud() { $('gems').textContent = `◆ ${got}/${worlds.course.gems.length}`; $('clock').textContent = fmt(clock); }
+
+function respawn(at = world.spawn) { pos.copy(at); vel.set(0, 0, 0); grounded = true; carrier = null; }
+function restart() { clock = 0; got = 0; won = playing = false; for (const g of worlds.course.gems) { g.taken = false; g.mesh.visible = true; } safe.copy(world.spawn); hud(); }
+const safe = new THREE.Vector3();
+function setMode(m) {
+  mode = m; world = worlds[m]; const L = LOOK[m];
+  for (const k in worlds) { if (worlds[k].group.parent) scene.remove(worlds[k].group); }
+  scene.add(world.group); scene.background = L.bg; scene.fog = m === 'course' ? new THREE.Fog(0xc9e6f2, 38, 105) : null;
+  hemi.color.set(L.sky); hemi.groundColor.set(L.ground); hemi.intensity = L.hemi; sun.color.set(L.sun); sun.intensity = L.power;
+  if (L.slab) world.slab.color.set(L.slab);
+  const c = sun.shadow.camera; c.left = c.bottom = -L.shadow; c.right = c.top = L.shadow; c.near = 1; c.far = 40; c.updateProjectionMatrix();
+  $('m-studio').setAttribute('aria-pressed', m === 'studio'); $('m-course').setAttribute('aria-pressed', m === 'course'); $('hud').hidden = m !== 'course';
+  heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; respawn(); restart(); camAt.copy(pos);
+  if (m === 'course') toast('Saml krystallerne og find portalen!', 3000);
+}
+$('m-studio').onclick = () => setMode('studio'); $('m-course').onclick = () => setMode('course');
+let textured = false;
+const setTex = (on) => { textured = on; goblin.setTextured(on); $('tex').setAttribute('aria-pressed', on); };
+$('tex').onclick = () => setTex(!textured);
+
+/** Is (x,z) on this platform? Boxes may be rotated. */
+function over(s, x, z, pad = 0) {
+  const dx = x - s.x, dz = z - s.z;
+  if (s.r) return dx * dx + dz * dz < (s.r + pad) ** 2;
+  const c = Math.cos(s.yaw), n = Math.sin(s.yaw);
+  return Math.abs(dx * c - dz * n) < s.hx + pad && Math.abs(dx * n + dz * c) < s.hz + pad;
+}
+
+function step(dt) {
+  world.update(dt, time);
+  const inp = controls.read(), yaw = controls.yaw; stun = Math.max(0, stun - dt);
+  if (inp.jump) { buffer = .14; inp.jump = false; }
+  let mag = stun ? 0 : Math.min(1, Math.hypot(inp.x, inp.y));
+  if (mag && mode === 'course' && !won) playing = true;
+  if (playing) clock += dt;
+  const dx = (inp.x * Math.cos(yaw) - inp.y * Math.sin(yaw)), dz = (-inp.x * Math.sin(yaw) - inp.y * Math.cos(yaw));
+  if (!stun) {
+    const k = 1 - Math.exp(-dt * (grounded ? 13 : 5));
+    vel.x += (dx * RUN_SPEED - vel.x) * k; vel.z += (dz * RUN_SPEED - vel.z) * k;
+  }
+  if (mag > .05) { let d = Math.atan2(dx, dz) - heading; d = Math.atan2(Math.sin(d), Math.cos(d)); heading += d * (1 - Math.exp(-dt * 11)); }
+
+  if (carrier?.dz && grounded) pos.z += carrier.dz;
+  let nx = pos.x + vel.x * dt, nz = pos.z + vel.z * dt;
+  // Trunks and rocks push you out, tall platform sides stop you
+  for (const b of world.blocks || []) if (pos.y < b.y1 && pos.y + 1.2 > b.y0) { const ex = nx - b.x, ez = nz - b.z, l = Math.hypot(ex, ez), r = b.r + .3; if (l < r && l > 1e-4) { nx = b.x + ex / l * r; nz = b.z + ez / l * r; } }
+  const wall = (x, z) => world.solids.some((s) => pos.y < s.top - .36 && pos.y + 1.7 > s.top - s.h && over(s, x, z, .22) );
+  if (wall(nx, nz) && !wall(pos.x, pos.z)) { if (!wall(nx, pos.z)) nz = pos.z; else if (!wall(pos.x, nz)) nx = pos.x; else { nx = pos.x; nz = pos.z; } }
+  if (world.bound) { nx = Math.max(-world.bound, Math.min(world.bound, nx)); nz = Math.max(-world.bound, Math.min(world.bound, nz)); }
+  pos.x = nx; pos.z = nz;
+
+  buffer -= dt; coyote = grounded ? .1 : coyote - dt;
+  if (buffer > 0 && coyote > 0 && !stun) { vel.y = 7; grounded = false; coyote = buffer = 0; }
+  vel.y -= 18 * dt; const y0 = pos.y; pos.y += vel.y * dt;
+  let floor = -Infinity, on = null;
+  for (const s of world.solids) if (s.top > floor && over(s, pos.x, pos.z, .12) && s.top <= y0 + .36) { floor = s.top; on = s; }
+  const reach = grounded ? .36 : 0;
+  if (vel.y <= 0 && pos.y <= floor + reach) { pos.y = floor; vel.y = 0; grounded = true; carrier = on; if (!on.dz && over(on, pos.x, pos.z, -.7)) safe.copy(pos); }
+  else { grounded = false; carrier = null; }
+
+  if (mode !== 'course') return;
+  for (const p of world.pads) if (vel.y <= 0 && Math.hypot(pos.x - p.x, pos.z - p.z) < p.r && pos.y < p.top) { vel.y = p.power; grounded = false; coyote = 0; p.t = 0; }
+  for (const g of world.gems) if (!g.taken && Math.hypot(pos.x - g.x, pos.z - g.z) < .75 && Math.abs(pos.y + .85 - g.y) < 1.2) { g.taken = true; g.mesh.visible = false; got++; navigator.vibrate?.(12); }
+  const b = world.beam, bx = pos.x - b.x, bz = pos.z - b.z;
+  if (!stun && pos.y > b.y - .1 && pos.y < b.y + .55) {
+    const ax = Math.cos(b.a), az = -Math.sin(b.a), along = bx * ax + bz * az, off = bx * az - bz * ax;
+    if (Math.abs(along) < b.half && Math.abs(off) < .42) { const s = -Math.sign(along) || 1; vel.set(az * s * 6.5, 4.5, -ax * s * 6.5); grounded = false; stun = .45; navigator.vibrate?.(35); }
+  }
+  if (pos.y < -9) { respawn(safe); toast('Ups! Prøv igen', 1200); }
+  const q = world.portal;
+  if (!won && Math.hypot(pos.x - q.x, pos.z - q.z) < 1 && Math.abs(pos.y - q.y) < 1.5) {
+    won = true; playing = false; const n = world.gems.length;
+    toast(got === n ? `Perfekt! Alle ${n} krystaller på ${fmt(clock)}` : `I mål på ${fmt(clock)} med ${got}/${n} krystaller`, 4500);
+    setTimeout(() => { if (mode === 'course' && won) { respawn(world.spawn); restart(); heading = Math.PI; } }, 2600);
+  }
+  hud();
+}
+
+function frameCamera(dt, snap) {
+  const portrait = camera.aspect < 1, C = mode === 'studio' ? { d: 7.9, h: 3.75, look: .86 } : { d: 9.8, h: 5.0, look: .9 };
+  const far = portrait ? 1.06 : 1, k = snap ? 1 : 1 - Math.exp(-dt * 5.5);
+  desired.copy(pos); if (!grounded && mode === 'course') desired.y = Math.max(-3, pos.y);
+  camAt.lerp(desired, k);
+  const yaw = controls.yaw;
+  camera.position.set(camAt.x + Math.sin(yaw) * C.d * far, camAt.y + C.h * far, camAt.z + Math.cos(yaw) * C.d * far);
+  camera.lookAt(camAt.x, camAt.y + C.look, camAt.z);
+  sun.target.position.copy(pos); sun.position.set(pos.x + 8, pos.y + 11, pos.z + 5.2);
+}
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 44 : 39; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize(); setMode(location.hash === '#bane' ? 'course' : 'studio'); if (location.hash !== '#bane') toast('Styr med joysticket', 2600);
+
+function show(dt, snap) {
+  goblin.position.copy(pos); goblin.rotation.y = heading;
+  if (!frozen) goblin.update(dt, Math.hypot(vel.x, vel.z) / RUN_SPEED, !grounded, vel.y);
+  frameCamera(dt, snap); renderer.render(scene, camera);
+}
+let last = performance.now(), acc = 0; const H = 1 / 120;
+function loop(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now; acc += dt;
+  while (acc >= H) { time += H; step(H); acc -= H; }
+  show(dt);
+}
+renderer.setAnimationLoop(loop);
+
+if (import.meta.env.DEV || location.search.includes('debug')) window.__g = {
+  THREE, goblin, camera, pos, vel, controls, renderer, scene, worlds, setMode, setTex, get heading() { return heading; }, set heading(v) { heading = v; }, state: () => ({ got, won, grounded, clock, mode, y: pos.y }),
+  stop() { renderer.setAnimationLoop(null); }, tick(n) { for (let i = 0; i < n; i++) { time += H; step(H); } show(n * H); },
+  shot(phase, h) { renderer.setAnimationLoop(null); frozen = true; heading = h; goblin.freeze(phase); show(0, true); },
+};

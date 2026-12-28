@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<title>Goblin Run</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="description" content="Løb, hop og saml krystaller med den lille goblin-troldmand.">
+<meta name="theme-color" content="#5f5955">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="./icon.svg">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Goblin Run spilvisning"></canvas>
+<div id="ui">
+  <header>
+    <div class="seg" role="group" aria-label="Verden">
+      <button id="m-studio" aria-pressed="true">Original</button>
+      <button id="m-course" aria-pressed="false">Bane</button>
+    </div>
+    <button id="tex" class="pill" aria-pressed="false"><i></i>Tekstur</button>
+  </header>
+  <div id="hud" hidden><span id="gems"></span><span id="clock"></span></div>
+  <div id="toast" role="status"></div>
+  <div id="stick"><div id="knob"></div></div>
+  <button id="jump" aria-label="Hop"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M6 11.5 12 5.5l6 6"/></svg></button>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

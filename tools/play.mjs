@@ -1,0 +1,35 @@
+// Touch smoke test in a phone viewport. node tools/play.mjs <outdir> [url]
+import puppeteer from 'puppeteer-core';
+const out = process.argv[2], url = process.argv[3] || 'http://localhost:5199/';
+const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist'] });
+const p = await b.newPage(); p.on('console', (m) => /error|warn/.test(m.type()) && console.log(m.type(), m.text())); p.on('pageerror', (e) => console.log('ERR', e.message));
+p.on('requestfailed', (r) => console.log('FAILED', r.url()));
+await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await p.goto(url + '?debug'); await p.waitForFunction('window.__g');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)), snap = (n) => p.screenshot({ path: `${out}/${n}.png` }), st = () => p.evaluate(() => ({ ...__g.state(), x: __g.pos.x, z: __g.pos.z }));
+await wait(600); await snap('m1');
+const t = await p.touchscreen.touchStart(92, 744); await t.move(135, 720); await wait(700); console.log('joystick', await st()); await snap('m2'); await t.end();
+await p.tap('#tex'); await wait(700); await snap('m3');
+await p.tap('#m-course'); await wait(900); await snap('m4');
+const t2 = await p.touchscreen.touchStart(92, 744); await t2.move(92, 690); await wait(1500); console.log('bane', await st()); await p.touchscreen.tap(320, 746); await wait(200); console.log('hop', await st()); await snap('m5'); await t2.end();
+const fps = await p.evaluate(() => new Promise((r) => { let n = 0; const t0 = performance.now(); const f = () => { n++; performance.now() - t0 > 2000 ? r(n / 2) : requestAnimationFrame(f); }; f(); })); console.log('fps', fps, await p.evaluate(() => __g.renderer.info.render));
+// Autopilot: proves that the whole course can be completed with the real physics
+console.log(await p.evaluate(() => {
+  const g = __g; g.stop(); g.setMode('course'); const G = g.controls, W = g.worlds.course, raft = W.solids.find((s) => s.dz !== undefined);
+  let inp = { x: 0, y: 0, jump: false }; G.read = () => { G.x = inp.x; G.y = inp.y; G.jump = inp.jump; inp.jump = false; return G; };
+  const log = []; const go = (x, z, { jumpAt = 0, max = 900, r = .3 } = {}) => {
+    let n = 0, j = false; while (n++ < max) {
+      const dx = x - g.pos.x, dz = z - g.pos.z, d = Math.hypot(dx, dz); if (d < r && g.state().grounded) break; const s = Math.min(1, d / .5 + .2);
+      inp.x = dx / d * s; inp.y = -dz / d * s; if (jumpAt && !j && d < jumpAt) { inp.jump = true; j = true; } g.tick(1);
+      if (g.state().won) return true;
+    } log.push([x, z, n > max ? 'TIMEOUT' : 'ok', +g.pos.x.toFixed(1), +g.pos.y.toFixed(1), +g.pos.z.toFixed(1)]); return n <= max; };
+  const wait = (f) => { inp.x = inp.y = 0; let n = 0; while (!f() && n++ < 3000) g.tick(1); };
+  go(0, -3.2); go(0, -14); go(2.6, -19); go(5.6, -21.6); go(7.2, -23.4, { jumpAt: 2.2 }); go(9.8, -25.8, { jumpAt: 3 }); go(12.8, -27.6, { jumpAt: 3 }); go(15.6, -29.3, { jumpAt: 3 });
+  go(18, -30.4); go(18, -36, { max: 600 }); go(18, -37.3, { r: .15 });
+  wait(() => raft.z > -40.5 && raft.dz > 0); go(18, -40.3, { jumpAt: 2.9, r: .8 }); wait(() => raft.z < -43.9 && raft.dz < 0);
+  go(18, -47.2, { jumpAt: 3.2, r: .4 }); log.push(['beam', g.state().grounded]);
+  for (const [x, z] of [[15.2, -48], [13.8, -51.8], [7.4, -54.6], [5.2, -55], [4.4, -53.4], [1.2, -47.8], [.2, -46.4]]) go(x, z);
+  go(-2.6, -45, { jumpAt: 2.6 }); go(-5.2, -43.2, { jumpAt: 2.8 }); go(-7.6, -40.8, { jumpAt: 3 }); go(-8.6, -37.6, { jumpAt: 3 }); const done = go(-11.2, -37.4, { r: .1 });
+  return JSON.stringify({ done, state: g.state(), log });
+}));
+await snap('m6'); await b.close();
