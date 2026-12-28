@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Goblin, RUN_SPEED, FOOTFALLS } from './character.js';
+import { Goblin, RUN_SPEED } from './character.js';
 import { makeStudio, makeCourse } from './world.js';
 import { makeControls } from './controls.js';
 import { makeAudio } from './audio.js';
@@ -47,12 +47,12 @@ function setMode(m) {
   heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; respawn(); restart(); camAt.copy(pos);
   if (m === 'course') toast('Saml krystallerne og find portalen!', 3000);
 }
-$('m-studio').onclick = () => { setMode('studio'); audio.play('click'); }; $('m-course').onclick = () => { setMode('course'); audio.play('click'); };
+$('m-studio').onclick = () => { setMode('studio'); }; $('m-course').onclick = () => { setMode('course'); };
 const showSound = () => $('snd').setAttribute('aria-pressed', !audio.muted); showSound();
-$('snd').onclick = () => { audio.setMuted(!audio.muted); showSound(); audio.play('click'); };
+$('snd').onclick = () => { audio.setMuted(!audio.muted); showSound(); };
 let textured = false;
 const setTex = (on) => { textured = on; goblin.setTextured(on); $('tex').setAttribute('aria-pressed', on); };
-$('tex').onclick = () => { setTex(!textured); audio.play(textured ? 'sparkle' : 'click'); };
+$('tex').onclick = () => { setTex(!textured); };
 
 /** Is (x,z) on this platform? Boxes may be rotated. */
 function over(s, x, z, pad = 0) {
@@ -86,26 +86,26 @@ function step(dt) {
   pos.x = nx; pos.z = nz;
 
   buffer -= dt; coyote = grounded ? .1 : coyote - dt;
-  if (buffer > 0 && coyote > 0 && !stun) { vel.y = 7; grounded = false; coyote = buffer = 0; audio.play('jump'); }
+  if (buffer > 0 && coyote > 0 && !stun) { vel.y = 7; grounded = false; coyote = buffer = 0; }
   vel.y -= 18 * dt; const y0 = pos.y; pos.y += vel.y * dt;
   let floor = -Infinity, on = null;
   for (const s of world.solids) if (s.top > floor && over(s, pos.x, pos.z, .12) && s.top <= y0 + .36) { floor = s.top; on = s; }
   const reach = grounded ? .36 : 0;
-  if (vel.y <= 0 && pos.y <= floor + reach) { if (!grounded && vel.y < -2.5) audio.play('land', on.snd, Math.min(1, -vel.y / 14)); pos.y = floor; vel.y = 0; grounded = true; carrier = on; if (!on.dz && over(on, pos.x, pos.z, -.7)) safe.copy(pos); }
+  if (vel.y <= 0 && pos.y <= floor + reach) { pos.y = floor; vel.y = 0; grounded = true; carrier = on; if (!on.dz && over(on, pos.x, pos.z, -.7)) safe.copy(pos); }
   else { grounded = false; carrier = null; }
 
   if (mode !== 'course') return;
-  for (const p of world.pads) if (vel.y <= 0 && Math.hypot(pos.x - p.x, pos.z - p.z) < p.r && pos.y < p.top) { vel.y = p.power; grounded = false; coyote = 0; p.t = 0; audio.play('bounce'); }
-  for (const g of world.gems) if (!g.taken && Math.hypot(pos.x - g.x, pos.z - g.z) < .75 && Math.abs(pos.y + .85 - g.y) < 1.2) { g.taken = true; g.mesh.visible = false; got++; audio.play('gem'); navigator.vibrate?.(12); }
+  for (const p of world.pads) if (vel.y <= 0 && Math.hypot(pos.x - p.x, pos.z - p.z) < p.r && pos.y < p.top) { vel.y = p.power; grounded = false; coyote = 0; p.t = 0; }
+  for (const g of world.gems) if (!g.taken && Math.hypot(pos.x - g.x, pos.z - g.z) < .75 && Math.abs(pos.y + .85 - g.y) < 1.2) { g.taken = true; g.mesh.visible = false; got++; navigator.vibrate?.(12); }
   const b = world.beam, bx = pos.x - b.x, bz = pos.z - b.z;
   if (!stun && pos.y > b.y - .1 && pos.y < b.y + .55) {
     const ax = Math.cos(b.a), az = -Math.sin(b.a), along = bx * ax + bz * az, off = bx * az - bz * ax;
-    if (Math.abs(along) < b.half && Math.abs(off) < .42) { const s = -Math.sign(along) || 1; vel.set(az * s * 6.5, 4.5, -ax * s * 6.5); grounded = false; stun = .45; audio.play('hit'); navigator.vibrate?.(35); }
+    if (Math.abs(along) < b.half && Math.abs(off) < .42) { const s = -Math.sign(along) || 1; vel.set(az * s * 6.5, 4.5, -ax * s * 6.5); grounded = false; stun = .45; navigator.vibrate?.(35); }
   }
-  if (pos.y < -9) { respawn(safe); audio.play('fall'); toast('Ups! Prøv igen', 1200); }
+  if (pos.y < -9) { respawn(safe); toast('Ups! Prøv igen', 1200); }
   const q = world.portal;
   if (!won && Math.hypot(pos.x - q.x, pos.z - q.z) < 1 && Math.abs(pos.y - q.y) < 1.5) {
-    won = true; playing = false; audio.play('win'); const n = world.gems.length;
+    won = true; playing = false; const n = world.gems.length;
     toast(got === n ? `Perfekt! Alle ${n} krystaller på ${fmt(clock)}` : `I mål på ${fmt(clock)} med ${got}/${n} krystaller`, 4500);
     setTimeout(() => { if (mode === 'course' && won) { respawn(world.spawn); restart(); heading = Math.PI; } }, 2600);
   }
@@ -127,12 +127,7 @@ addEventListener('resize', resize); resize(); setMode(location.hash === '#bane' 
 
 function show(dt, snap) {
   goblin.position.copy(pos); goblin.rotation.y = heading;
-  if (!frozen) {
-    const speed = Math.hypot(vel.x, vel.z) / RUN_SPEED, a = goblin.phase; goblin.update(dt, speed, !grounded, vel.y);
-    // The boots touch down at these two points of the run cycle
-    const b = goblin.phase + (goblin.phase < a ? 1 : 0);
-    if (grounded && speed > .15) for (const f of FOOTFALLS) if ((f > a && f <= b) || (f + 1 > a && f + 1 <= b)) audio.play('step', carrier?.snd, Math.min(1, speed));
-  }
+  if (!frozen) goblin.update(dt, Math.hypot(vel.x, vel.z) / RUN_SPEED, !grounded, vel.y);
   frameCamera(dt, snap); renderer.render(scene, camera);
 }
 let last = performance.now(), acc = 0; const H = 1 / 120;
