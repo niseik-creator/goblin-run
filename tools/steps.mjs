@@ -37,7 +37,7 @@ const hills = await p.evaluate(async () => {
   const g = __g, G = g.controls, a = g.audio, play = a.play, out = {}, wait = (ms) => new Promise((r) => setTimeout(r, ms)); let x = 0; G.read = () => { G.x = x; G.y = 0; G.jump = false; return G; };
   for (const [f, X, Z, d] of [['wood', 12.5, -10.2, 1], ['meadow', 22.5, -9.9, 1], ['wool', 12.5, 1.8, 1], ['choc', 22.5, 9.5, 1]]) {
     g.pos.set(X, 0, Z); g.vel.set(0, 0, 0); await wait(300); const t = []; let top = 0; a.play = (n, ...q) => { play(n, ...q); if (n === 'step' && q[2] === f) t.push([performance.now(), a.sung.late * 1000]); };
-    x = d; const t0 = performance.now(); while (performance.now() - t0 < 1900) { await wait(16); top = Math.max(top, g.pos.y); } x = 0; out[f] = { top: +top.toFixed(2), gaps: t.slice(1).map((q, i) => Math.round(q[0] - t[i][0])), late: Math.round(Math.max(...t.slice(1).map((q) => Math.abs(q[1])))) };
+    x = d; const t0 = performance.now(); while (performance.now() - t0 < 2300) { await wait(16); top = Math.max(top, g.pos.y); } x = 0; out[f] = { top: +top.toFixed(2), gaps: t.slice(1).map((q, i) => Math.round(q[0] - t[i][0])), late: Math.round(Math.max(...t.slice(1).map((q) => Math.abs(q[1])))) };
   } a.play = play; return out;
 });
 for (const [f, o] of Object.entries(hills)) check(`${f}: up and down the levels, with a pause`, o.top > .5 && Math.max(...o.gaps) > 380, JSON.stringify(o));

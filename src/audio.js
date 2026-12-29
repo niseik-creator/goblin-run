@@ -4,6 +4,7 @@ import magicUrl from './assets/magic.mp3';
 import stepsUrl from './assets/steps.mp3';
 import RHYTHMS from './berries.json';
 import berriesUrl from './assets/berries.mp3';
+import ballsUrl from './assets/balls.mp3';
 
 /** Music (a recording of sampled instruments, see tools/music.py), soft birdsong and classic platform-game effects. */
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -15,8 +16,8 @@ const E = 60 / BPM / 2, LOOP = 40 * 8 * E, SWING = .12;   // 40 bars; every othe
 export function makeAudio() {
   let ctx = null, master, sfx, music, nature, nextBird = 0, foot = 0, streak = 0, lastGem = 0;
   let muted = true; // every visit begins in silence
-  const get = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => null), file = get(themeUrl), extra = [get(discoUrl), get(magicUrl), get(stepsUrl), get(berriesUrl)];
-  let tune = null, flourish = null, keys = null, drums = null, disco = null, begun = 0, at = -1, lastJump = 0, wish = 0, lead = 74;
+  const get = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => null), file = get(themeUrl), extra = [get(discoUrl), get(magicUrl), get(stepsUrl), get(berriesUrl), get(ballsUrl)];
+  let tune = null, flourish = null, keys = null, drums = null, slime = null, disco = null, begun = 0, at = -1, lastJump = 0, wish = 0, lead = 74;
 
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
   function build() {
@@ -33,7 +34,7 @@ export function makeAudio() {
     }).catch((e) => console.warn('music', e));
     // Where the sound really begins: decoders differ in how much silence they leave in front
     const ready = (data) => data && new Promise((ok, no) => ctx.decodeAudioData(data, ok, no)).then((buffer) => { const d = buffer.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < .02) i++; return { buffer, start: Math.max(0, i / buffer.sampleRate - .004) }; });
-    extra[0].then(ready).then((q) => { tune = q; }).catch((e) => console.warn('disco', e)); extra[1].then(ready).then((q) => { flourish = q; }).catch((e) => console.warn('magic', e)); extra[2].then(ready).then((q) => { keys = q; }).catch((e) => console.warn('steps', e)); extra[3].then(ready).then((q) => { drums = q; }).catch((e) => console.warn('berries', e));
+    extra[0].then(ready).then((q) => { tune = q; }).catch((e) => console.warn('disco', e)); extra[1].then(ready).then((q) => { flourish = q; }).catch((e) => console.warn('magic', e)); extra[2].then(ready).then((q) => { keys = q; }).catch((e) => console.warn('steps', e)); extra[3].then(ready).then((q) => { drums = q; }).catch((e) => console.warn('berries', e)); extra[4].then(ready).then((q) => { slime = q; }).catch((e) => console.warn('balls', e));
   }
 
   /** A clean note. Square and triangle waves go through a low-pass, which keeps them round instead of harsh. */
@@ -88,8 +89,8 @@ export function makeAudio() {
     s.buffer = keys.buffer; s.playbackRate.value = 2 ** ((m - KEYS[k]) / 12); s.connect(gain(T.vol * accent * (.75 + .25 * run), sfx)); s.start(t, keys.start + .154 + (T.row * KEYS.length + k) * 1.2, 1.15);
   }
   /** One note of a floor's instrument at the time t. `bend`: [seconds, semitones]... slides like a rubber band. */
-  function sing(name, m, t, vol, bend = [[0, 0]], long = 1.15, to = sfx) {
-    const T = TUNES[name]; while (m > 82) m -= 12; while (m < 60) m += 12; const k = KEYS.reduce((a, q, i) => Math.abs(q - m) < Math.abs(KEYS[a] - m) ? i : a, 0), s = ctx.createBufferSource(), g = gain(T.vol * vol, to), r = (d) => 2 ** ((m - KEYS[k] + d) / 12);
+  function sing(name, m, t, vol, bend = [[0, 0]], long = 1.15) {
+    const T = TUNES[name]; while (m > 82) m -= 12; while (m < 60) m += 12; const k = KEYS.reduce((a, q, i) => Math.abs(q - m) < Math.abs(KEYS[a] - m) ? i : a, 0), s = ctx.createBufferSource(), g = gain(T.vol * vol, sfx), r = (d) => 2 ** ((m - KEYS[k] + d) / 12);
     s.buffer = keys.buffer; bend.forEach(([a, d], i) => (i ? s.playbackRate.linearRampToValueAtTime(r(d), t + a) : s.playbackRate.setValueAtTime(r(d), t))); g.gain.setValueAtTime(T.vol * vol, t + long * .7); g.gain.linearRampToValueAtTime(0, t + long);
     s.connect(g); s.start(t, keys.start + .154 + (T.row * KEYS.length + k) * 1.2, Math.min(1.15, long + .02));
   }
@@ -134,15 +135,18 @@ export function makeAudio() {
     (t, v) => { const m = tuned(62); [[0, .2, 0], [.22, .2, -1], [.44, .52, -2]].forEach(([a, d, s], i) => voice(t + a, d, [[0, m + s], [d, m + s - (i === 2 ? 1 : 0)]], [[0, 380, 700], [d * .45, 850, 1500], [d, 380, 720]], .27 * v, { shake: i === 2 ? .45 : 0 })); }, // wah wah waaah: muted trumpet
     (t, v) => { const m = tuned(67); [0, 2, 1, -1, -3].forEach((d, i) => voice(t + i * .125, .10, [[0, m + d + 4], [.10, m + d]], [[0, 420, 1900], [.1, 520, 1500]], .16 * v * (1 - i * .1), { type: 'square' })); }, // hi-hi-hi-hi
   ];
-  // The slime balls: every landing is the next note of an arpeggio over the present chord, each floor in its own order. 0 is the lowest note
+  // The slime balls: every landing is the next note of an arpeggio over the present chord, each floor in its own order. 0 is the lowest note.
+  // Their voices are their own (tools/balls.py): low electric piano, low dulcimer, high celesta, high music box and steel drums, all with a wet "blup" and a wobble
   const ARPS = { grey: [0, 1, 2, 3, 4, 5, 4, 3, 2, 1], wood: [0, 2, 1, 3, 2, 4, 3, 5], meadow: [0, 1, 2, 3, 4, 5, 5, 4, 3, 2, 1, 0], wool: [5, 4, 3, 2, 1, 0], choc: [0, 2, 4, 2, 1, 3, 5, 3] };
-  let hopped = null;
+  const VOICES = { grey: [0, .50], wood: [1, .52], meadow: [2, .46], wool: [3, .46], choc: [4, .62] }; let hopped = null;
   const FX = {
     /** Note number `n` of a slime ball. `a`: its strength; like an echo the notes grow softer and duller. */
     ball(floor, n, a) {
-      const t = onBeat(.07), c = begun ? TRIAD[chord()] : TRIAD.Dm, up = []; if (!keys) return; for (let m = 60; m <= 82; m++) if (c.includes(m % 12)) up.push(m);
+      const t = onBeat(.07), c = begun ? TRIAD[chord()] : TRIAD.Dm, up = []; if (!slime) return; for (let m = 60; m <= 82; m++) if (c.includes(m % 12)) up.push(m);
       const m = up[Math.min(ARPS[floor][n % ARPS[floor].length], up.length - 1)], dull = ctx.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 500 + 7500 * a ** 1.5; dull.connect(sfx);
-      sing(floor, m, t, 1.05 * a, [[0, 0]], floor === 'wool' ? .45 : .95, dull); hopped = { floor, n, m, a, chord: begun ? chord() : '', off: begun ? Math.abs(stride(t) - Math.round(stride(t))) : 0 };
+      const [row, vol] = VOICES[floor], k = KEYS.reduce((q, w, i) => Math.abs(w - m) < Math.abs(KEYS[q] - m) ? i : q, 0), s = ctx.createBufferSource(), r = (d) => 2 ** ((m - KEYS[k] + d) / 12);
+      s.buffer = slime.buffer; [[0, -2.4], [.05, .35], [.10, -.15], [.15, 0]].forEach(([w, d], i) => (i ? s.playbackRate.linearRampToValueAtTime(r(d), t + w) : s.playbackRate.setValueAtTime(r(d), t))); // stretches like jelly before it rests on the note
+      s.connect(gain(vol * a, dull)); s.start(t, slime.start + .154 + (row * KEYS.length + k) * 1.2, 1.15); hopped = { floor, n, m, a, chord: begun ? chord() : '', off: begun ? Math.abs(stride(t) - Math.round(stride(t))) : 0 };
     },
     /** A berry: a long, soft chord at once, and from the next bar line or half bar on its rhythm runs along with the music for two bars. */
     berry(i) {
