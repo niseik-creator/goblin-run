@@ -96,7 +96,7 @@ function enter(m) {
   if (L.slab) world.slab.color.set(L.slab);
   const c = sun.shadow.camera; c.left = c.bottom = -L.shadow; c.right = c.top = L.shadow; c.near = 1; c.far = 40; c.updateProjectionMatrix();
   $('m-studio').setAttribute('aria-pressed', m === 'studio'); $('m-course').setAttribute('aria-pressed', m === 'course'); $('hud').hidden = m !== 'course';
-  magic.clear(); trail.clear(); audio.calm(); worlds.studio.berries.clear(); pair.at = -99; heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; respawn(); restart(); camAt.copy(pos);
+  magic.clear(); trail.clear(); audio.calm(); worlds.studio.berries.clear(); worlds.studio.balls.home(); pair.at = -99; heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; respawn(); restart(); camAt.copy(pos);
   if (m === 'studio') setTimeout(fillCast, 250);
 }
 $('m-studio').onclick = () => { setMode('studio'); audio.play('click'); }; $('m-course').onclick = () => { if (!hushed && audio.muted) { audio.setMuted(false); showSound(); } setMode('course'); audio.play('click'); };
@@ -167,6 +167,8 @@ function brink() {
   const n = Math.sin(heading), c = Math.cos(heading), firm = (f, l) => world.solids.some((s) => Math.abs(s.top - pos.y) < .75 && over(s, pos.x + n * f + c * l, pos.z + c * f - n * l));
   for (let d = .05; d < .5; d += .08) { gapAt = d; if (!firm(d, 0)) return 1; if (!firm(-d, 0)) return -1; if (!firm(0, d)) return 2; if (!firm(0, -d)) return -2; } return 0;
 }
+/** A slime ball lands or is kicked: its note, and a star as bright as the note. */
+function rung(b) { audio.play('ball', b.tune, b.n, b.a); if (!b.n) { navigator.vibrate?.(12); magic.fire('spark', b.x, b.y, b.z, .6); } if (b.a > .2) magic.star(b.x, b.y + .75, b.z, .2 + .5 * b.a, .5); }
 function step(dt) {
   before.copy(pos); turned = heading; sunk0 = sunk; sunk *= Math.exp(-dt * 15);
   world.update(dt, time);
@@ -219,7 +221,7 @@ function step(dt) {
     if (!j.solid) continue;    const on = grounded && carrier === j.solid; if (on && !j.on) { j.t = 0; j.hard = flew ? 1 : .25; audio.play(...j.play, flew ? 1 : .5); if (flew) { navigator.vibrate?.(15); for (let k = 0; k < 5; k++) { const a = k * 1.257 + i; magic.star(j.x + Math.sin(a) * .62, j.solid.top + .15 + .1 * (k % 2), j.z + Math.cos(a) * .62, .42, .7, k * .03); } } } j.on = on;
   }
   if (mode !== 'course') {
-    cast.touch(pos, squat > 0); const b = world.berries.touch(pos);
+    world.balls.step(dt, pos, vel, cast.spots, audio.hop, rung); cast.touch(pos, squat > 0); const b = world.berries.touch(pos);
     if (b) { audio.play('berry', b.i); const L = audio.beats === null ? null : audio.layers.filter((q) => q.i === b.i).at(-1); if (L) world.berries.begin(b, L.beat); navigator.vibrate?.(18); magic.fire('spark', b.x, b.y - .9, b.z, .8); magic.wind(pos.x, pos.y, pos.z, { turns: 2.2, high: 2.2, wide: .75, life: 1.1, yaw: heading }); for (let k = 0; k < 6; k++) { const a = k * 1.047; magic.star(b.x + Math.sin(a) * .45, b.y + .25 * Math.cos(a * 2), b.z + Math.cos(a) * .45, .5, .7, k * .035); } }
     return;
   }
@@ -316,7 +318,7 @@ function show(dt, snap, part = 1) {
   const gap = at.y + goblin.hop - under; spot.visible = (!grounded || goblin.hop > 0) && under > -50 && gap > .02;
   if (spot.visible) { const k = Math.min(1, gap / 3); spot.position.set(at.x, under + .03, at.z); spot.scale.setScalar(1.75 - .55 * k); spot.material.uniforms.a.value = Math.min(1, gap / .35) * (.72 - .3 * k); }
   if (fresh < 1) cast.pop(goblin, fresh += dt);
-  if (mode === 'studio' && !frozen) { cast.update(dt, at, view.height); world.berries.update(dt, time, audio.beats, goblin.hat[0], goblin.wide, view.height); }
+  if (mode === 'studio' && !frozen) { cast.update(dt, at, view.height); world.balls.show(dt, time, at); world.berries.update(dt, time, audio.beats, goblin.hat[0], goblin.wide, view.height); }
   if (world.focus) { world.focus.set(at.x, at.y + 1, at.z); world.U.tall.value = .35 + goblin.figure.rise * 2; world.px.value = view.height; } magic.update(dt, view.height); trail.mould(world.jellies); trail.update(dt, view.height); frameCamera(dt, snap);
   if (mode === 'course') { const L = LOOK.course, g = groove; sun.intensity = L.power * (1 - .18 * g); hemi.color.set(L.sky); if (g > .002) hemi.color.lerp(PINK, g * .5); }
   const q = LEVELS[quality]; world.prepare?.(camera, q.grass);
@@ -349,7 +351,7 @@ async function boot() {
   if (location.hash === '#bane') { setMode('course'); away(); renderer.setAnimationLoop(loop); return; }
   try {
     await frame(); while (cast.next()) await frame(); await Promise.race([world.berries.film.ready, new Promise((r) => setTimeout(r, 2500))]);
-    const seen = []; scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; seen.push(o); } }); world.berries.warm(true); show(0, true); world.berries.warm(false); for (const o of seen) o.frustumCulled = true; await frame(); show(0, true); await frame();
+    const seen = []; scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; seen.push(o); } }); world.berries.warm(true); world.balls.warm(true); show(0, true); world.berries.warm(false); world.balls.warm(false); for (const o of seen) o.frustumCulled = true; await frame(); show(0, true); await frame();
   } catch (e) { console.error(e); }
   last = performance.now(); acc = 0; renderer.setAnimationLoop(loop); away(); toast('Styr med joysticket', 2600);
 }

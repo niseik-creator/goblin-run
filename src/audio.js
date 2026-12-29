@@ -88,8 +88,8 @@ export function makeAudio() {
     s.buffer = keys.buffer; s.playbackRate.value = 2 ** ((m - KEYS[k]) / 12); s.connect(gain(T.vol * accent * (.75 + .25 * run), sfx)); s.start(t, keys.start + .154 + (T.row * KEYS.length + k) * 1.2, 1.15);
   }
   /** One note of a floor's instrument at the time t. `bend`: [seconds, semitones]... slides like a rubber band. */
-  function sing(name, m, t, vol, bend = [[0, 0]], long = 1.15) {
-    const T = TUNES[name]; while (m > 82) m -= 12; while (m < 60) m += 12; const k = KEYS.reduce((a, q, i) => Math.abs(q - m) < Math.abs(KEYS[a] - m) ? i : a, 0), s = ctx.createBufferSource(), g = gain(T.vol * vol, sfx), r = (d) => 2 ** ((m - KEYS[k] + d) / 12);
+  function sing(name, m, t, vol, bend = [[0, 0]], long = 1.15, to = sfx) {
+    const T = TUNES[name]; while (m > 82) m -= 12; while (m < 60) m += 12; const k = KEYS.reduce((a, q, i) => Math.abs(q - m) < Math.abs(KEYS[a] - m) ? i : a, 0), s = ctx.createBufferSource(), g = gain(T.vol * vol, to), r = (d) => 2 ** ((m - KEYS[k] + d) / 12);
     s.buffer = keys.buffer; bend.forEach(([a, d], i) => (i ? s.playbackRate.linearRampToValueAtTime(r(d), t + a) : s.playbackRate.setValueAtTime(r(d), t))); g.gain.setValueAtTime(T.vol * vol, t + long * .7); g.gain.linearRampToValueAtTime(0, t + long);
     s.connect(g); s.start(t, keys.start + .154 + (T.row * KEYS.length + k) * 1.2, Math.min(1.15, long + .02));
   }
@@ -134,7 +134,16 @@ export function makeAudio() {
     (t, v) => { const m = tuned(62); [[0, .2, 0], [.22, .2, -1], [.44, .52, -2]].forEach(([a, d, s], i) => voice(t + a, d, [[0, m + s], [d, m + s - (i === 2 ? 1 : 0)]], [[0, 380, 700], [d * .45, 850, 1500], [d, 380, 720]], .27 * v, { shake: i === 2 ? .45 : 0 })); }, // wah wah waaah: muted trumpet
     (t, v) => { const m = tuned(67); [0, 2, 1, -1, -3].forEach((d, i) => voice(t + i * .125, .10, [[0, m + d + 4], [.10, m + d]], [[0, 420, 1900], [.1, 520, 1500]], .16 * v * (1 - i * .1), { type: 'square' })); }, // hi-hi-hi-hi
   ];
+  // The slime balls: every landing is the next note of an arpeggio over the present chord, each floor in its own order. 0 is the lowest note
+  const ARPS = { grey: [0, 1, 2, 3, 4, 5, 4, 3, 2, 1], wood: [0, 2, 1, 3, 2, 4, 3, 5], meadow: [0, 1, 2, 3, 4, 5, 5, 4, 3, 2, 1, 0], wool: [5, 4, 3, 2, 1, 0], choc: [0, 2, 4, 2, 1, 3, 5, 3] };
+  let hopped = null;
   const FX = {
+    /** Note number `n` of a slime ball. `a`: its strength; like an echo the notes grow softer and duller. */
+    ball(floor, n, a) {
+      const t = onBeat(.07), c = begun ? TRIAD[chord()] : TRIAD.Dm, up = []; if (!keys) return; for (let m = 60; m <= 82; m++) if (c.includes(m % 12)) up.push(m);
+      const m = up[Math.min(ARPS[floor][n % ARPS[floor].length], up.length - 1)], dull = ctx.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 500 + 7500 * a ** 1.5; dull.connect(sfx);
+      sing(floor, m, t, 1.05 * a, [[0, 0]], floor === 'wool' ? .45 : .95, dull); hopped = { floor, n, m, a, chord: begun ? chord() : '', off: begun ? Math.abs(stride(t) - Math.round(stride(t))) : 0 };
+    },
     /** A berry: a long, soft chord at once, and from the next bar line or half bar on its rhythm runs along with the music for two bars. */
     berry(i) {
       const now = ctx.currentTime, c = begun ? TRIAD[chord()] : TRIAD.Dm, up = []; if (!drums || !keys) { shimmer(74, .6); return; }
@@ -201,6 +210,10 @@ export function makeAudio() {
     calm() { if (ctx) for (const { s, g } of layers) { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setTargetAtTime(0, ctx.currentTime, .08); s.stop(ctx.currentTime + .5); } layers.clear(); },
     /** For tests: the rhythms running now. */
     get layers() { return [...layers].map(({ i, into, first }) => ({ i, into, beat: (first - begun) / E / 2, off: Math.abs(((first - begun) / E) - Math.round((first - begun) / E)) })); },
+    /** Seconds until something should land to be in time: a hair before the first eighth that is at least `min` away. */
+    hop(min) { if (!begun || muted || ctx.state !== 'running') return E; const t = ctx.currentTime, k = Math.ceil(stride(t + min + .03)); return begun + (k + (k % 2 ? SWING : 0)) * E - .03 - t; },
+    /** For tests: the last note of a slime ball. */
+    get hopped() { return hopped; },
     /** For tests: the note of the last step on a musical floor. */
     get sung() { return sung; },
     /** The music counted in steps, a moment ahead, for his feet to follow; null while it is silent. */
