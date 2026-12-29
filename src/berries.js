@@ -2,6 +2,7 @@
 // Small instruments fly along with it: every one hops exactly when it sounds, so that one can see what one hears.
 import * as THREE from 'three';
 import * as K from './candy.js';
+import { berry } from './fruit.js';
 import RHYTHMS from './berries.json';
 
 const BEAT = 60 / 104, PLAY = 8, MOST = (PLAY + 2) * BEAT + 1.1, AGAIN = MOST + 6, ARMS = 3, TAIL = 26, FREE = 34, COUNT = ARMS * TAIL + FREE;
@@ -57,26 +58,6 @@ function spray(mode, colour) {
   m.frustumCulled = false; m.renderOrder = 5; return m;
 }
 
-// The four beaded berries after the reference video: a barrel of round beads in rows, thick felt leaves and a stem
-const SKIN = { wood: 0xe52a45, meadow: 0x4a2596, wool: 0xf08fc4, choc: 0xf04c36 };
-function cluster(floor) {
-  const c = new THREE.Color(SKIN[floor]), out = [], felt = { rough: .95, glow: .10 }, bead = { rough: floor === 'wool' ? .95 : .55, glow: .12, glitter: .15 }, green = 0x6fa83f;
-  out.push(K.part(new THREE.SphereGeometry(.2, 18, 12).scale(1, 1.12, 1), c.clone().multiplyScalar(.6), bead));
-  [[.165, .135, 8], [.09, .19, 10], [.005, .205, 11], [-.08, .188, 10], [-.158, .14, 8], [-.222, .066, 4]].forEach(([y, d, n], j) => { for (let i = 0; i < n; i++) { const a = (i + (j % 2) / 2) / n * 6.2832, s = 1 + .07 * Math.sin(i * 5.1 + j * 2.3); out.push(K.part(new THREE.SphereGeometry(.064 * s, 12, 9), c.clone().multiplyScalar(.95 + .08 * Math.sin(i * 3.7 + j)), { ...bead, at: [Math.sin(a) * d, y, Math.cos(a) * d] })); } });
-  if (floor === 'choc') { const g = new THREE.SphereGeometry(.262, 40, 14, 0, 6.2832, 1.75, 1.3916), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), w = Math.atan2(x, z), top = Math.max(0, 1 + y / .16); p.setXYZ(i, x, y * 1.1 + top * (.022 * Math.sin(w * 7) + .014 * Math.sin(w * 4 + 1)), z); } g.computeVertexNormals(); out.push(K.part(g, 0xc4752f, { rough: .7, glow: .10 })); }
-  for (let i = 0; i < 6; i++) out.push(K.part(new THREE.SphereGeometry(.075, 12, 9).scale(1.35, .46, .72).translate(.095, 0, 0), i % 2 ? green : 0x629a37, { ...felt, at: [0, .215, 0], rot: [0, i * 1.0472, .5] }));
-  if (floor === 'meadow') for (const [a, s] of [[0, 1], [2.6, .66]]) { // two curled tendrils
-    const line = new THREE.CatmullRomCurve3(Array.from({ length: 16 }, (_, i) => { const k = i / 15, w = Math.max(0, k - .4) / .6, u = w * 6.6; return new THREE.Vector3(k < .4 ? .03 * k : .012 + .058 * (1 - Math.cos(u) * (1 - .55 * w)), k < .4 ? k * .42 : .168 + .058 * Math.sin(u) * (1 - .55 * w), 0).multiplyScalar(s); })); out.push(K.part(new THREE.TubeGeometry(line, 36, .019 * (.6 + .4 * s), 8), green, { ...felt, at: [Math.cos(a) * .03, .225, -Math.sin(a) * .03], rot: [0, a, 0] }));
-  } else out.push(K.part(new THREE.CylinderGeometry(.027, .024, .13, 12), green, { ...felt, at: [.012, .295, 0], rot: [0, 0, -.22] }));
-  return K.settle(K.merge(out), 1);
-}
-function berry({ shape, colour, floor }) {
-  const c = new THREE.Color(colour), dark = c.clone().multiplyScalar(.62), out = [];
-  if (shape === 'cluster') return cluster(floor);
-  { out.push(K.part(new THREE.SphereGeometry(.245, 28, 20).scale(1, .94, 1), c, { rough: .6, glow: .12, glitter: .3 })); out.push(K.part(new THREE.TorusGeometry(.07, .016, 6, 20).rotateX(Math.PI / 2), dark, { at: [0, -.222, 0] })); }
-  for (let i = 0; i < 5; i++) out.push(K.part(new THREE.SphereGeometry(.075, 8, 6).scale(1.5, .28, .62).translate(.09, 0, 0), i % 2 ? 0x5fb53c : 0x4c9a30, { at: [0, .245, 0], rot: [0, i * 1.2566, .22] }));
-  out.push(K.part(new THREE.CylinderGeometry(.017, .024, .13, 7), 0x5c8f35, { at: [.01, .31, 0], rot: [0, 0, -.2] })); return K.settle(K.merge(out), 1);
-}
 const soft = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,.9)'); q.addColorStop(.35, 'rgba(255,255,255,.35)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 
 /** The magic of one berry: three comets round the hat and loose sparks between them. */
@@ -106,7 +87,7 @@ function charm(colour, uniforms) {
   const m = new THREE.Points(geo, new THREE.ShaderMaterial({
     uniforms: { ...uniforms, c: { value: new THREE.Color(colour) } }, transparent: true, depthWrite: false,
     vertexShader: `uniform float t,px;attribute vec4 seed;varying float a,hot;void main(){float k=fract(t*(.13+.10*seed.y)+seed.x),w=seed.z*6.2832+k*3.4+t*.5,r=.24+.24*sin(k*3.1416)*(.6+.6*seed.w);vec4 q=modelViewMatrix*vec4(sin(w)*r,-.62+k*1.25,cos(w)*r,1.);gl_Position=projectionMatrix*q;
-      float s=seed.y*seed.y;gl_PointSize=(.045+.13*s)*projectionMatrix[1][1]*px/gl_Position.w;a=sin(k*3.1416)*(.6+.4*sin(t*6.+seed.x*60.));hot=seed.w;}`,
+      float s=seed.y*seed.y;gl_PointSize=(.032+.075*s)*projectionMatrix[1][1]*px/gl_Position.w;a=sin(k*3.1416)*(.6+.4*sin(t*6.+seed.x*60.));hot=seed.w;}`,
     fragmentShader: 'uniform vec3 c;varying float a,hot;void main(){vec2 q=gl_PointCoord*2.-1.,b=abs(q);float d=length(q),star=max(0.,1.-(b.x+b.y)*.9-6.*b.x*b.y),m=max(pow(max(0.,1.-d),2.),star*star*1.4);gl_FragColor=vec4(mix(c,vec3(1.,.98,.94),clamp(m*(.3+hot*.7),0.,1.)),min(1.,a*m*1.5));}',
   }));
   m.frustumCulled = false; m.renderOrder = 3; return m;
@@ -115,9 +96,9 @@ function charm(colour, uniforms) {
 /** `middle(floor)`: where the floor lies. */
 export function makeBerries(parent, middle) {
   const common = { t: { value: 0 }, px: { value: 800 } }, list = RHYTHMS.map((b, i) => {
-    const [cx, cz] = middle(b.floor), [x, z, y] = b.spot, g = new THREE.Group(), fruit = new THREE.Mesh(berry(b), K.candy), glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: b.colour, transparent: true, opacity: .5, depthWrite: false })), h = halo(b.colour);
+    const [cx, cz] = middle(b.floor), [x, z, y] = b.spot, g = new THREE.Group(), fruit = berry(b), glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: b.colour, transparent: true, opacity: .5, depthWrite: false })), h = halo(b.colour);
     const band = BANDS[i].map((q) => { const [kind, size, mode, tint] = LOOKS[q.sound], m = new THREE.Mesh(thing(kind, b.colour), K.candy), s = spray(mode, tint || b.colour); const ring = wave(kind, b.colour); m.frustumCulled = false; m.visible = s.visible = ring.visible = false; parent.add(m, s, ring); return { ...q, kind, size: size * q.scale, m, s, ring }; });
-    fruit.castShadow = true; glow.scale.setScalar(1.25); glow.renderOrder = 2; g.add(fruit, glow, charm(b.colour, common)); g.position.set(cx + x, y, cz + z); parent.add(g, h); return { i, x: cx + x, z: cz + z, y: y + 1.02, g, fruit, glow, h, there: true, band, life: MOST, start: 0, t: 99, age: 9, slot: 0 };
+    fruit.castShadow = true; glow.scale.setScalar(1.45); glow.renderOrder = 2; const leaf = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: 0x7fae4a, transparent: true, opacity: .16, depthWrite: false })); leaf.scale.setScalar(.95); leaf.position.y = .3; leaf.renderOrder = 2; g.add(fruit, glow, leaf, charm(b.colour, common)); g.position.set(cx + x, y, cz + z); parent.add(g, h); return { i, x: cx + x, z: cz + z, y: y + 1.02, g, fruit, glow, h, there: true, band, life: MOST, start: 0, t: 99, age: 9, slot: 0 };
   });
   const place = new THREE.Vector3(), spot = new THREE.Vector3(); let warm = false, now = 0;
   return {
