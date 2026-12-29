@@ -68,7 +68,28 @@ export function makeAudio() {
   function shimmer(m, vol = .5) {
     if (!flourish) return; const s = ctx.createBufferSource(), g = gain(vol, sfx); s.buffer = flourish.buffer; s.connect(g); s.start(0, flourish.start + 1.4 * LEADS.indexOf(m), 1.36);
   }
+  /** A voice: a buzzing tone through a mouth. `pitch`: [time, note]..., `mouth`: [time, first and second resonance]... */
+  function voice(t, dur, pitch, mouth, vol, { type = 'sawtooth', shake = 0, rate = 6, purr = 0 } = {}) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), end = t + dur; o.type = type; pitch.forEach(([a, m], i) => (i ? o.frequency.exponentialRampToValueAtTime(hz(m), t + a) : o.frequency.setValueAtTime(hz(m), t + a)));
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(.02, dur * .2)); g.gain.setValueAtTime(vol, t + dur * .65); g.gain.exponentialRampToValueAtTime(.0005, end);
+    const wave = (f, depth, to, kind = 'sine') => { const l = ctx.createOscillator(), d = ctx.createGain(); l.type = kind; l.frequency.value = f; d.gain.value = depth; l.connect(d).connect(to); l.start(t); l.stop(end + .02); };
+    if (shake) wave(rate, shake * 100, o.detune); if (purr) wave(purr, vol * .5, g.gain, 'triangle');
+    for (const k of [1, 2]) { const f = ctx.createBiquadFilter(), a = ctx.createGain(); f.type = 'bandpass'; f.Q.value = k === 1 ? 3 : 5; a.gain.value = k === 1 ? 1.6 : 1; mouth.forEach((q, i) => (i ? f.frequency.exponentialRampToValueAtTime(q[k], t + q[0]) : f.frequency.setValueAtTime(q[k], t + q[0]))); o.connect(f).connect(a).connect(g); }
+    const top = ctx.createBiquadFilter(); top.type = 'lowpass'; top.frequency.value = 3400; g.connect(top).connect(sfx); o.start(t); o.stop(end + .02);
+  }
+  /** Note of the present chord nearest to m, so that the silly voices sing along with the music. */
+  const tuned = (m) => { if (!begun) return m; const c = TRIAD[chord()]; for (let d = 0; d < 7; d++) for (const s of [d, -d]) if (c.includes(((m + s) % 12 + 12) % 12)) return m + s; return m; };
+  const SILLY = [
+    (t, v) => { const m = tuned(45); voice(t, .85, [[0, m]], [[0, 380, 700], [.06, 700, 2300], [.18, 400, 800], [.30, 650, 2000], [.42, 400, 850], [.55, 550, 1500], [.8, 380, 750]], .30 * v); }, // doi-oi-oing: jew's harp
+    (t, v) => { const m = tuned(57); for (const [a, k] of [[0, 1], [.21, .85]]) voice(t + a, .17, [[0, m + 3], [.05, m + 2], [.17, m - 3]], [[0, 700, 1300], [.05, 950, 1750], [.17, 650, 1100]], .34 * v * k, { purr: 48 }); }, // quack quack
+    (t, v) => { const m = tuned(69); [0, 4, -3, 7].forEach((d, i) => note({ t: t + i * .115, f0: hz(m + d - 14), f1: hz(m + d), dur: .10, hold: .03, vol: .26 * v, type: 'sine', bright: 6000 })); }, // blub-blub: bubbles
+    (t, v) => { const m = tuned(38); voice(t, .62, [[0, m + 4], [.08, m], [.42, m + 1], [.62, m - 7]], [[0, 300, 650], [.3, 420, 900], [.62, 240, 480]], .42 * v, { purr: 23, shake: .5, rate: 11 }); }, // bruuut: a rude tuba
+    (t, v) => { const m = tuned(74); note({ t, f0: hz(m - 12), f1: hz(m + 5), dur: .34, hold: .28, vol: .15 * v, type: 'triangle', bright: 3000, attack: .02 }); note({ t: t + .33, f0: hz(m + 5), f1: hz(m - 17), dur: .5, hold: .30, vol: .15 * v, type: 'triangle', bright: 3000, attack: .015 }); }, // slide whistle, up and down
+    (t, v) => { const m = tuned(62); [[0, .2, 0], [.22, .2, -1], [.44, .52, -2]].forEach(([a, d, s], i) => voice(t + a, d, [[0, m + s], [d, m + s - (i === 2 ? 1 : 0)]], [[0, 380, 700], [d * .45, 850, 1500], [d, 380, 720]], .27 * v, { shake: i === 2 ? .45 : 0 })); }, // wah wah waaah: muted trumpet
+    (t, v) => { const m = tuned(67); [0, 2, 1, -1, -3].forEach((d, i) => voice(t + i * .125, .10, [[0, m + d + 4], [.10, m + d]], [[0, 420, 1900], [.1, 520, 1500]], .16 * v * (1 - i * .1), { type: 'square' })); }, // hi-hi-hi-hi
+  ];
   const FX = {
+    silly(i, v = 1) { SILLY[i % SILLY.length](ctx.currentTime + .005, v); },
     // Little pitter-patter: soft wooden taps, left and right foot differ
     step(surface = 'grass', run = 1) {
       const base = { grass: 300, wood: 430, stone: 560 }[surface] * (foot++ % 2 ? 1.19 : 1);

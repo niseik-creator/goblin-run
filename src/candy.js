@@ -272,6 +272,16 @@ export function biscuit(w, h, l, c, icing) {
   if (icing) { out.push(g(w * .93, .1, l * .93, .045, icing, { rough: .35, glitter: .4, at: [0, h / 2 - .045, 0] })); const S = [0xff4f79, 0x4fc3ff, 0xffd23f, 0x7fdc6a, 0xb070ff]; for (let i = 0; i < 22; i++) out.push(part(new THREE.CapsuleGeometry(.022, .08, 3, 6), S[i % 5], { rough: .3, at: [(rnd() - .5) * w * .82, h / 2 + .008, (rnd() - .5) * l * .82], rot: [PI / 2, 0, rnd() * 6] })); }
   return merge(out);
 }
+/** A jelly friend to jump on, .52 wide each way and .32 high, flat on top: the body with its eyes, and the mouth apart so that it can open. It looks towards +z. */
+export function jelly(c) {
+  const A = col(c), B = A.clone().multiplyScalar(.55), lite = A.clone().lerp(col(0xffffff), .45), out = [];
+  out.push(part(lathe([[0, .32], [.26, .318], [.40, .295], [.475, .235], [.515, .14], [.52, .05], [.49, 0]], 32), (x, y, z, k) => k.copy(B).lerp(A, smooth(-.02, .2, y)).lerp(lite, .6 * smooth(.2, .33, y)), { rough: .55, glitter: .25, glow: .06 }));
+  for (let i = 0; i < 9; i++) { const a = i * 2.4, q = .33 * sqrt((i + .5) / 9); out.push(part(new THREE.SphereGeometry(.026, 6, 4).scale(1, .5, 1), 0xfff3ea, { at: [cos(a) * q, .316, sin(a) * q - .05] })); }
+  for (const s of [-1, 1]) out.push(part(new THREE.SphereGeometry(.105, 14, 10), 0xfffaf2, { rough: .5, at: [s * .155, .275, .385] }), part(new THREE.SphereGeometry(.058, 10, 8), 0x2a1626, { rough: .3, at: [s * .145, .29, .452] }), part(new THREE.SphereGeometry(.018, 6, 5), 0xffffff, { glow: .6, at: [s * .145 + .022, .322, .498] }), part(new THREE.SphereGeometry(.055, 8, 6).scale(1, .6, .5), 0xff8fb0, { at: [s * .30, .13, .425], rot: [0, s * .6, 0] }));
+  out.push(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([-1, -.5, 0, .5, 1].map((t) => new THREE.Vector3(t * .115, .125 + .05 * t * t, .528 - .03 * t * t))), 12, .013, 6), 0x3a1024, { rough: .6 })); // a smile while it is quiet
+  return merge(out);
+}
+export const mouth = () => merge([part(new THREE.SphereGeometry(.085, 14, 8).scale(1.25, 1, .35), 0x3a1024), part(new THREE.SphereGeometry(.05, 10, 6).scale(1.2, .7, .4), 0xff6f8f, { at: [0, -.035, .018] })]);
 export function macaron(r, c) {
   const half = [[0, .0], [r * .8, -.005], [r * .95, -.06], [r, -.17], [r * .98, -.24]], shell = (o) => part(lathe(half, 44), c, { rough: .7, fuzz: .15, ...o });
   const foot = (y) => part(bend(new THREE.TorusGeometry(r * .96, .06, 8, 70).rotateX(PI / 2), (v) => { v.y += .02 * sin(Math.atan2(v.z, v.x) * 37); }), c, { at: [0, y, 0] });

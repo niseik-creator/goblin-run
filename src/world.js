@@ -24,7 +24,7 @@ export function makeStudio() {
  * Built in steps: yields how far it is (0-1) and returns the world, so that a loading screen can follow along. */
 export function* makeCourse() {
   yield 0; K.paintLawn(); yield .06;
-  const group = new THREE.Group(), solids = [], blocks = [], gems = [], pads = [];
+  const group = new THREE.Group(), solids = [], blocks = [], gems = [], pads = [], jellies = [];
   const M = { gem: std(0xffc62e, { emissive: 0xe08a00, emissiveIntensity: .38, roughness: .6, flatShading: true }) };
   const add = (geo, mat, x, y, z, parent = group, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = shadow; parent.add(m); return m; };
 
@@ -40,6 +40,12 @@ export function* makeCourse() {
   const PATH = [[0, 1.5], [0, -14], [2.6, -19], [5.6, -21.6], [7.2, -23.4], [13, -27.7], [18, -30.4], [18, -47], [15.2, -48], [13.8, -51.8], [7.4, -54.6], [4.4, -53.4], [1.2, -47.8], [-2.9, -45], [-8, -40.5], [-8.6, -37.6], [-11.2, -36.6]];
   const free = (x, z, d) => PATH.every((a, i) => { const b = PATH[i + 1]; if (!b) return true; const ux = b[0] - a[0], uz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ux + (z - a[1]) * uz) / (ux * ux + uz * uz))); return Math.hypot(x - a[0] - ux * t, z - a[1] - uz * t) > d; }) && !(x < 0 && x > -10.6 && Math.abs(z + 17.6) < d) && blocks.every((b) => Math.hypot(x - b.x, z - b.z) > b.r + d * .5);
 
+  // The gingerbread house stands on its own island beyond the grove, with a bridge, and jelly friends in an arc before the door
+  const H = { x: 4.6, y: .6, z: -37.2, k: 1.35, yaw: -.62 }, WAY = [[2.0, -24.7], [3.75, -32.1]], JELLIES = [0xff5a86, 0xffa53d, 0xffd93f, 0x6fdc6a, 0x45c8f0, 0x9a78f5, 0xff86d8].map((c, i) => { const a = H.yaw + (-45 + i * 21.7) * Math.PI / 180; return { c, a, x: H.x + Math.sin(a) * 3.15, z: H.z + Math.cos(a) * 3.15 }; });
+  const lane = (x, z, d) => { const [[a, b], [c, e]] = WAY, u = c - a, v = e - b, t = Math.max(-.08, Math.min(1.1, ((x - a) * u + (z - b) * v) / (u * u + v * v))); return Math.hypot(x - a - u * t, z - b - v * t) < d; };
+  /** Mows what has already grown, so that the rest of the valley stays as it was. */
+  const mow = (list, cut) => { const m = new THREE.Matrix4(), O = new THREE.Matrix4().makeScale(0, 0, 0); for (const g of list) for (let i = 0; i < g.count; i++) { g.getMatrixAt(i, m); if (cut(m.elements[12], m.elements[14])) g.setMatrixAt(i, O); } return list; };
+
   // The rainbow stream crosses the first meadow in two places, as in the reference picture
   const streams = [K.stream([[-5.9, 1.2], [-4.2, 1.55], [-3.0, 2.35], [-2.2, 3.45], [-1.98, 4.6], [-2.05, 6]], .8, 5.5), K.stream([[5.9, -3.6], [4.7, -2.5], [4.6, -1.3], [5.9, -.4]], .6, 5.5)], wet = (x, z, d) => streams.some((q) => q.covers(x, z, d)); group.add(...streams);
 
@@ -52,9 +58,10 @@ export function* makeCourse() {
   const garnish = (x, y, z, r) => {
     for (let i = 0; i < r * r * (z ? 2.6 : 3.8); i++) { const a = rnd() * 6.3, q = Math.sqrt(rnd()) * (r - .25); if (!z && wet(Math.cos(a) * q, Math.sin(a) * q, .15)) continue; put(blossoms[Math.floor(rnd() * 6)], x + Math.cos(a) * q, y, z + Math.sin(a) * q, .5 + rnd() * .85, (rnd() - .5) * 1.8, 'f'); }
     for (let i = 0; i < r * 3.5; i++) { const a = rnd() * 6.3, q = r - .2 - rnd() * r * .5, c = [0xff8a2e, 0xffd23f, 0xff5a7a, 0xfff6ea, 0x7fc8ff][i % 5]; put(K.part(new THREE.SphereGeometry(1, 9, 7), c, { rough: .3 }), x + Math.cos(a) * q, y + .05, z + Math.sin(a) * q, .035 + rnd() * .05, 0, 'f'); }
+    const plant = (...a) => { if (!lane(a[1], a[3], 1.35)) return put(...a), true; if (a.length < 6) rnd(); return false; }; // keeps the way to the house open without changing anything else
     const kinds = Object.keys(small); for (let i = 0, n = 0; i < 90 && n < r * 2.3; i++) {
       const a = rnd() * 6.3, q = r - .3 - rnd() * r * .32, X = x + Math.cos(a) * q, Z = z + Math.sin(a) * q; if (!free(X, Z, 1.25) || (!z && (wet(X, Z, .25) || Z > 1))) continue;
-      if (n++ % 3 === 2) { const k = .7 + rnd() * .6; put(pops[n % 4], X, y, Z, k, (rnd() - .5) * 1.2); blocks.push({ x: X, z: Z, r: .1, y0: y, y1: y + k }); } else { const k = .35 + rnd() * .5; put(small[kinds[Math.floor(rnd() * kinds.length)]], X, y, Z, k); blocks.push({ x: X, z: Z, r: .12 * k + .05, y0: y, y1: y + k }); }
+      if (n++ % 3 === 2) { const k = .7 + rnd() * .6; if (plant(pops[n % 4], X, y, Z, k, (rnd() - .5) * 1.2)) blocks.push({ x: X, z: Z, r: .1, y0: y, y1: y + k }); } else { const k = .35 + rnd() * .5; if (plant(small[kinds[Math.floor(rnd() * kinds.length)]], X, y, Z, k)) blocks.push({ x: X, z: Z, r: .12 * k + .05, y0: y, y1: y + k }); }
     }
   };
   const macaron = (x, y, z, r, c) => { put(K.macaron(r, c), x, y, z, 1); solids.push({ x, z, r, top: y, h: 1, snd: 'stone' }); };
@@ -138,16 +145,30 @@ export function* makeCourse() {
   yield .42;
   for (const s of solids.filter((s) => s.snd === 'grass' && s.z < 10 && !s.glade)) {
     garnish(s.x, s.top, s.z, s.r); yield .48;
-    group.add(...K.tallGrass(s.x, s.top, s.z, s.r, (x, z) => free(x, z, .75) && !(s.z === 0 && (wet(x, z, .12) || Math.hypot(x, z - 1.5) < 1.1)) && !solids.some((q) => q.snd === 'wood' && Math.hypot(x - q.x, z - q.z) < q.hz + .1 && Math.abs((x - q.x) * Math.cos(q.yaw) - (z - q.z) * Math.sin(q.yaw)) < q.hx + .15)));
+    group.add(...mow(K.tallGrass(s.x, s.top, s.z, s.r, (x, z) => free(x, z, .75) && !(s.z === 0 && (wet(x, z, .12) || Math.hypot(x, z - 1.5) < 1.1)) && !solids.some((q) => q.snd === 'wood' && Math.hypot(x - q.x, z - q.z) < q.hz + .1 && Math.abs((x - q.x) * Math.cos(q.yaw) - (z - q.z) * Math.sin(q.yaw)) < q.hx + .15)), (x, z) => lane(x, z, 1.15)));
   }
 
   // Scenery beside the course: giant mushrooms, chocolate, the gingerbread house and islands in the sky
-  const side = (x, y, z, r) => { island(x, y, z, r, false); group.add(...K.tallGrass(x, y, z, r, () => true)); };
+  const side = (x, y, z, r, cut = () => false) => { island(x, y, z, r, false); group.add(...mow(K.tallGrass(x, y, z, r, () => true), cut)); };
   side(-11.5, -1.2, -7, 4); put(caps.pink, -11.8, -1.2, -7.5, 8.4); put(caps.lilac, -9.2, -1.2, -5.2, 2); put(fluff[0], -10, -1.2, -9.2, 1.4); put(pops[1], -8.7, -1.2, -7.2, 1.8, .3);
   side(12.5, -.8, -8.5, 4.2); put(choc[0], 13.6, -.9, -9.6, 4.4); put(K.cotton(0xff9a5c), 13.6, 5.0, -9.5, 1.25); put(K.part(new THREE.CylinderGeometry(.16, .22, 1.7, 12), 0xb9a58a), 13.6, 4.3, -9.5); put(K.part(new THREE.SphereGeometry(.5, 20, 14), 0xffb82e, { fuzz: .3 }), 13.6, 6.1, -9.5); put(fluff[1], 10.2, -.8, -7, 1.3); put(pops[0], 10, -.8, -10, 2.1, -.3); put(caps.red, 12.2, -.8, -5.8, 1.5);
   side(-14, -.6, -26.5, 3.8); put(caps.mint, -14, -.6, -27.1, 6); put(choc[1], -11.9, -.6, -24.9, 1.9); put(pops[2], -12.2, -.6, -28.5, 2.2, .5); put(fluff[2], -15.6, -.6, -24.3, 1.2);
-  side(5, .6, -36.5, 4.8); put(K.house(), 4.6, .6, -37.2, 1.35, -.62); put(pops[0], 1.75, .6, -39.0, 2.9, .1); put(caps.orange, 2.9, .6, -40.2, 3.4, 0); put(K.deadTree(), 8.3, .6, -36, 1.9, .4); put(K.deadTree(), .9, .6, -35.4, 1.5, 2); put(pops[0], 2.3, .6, -33.4, 1.5, 0); put(pops[3], 6.8, .6, -33.6, 1.7, 0); put(caps.lilac, 8.6, .6, -38.8, 2.6); put(fluff[0], .8, .6, -37.8, 1.3);
+  side(5, .6, -36.5, 4.8, (x, z) => lane(x, z, 1.2) || Math.abs(Math.hypot(x - H.x, z - H.z) - 2.9) < 1.05 && Math.cos(Math.atan2(x - H.x, z - H.z) - H.yaw - .35) > .1); put(K.house(), H.x, H.y, H.z, H.k, H.yaw); put(pops[0], 1.75, .6, -39.0, 2.9, .1); put(caps.orange, 2.9, .6, -40.2, 3.4, 0); put(K.deadTree(), 8.3, .6, -36, 1.9, .4); put(K.deadTree(), .9, .6, -35.4, 1.5, 2); put(pops[0], 2.3, .6, -33.4, 1.5, 0); put(pops[3], 6.8, .6, -33.6, 1.7, 0); put(caps.lilac, 8.6, .6, -38.8, 2.6); put(fluff[0], .8, .6, -37.8, 1.3);
   put(K.lights([8.4, 4.2, -36], [5.45, 5.6, -37.2], 10), 0, 0, 0, 1, 0); put(K.lights([.9, 3.4, -35.4], [4, 4.8, -36.3], 10), 0, 0, 0, 1, 0); put(K.lights([8.4, 4.2, -36], [14.8, 3.6, -35.8], 18), 0, 0, 0, 1, 0);
+  { // Now the house can be visited
+    const was = seed, c = Math.cos(H.yaw), n = Math.sin(H.yaw), solid = (x, z, r, high) => blocks.push({ x, z, r, y0: .4, y1: .6 + high });
+    K.aside(() => {
+      bridge(...WAY[0], ...WAY[1], .3, 1.9); const yaw = Math.atan2(WAY[1][0] - WAY[0][0], WAY[1][1] - WAY[0][1]); put(K.part(new THREE.BoxGeometry(1.9, .3, .3), 0x7f4d32), WAY[0][0], .1, WAY[0][1], 1, yaw);
+      solids.push({ x: 5, z: -36.5, r: 4.8, top: .6, h: 1.5, snd: 'grass' });
+      for (const [x, z, r] of [[-.55, .5, .72], [.55, .5, .72], [-.55, -.5, .72], [.55, -.5, .72], [-1.5, -.1, .62]]) solid(H.x + (x * c + z * n) * H.k, H.z + (z * c - x * n) * H.k, r * H.k, 6);
+      for (const [x, z, r, h] of [[1.75, -39, .16, 2.9], [2.9, -40.2, .1 * 3.4, 3.4], [8.3, -36, .22, 1.9], [.9, -35.4, .18, 1.5], [2.3, -33.4, .1, 1.5], [6.8, -33.6, .1, 1.7], [8.6, -38.8, .13 * 2.6, 2.6], [.8, -37.8, .8, 1]]) solid(x, z, r, h);
+      const lips = K.mouth(); for (const j of JELLIES) {
+        const g = new THREE.Group(); g.position.set(j.x, H.y - .01, j.z); g.rotation.y = j.a * .45; group.add(g); add(K.settle(K.jelly(j.c), 1), K.candy, 0, 0, 0, g); const m = add(K.settle(lips.clone(), 1), K.candy, 0, .14, .505, g, false); m.rotation.x = -.12;
+        const s = { x: j.x, z: j.z, r: .52, top: H.y + .32, h: .32, snd: 'grass' }; solids.push(s); jellies.push({ x: j.x, z: j.z, solid: s, body: g, mouth: m, t: 9, hard: 0, on: false });
+      }
+      gem(2.45, .3, -26.6); gem(3.3, .3, -30.2);
+    }); seed = was;
+  }
   side(8.6, 10.5, -42, 2.9); put(caps.peach, 8.3, 10.5, -42.3, 3.4); put(caps.peach, 10.4, 10.5, -42.4, 2.2); put(caps.peach, 9.6, 10.5, -40.4, .8); put(K.ballTree(), 6.4, 10.5, -41.4, 1.7); put(K.mound(0x8a4fc0), 7.2, 10.4, -40.7, 1.15); side(15.2, 9.9, -42.6, 1.9); put(caps.blue, 15.8, 9.9, -43.4, 1.6);
   side(-20, 8, -47, 4); put(caps.orange, -20.6, 8, -47.4, 4.6); put(pops[0], -17.9, 8, -45.6, 2.2, .3); side(-25, 7, -14, 3.4); put(caps.blue, -25, 7, -14, 4.4); side(30, 6.5, -16, 3.6); put(caps.pink, 30.4, 6.5, -16.4, 4.6); put(fluff[1], 28.4, 6.5, -14.6, 1.1);
   { // Rope bridge between the two islands in the sky
@@ -175,7 +196,7 @@ export function* makeCourse() {
       for (const m of near) { const u = m.userData, on = u.box.containsPoint(camera.position) || (line.intersectBox(u.box, hit) && hit.distanceTo(camera.position) < reach); m.material = on ? u.fade : u.solid; }
       K.economise(camera, share);
     },
-    U: K.U, disco, group, solids, blocks, gems, pads, focus: K.U.focus.value, px: K.U.px, floor: -4.4, spawn: new THREE.Vector3(0, 0, 1.5), portal: { x: -11.2, y: 4.9, z: -37.6 },
+    U: K.U, disco, group, solids, blocks, gems, pads, jellies, focus: K.U.focus.value, px: K.U.px, floor: -4.4, spawn: new THREE.Vector3(0, 0, 1.5), portal: { x: -11.2, y: 4.9, z: -37.6 },
     beam: { x: 18, z: -51, y: 2.4, a: 0, half: 3.95 },
     update(dt, t) {
       const z = -42.2 + Math.cos(t * .8) * 2.0, y = 3 + Math.cos(t * .8) * .35;
@@ -187,6 +208,10 @@ export function* makeCourse() {
       aura.visible = !disco.taken; aura.position.set(flyer.position.x, A.y + 1.5, flyer.position.z); aura.userData.px.value = K.U.px.value / 2;
       flyer.visible = !disco.taken; if (!disco.taken) { flyer.position.set(A.x + Math.sin(t * .9) * .35, A.y + 1.5 + Math.sin(t * 2.1) * .16, A.z + Math.cos(t * .7) * .25); flyer.rotation.set(Math.sin(t * 1.7) * .1, Math.sin(t * .6) * .6, Math.sin(t * 1.3) * .16); for (const w of wings) { const f = Math.sin(t * 15) * .5 + .25; w.rotation.set(0, w.userData.s > 0 ? f : Math.PI - f, 0); } }
       for (const d of dancers) { const q = Math.abs(Math.sin((b + d.i * .5) * Math.PI)), s = Math.sin(b * Math.PI + d.i * 1.3), idle = Math.sin(t * 1.6 + d.i) * .02; d.m.position.y = A.y - .02 + on * q * .32; const y = 1 + idle + on * (.16 * q - .12); d.m.scale.set(d.k / Math.sqrt(y), d.k * y, d.k / Math.sqrt(y)); d.m.rotation.set(0, on * s * .8, on * s * .22); }
+      for (const [i, j] of jellies.entries()) { // squashed when he lands, then they wobble; the mouth is open while they sing
+        j.t += dt; const q = Math.exp(-j.t * 4.2) * Math.cos(j.t * 21) * (.12 + .26 * j.hard), y = 1 - q + .02 * Math.sin(t * 2.1 + i), w = 1 / Math.sqrt(y), sing = j.t < .75 ? (.55 + .45 * Math.abs(Math.sin(j.t * 17))) * (1 - (j.t / .75) ** 4) : 0;
+        j.body.scale.set(w, y, w); j.solid.top = H.y - .01 + .325 * y; j.mouth.visible = sing > .02; j.mouth.scale.set(1.05 - .25 * sing, .25 + 1.05 * sing, 1);
+      }
       for (const p of pads) { p.t += dt; const q = Math.exp(-p.t * 6) * Math.cos(p.t * 24); p.cap.scale.set(1.5 + q * .22, .64 - q * .26, 1.5 + q * .22); }
     },
   };

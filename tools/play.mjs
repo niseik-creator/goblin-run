@@ -40,6 +40,13 @@ console.log('dans', await p.evaluate(() => {
   const way = [[0, -14], [-5.6, -17.8], [-9.4, -18.2], [d.x, d.z]].map(([a, b]) => go(a, b)), started = g.state().disco; run(1700); const middle = g.state().disco; run(300); const over = !g.state().disco;
   run(500); const waits = d.taken; go(-6.5, -17.9); const back = !d.taken; go(d.x, d.z); const again = g.state().disco; run(150); y = -1; run(30); return JSON.stringify({ way, started, middle, over, waits, back, again, ranAway: !g.state().disco });
 }));
+// The gingerbread house: over the bridge, a hop on every jelly friend, each with its own voice, and nobody walks through the walls
+console.log('hus', await p.evaluate(() => {
+  const g = __g, G = g.controls, W = g.worlds.course, sung = [], play = g.audio.play; g.setMode('course'); let x = 0, y = 0, jump = false; G.read = () => { G.x = x; G.y = y; G.jump = jump; jump = false; return G; }; g.audio.play = (n, ...a) => { if (n === 'silly' && a[1] === 1) sung.push(a[0]); play(n, ...a); };
+  const go = (X, Z, hop = 0) => { let n = 0, j = false; while (n++ < 900) { const a = X - g.pos.x, b = Z - g.pos.z, l = Math.hypot(a, b), s = Math.min(1, l / .5 + .15); if (l < .25 && g.state().grounded) break; x = a / l * s; y = -b / l * s; if (hop && !j && l < hop) j = jump = true; g.tick(1); } x = y = 0; return n < 900; };
+  const way = [[0, -14], [.6, -22], [2, -24.4], [2.8, -28], [3.7, -32.4]].every(([a, b]) => go(a, b)); for (const j of W.jellies) go(j.x, j.z, 1.1);
+  go(3.9, -33.2); let near = 9; for (let i = 0; i < 300; i++) { const a = 4.6 - g.pos.x, b = -37.2 - g.pos.z, l = Math.hypot(a, b); near = Math.min(near, l); x = a / l; y = -b / l; g.tick(1); } g.audio.play = play; return JSON.stringify({ way, sung: sung.join(''), all: new Set(sung).size === 7, walls: near > 1.4 });
+}));
 // The same victory every time: a spin in the air and a pose
 console.log('sejr', await p.evaluate(() => { const g = __g, o = []; for (let i = 0; i < 3; i++) { g.setMode('course'); g.pos.set(-11.2, 4.95, -36.9); g.vel.set(0, 0, 0); let turn = 0, smile = false; for (let k = 0; k < 600; k++) { g.tick(1); turn = Math.max(turn, g.goblin.turn); smile ||= g.goblin.smile.visible; } o.push([g.state().won, +turn.toFixed(1), smile]); } return JSON.stringify(o); }));
 // Out of balance only at an edge: in front, behind, and not in the middle of the island or while running

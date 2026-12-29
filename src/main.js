@@ -190,7 +190,7 @@ function step(dt) {
   if (buffer > 0 && coyote > 0 && !stun) { squat = goblin.figure.tuck ? goblin.windup : SQUAT_TIME; goblin.gather = true; coyote = buffer = 0; }
   if (squat > 0 && (squat -= dt) <= 0) { squat = 0; vel.y = JUMP; grounded = false; coyote = 0; goblin.leap(); audio.play('jump'); if (under > -50 && pos.y - under < .8) { magic.fire('spark', pos.x, under, pos.z); magic.wind(pos.x + vel.x * .22, under, pos.z + vel.z * .22, { yaw: heading + 2.5 }); } }
   vel.y -= (grounded ? 18 : Math.abs(vel.y) < 2.2 ? 12 : vel.y > 0 ? 19 : 23) * dt; // hangs a little at the top, comes down briskly
-  const y0 = pos.y; pos.y += vel.y * dt;
+  const y0 = pos.y, flew = !grounded; pos.y += vel.y * dt;
   let floor = -Infinity, on = null;
   for (const s of world.solids) if (s.top > floor && over(s, pos.x, pos.z, grounded ? .12 : .3) && s.top <= y0 + (grounded ? .36 : .55)) { floor = s.top; on = s; }
   const reach = grounded ? .36 : 0;
@@ -203,6 +203,9 @@ function step(dt) {
   const was = goblin.edge, now2 = grounded && !busy && !stun && squat <= 0 && mag < .1 && Math.hypot(vel.x, vel.z) < 1 ? brink() : 0; goblin.edge = now2; if (now2 && !was && Math.abs(now2) === 1) audio.play('wobble');
   if (mode !== 'course') { cast.touch(pos, squat > 0); return; }
   for (const p of world.pads) if (vel.y <= 0 && Math.hypot(pos.x - p.x, pos.z - p.z) < p.r && pos.y < p.top) { vel.y = p.power; grounded = false; coyote = 0; p.t = 0; squat = 0; goblin.leap(p.power); magic.fire('spark', p.x, p.top, p.z); audio.play('bounce'); }
+  for (const [i, j] of world.jellies.entries()) { // every one of them has its own silly voice
+    const on = grounded && carrier === j.solid; if (on && !j.on) { j.t = 0; j.hard = flew ? 1 : .25; audio.play('silly', i, flew ? 1 : .5); if (flew) { navigator.vibrate?.(15); for (let k = 0; k < 5; k++) { const a = k * 1.257 + i; magic.star(j.x + Math.sin(a) * .62, j.solid.top + .15 + .1 * (k % 2), j.z + Math.cos(a) * .62, .42, .7, k * .03); } } } j.on = on;
+  }
   for (const g of world.gems) if (!g.taken && Math.hypot(pos.x - g.x, pos.z - g.z) < .75 && Math.abs(pos.y + .85 - g.y) < 1.2) { g.taken = true; g.mesh.visible = false; got++; audio.play('gem'); navigator.vibrate?.(12); }
   const d = world.disco, away = Math.hypot(pos.x - d.x, pos.z - d.z);
   if (d.taken && disco < 0 && (d.ready -= dt) < 0 && away > 2.2) d.taken = false;
