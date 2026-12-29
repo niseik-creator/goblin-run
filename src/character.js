@@ -522,7 +522,7 @@ export class Goblin extends THREE.Group {
     this.hips.updateMatrix(); C.m.copy(this.hips.matrix); C.m.elements[12] += this.body.position.x; C.m.elements[13] += this.body.position.y; C.m.elements[14] += this.body.position.z; C.m.invert();
     const dt = Math.min(.05, this.dt || 0), sink = dt ? Math.exp(-dt * 11) : 0, air = this.air || 0, run = (this.run || 0) * (1 - air), hem = -.249 * this.figure.skirt, T = this.time || 0;
     const want = air * clamp(-(this.vy || 0) / 7, -.25, 1) * .085 + run * .012; C.speed += ((want - C.lift) * 210 - C.speed * 13) * dt; C.lift += C.speed * dt; this.dt = 0;
-    const legs = this.legs.map((L) => { const a = L.leg.position.clone().applyMatrix4(C.m), d = new THREE.Vector3(0, -1, 0).applyQuaternion(L.leg.quaternion).transformDirection(C.m); return { a, d }; }), R = this.shape.legR * this.figure.leg, len = knee + .06;
+    const legs = this.legs.map((L) => { const a = L.leg.position.clone().applyMatrix4(C.m), d = new THREE.Vector3(0, -1, 0).applyQuaternion(L.leg.quaternion).transformDirection(C.m); return { a, d }; }), R = this.shape.legR * this.figure.leg, len = knee + .06, most = this.figure.knee ? .22 : .055; // short legs swing out so flat that the cloth would become a spike
     for (let j = 0; j < p.count / W; j++) {
       const y = P[j * W * 3 + 1]; if (y > -.03) continue; const inner = j > 33, r = R + (inner ? .016 : .040), fade = smooth(-.03, -.12, y);
       for (let i = 0; i < W; i++) {
@@ -531,7 +531,7 @@ export class Goblin extends THREE.Group {
           const ox = x - a.x, oy = P[k + 1] - a.y, oz = z - a.z, od = ox * d.x + oy * d.y + oz * d.z, ed = ex * d.x + ez * d.z, A = 1 - ed * ed, B = ox * ex + oz * ez - od * ed, Q = ox * ox + oy * oy + oz * oz - od * od - r * r, D = B * B - A * Q;
           if (D <= 0 || A < .02) continue; const e = (-B + sqrt(D)) / A, h = od + e * ed; if (e > far && h > 0) far = e * smooth(len + .10, len, h);
         }
-        t[i] = far * fade; const w = j * W + i; if (C.was[w] * sink > t[i]) t[i] = C.was[w] * sink;
+        t[i] = Math.min(far, most) * fade; const w = j * W + i; if (C.was[w] * sink > t[i]) t[i] = C.was[w] * sink;
       }
       for (let q = 0; q < 2; q++) { for (let i = 0; i < W * 2; i++) { const a = i % 64, b = (i + 1) % 64; t[b] = Math.max(t[b], t[a] * .86); } for (let i = W * 2; i > 0; i--) { const a = i % 64, b = (i + 63) % 64; t[b] = Math.max(t[b], t[a] * .86); } } t[64] = t[0]; C.was.set(t, j * W);
       for (let i = 0; i < W; i++) { const k = (j * W + i) * 3, l = Math.hypot(P[k], P[k + 2]) || 1, ex = P[k] / l, ez = P[k + 2] / l, s = (t[(i + 1) % 64] - t[(i + 63) % 64]) * 3.2; p.array[k] = P[k] + ex * t[i]; p.array[k + 2] = P[k + 2] + ez * t[i]; n.array[k] = N[k] - ez * s; n.array[k + 2] = N[k + 2] + ex * s; }

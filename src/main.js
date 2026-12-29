@@ -244,7 +244,7 @@ addEventListener('resize', resize); resize(); enter('studio'); if (location.hash
 /** The boot that touches down is the one furthest ahead. The moving wafer gets no prints: they would hang in the air. */
 const sole = new THREE.Vector3(), other = new THREE.Vector3();
 function footprint() {
-  if (mode !== 'course' || !carrier || carrier.dz !== undefined) return;
+  if (!carrier || carrier.dz !== undefined) return;
   goblin.updateMatrixWorld(true); const [a, b] = goblin.legs, n = Math.sin(heading), c = Math.cos(heading), ahead = (v) => (v.x - pos.x) * n + (v.z - pos.z) * c;
   a.foot.getWorldPosition(sole); b.foot.getWorldPosition(other); const left = ahead(other) > ahead(sole), p = left ? other : sole;
   trail.step(p.x + n * .06, pos.y, p.z + c * .06, heading, left ? b.s : a.s);
