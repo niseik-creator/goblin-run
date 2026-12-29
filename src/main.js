@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { Goblin, RUN_SPEED, FOOTFALLS, DANCE } from './character.js';
+import { Goblin, RUN_SPEED, RUN_CYCLE_SECONDS, STEP, FOOTFALLS, DANCE } from './character.js';
 import { makeStudio, makeCourse, FOG } from './world.js';
 import { makeControls } from './controls.js';
-import { makeAudio } from './audio.js';
+import { makeAudio, BPM } from './audio.js';
 import { makeMagic } from './magic.js';
 import './steady.js';
 import { makeTrail } from './trail.js';
@@ -181,7 +181,7 @@ function step(dt) {
   const dx = (inp.x * Math.cos(yaw) - inp.y * Math.sin(yaw)), dz = (-inp.x * Math.sin(yaw) - inp.y * Math.cos(yaw));
   if (!stun && !busy) {
     const k = 1 - Math.exp(-dt * (grounded ? 13 : 9));
-    const top = RUN_SPEED * goblin.figure.pace * (mode === 'course' ? 1.2 : 1); // a touch quicker on the course, so that jumps carry
+    const top = RUN_SPEED * goblin.figure.pace * (mode === 'course' ? 1.2 : RUN_CYCLE_SECONDS / 2 / STEP * goblin.figure.gait); // the boots stand still on the ground; a touch quicker on the course, so that jumps carry
     vel.x += (dx * top - vel.x) * k; vel.z += (dz * top - vel.z) * k;
   }
   if (mag > .05) { let d = Math.atan2(dx, dz) - heading; d = Math.atan2(Math.sin(d), Math.cos(d)); heading += d * (1 - Math.exp(-dt * 11)); }
@@ -215,18 +215,18 @@ function step(dt) {
   else { grounded = false; carrier = null; }
 
   const was = goblin.edge, now2 = poise(dt, grounded && !busy && !stun && squat <= 0 && mag < .1 && Math.hypot(vel.x, vel.z) < .5); goblin.edge = now2; if (now2 && !was && Math.abs(now2) === 1) audio.play('wobble');
+  for (const [i, j] of world.jellies.entries()) { // every one of them has its own voice
+    if (!j.solid) continue;    const on = grounded && carrier === j.solid; if (on && !j.on) { j.t = 0; j.hard = flew ? 1 : .25; audio.play(...j.play, flew ? 1 : .5); if (flew) { navigator.vibrate?.(15); for (let k = 0; k < 5; k++) { const a = k * 1.257 + i; magic.star(j.x + Math.sin(a) * .62, j.solid.top + .15 + .1 * (k % 2), j.z + Math.cos(a) * .62, .42, .7, k * .03); } } } j.on = on;
+  }
   if (mode !== 'course') { cast.touch(pos, squat > 0); return; }
   for (const p of world.pads) if (vel.y <= 0 && Math.hypot(pos.x - p.x, pos.z - p.z) < p.r && pos.y < p.top) { vel.y = p.power; grounded = false; coyote = 0; p.t = 0; squat = 0; goblin.leap(p.power); magic.fire('spark', p.x, p.top, p.z); audio.play('bounce'); }
-  for (const [i, j] of world.jellies.entries()) { // every one of them has its own silly voice
-    const on = grounded && carrier === j.solid; if (on && !j.on) { j.t = 0; j.hard = flew ? 1 : .25; audio.play('silly', i, flew ? 1 : .5); if (flew) { navigator.vibrate?.(15); for (let k = 0; k < 5; k++) { const a = k * 1.257 + i; magic.star(j.x + Math.sin(a) * .62, j.solid.top + .15 + .1 * (k % 2), j.z + Math.cos(a) * .62, .42, .7, k * .03); } } } j.on = on;
-  }
   for (const g of world.gems) if (!g.taken && Math.hypot(pos.x - g.x, pos.z - g.z) < .75 && Math.abs(pos.y + .85 - g.y) < 1.2) { g.taken = true; g.mesh.visible = false; got++; audio.play('gem'); navigator.vibrate?.(12); }
   const d = world.disco, away = Math.hypot(pos.x - d.x, pos.z - d.z);
   if (d.taken && disco < 0 && (d.ready -= dt) < 0 && away > 2.2) d.taken = false;
   if (!d.taken && !busy && away < 1.05 && Math.abs(pos.y - d.y) < 1.6) startDisco();
   if (!d.taken && away < 16 && Math.floor(time * 3) !== Math.floor((time - dt) * 3)) { const p = d.flyer.position, a = Math.random() * 6.28; magic.star(p.x + Math.cos(a) * .9, p.y + Math.random() * 1.3 - .5, p.z + Math.sin(a) * .9, .34, .8); }
   const u = world.U; groove += ((disco >= 0 && disco < DANCE.beat * 32 ? 1 : 0) - groove) * (1 - Math.exp(-dt * 4)); u.party.value = groove < .002 ? 0 : groove; if (disco >= 0) u.beat.value = disco / DANCE.beat; else if (groove > .002) u.beat.value += dt / DANCE.beat;
-  const heard = disco >= 0 ? u.beat.value : audio.beats; let lamp = u.lamps.value + dt * 126 / 60; if (heard !== null) { const off = ((heard - lamp + 2) % 4 + 4) % 4 - 2; lamp += off * (1 - Math.exp(-dt * 5)); } u.lamps.value = lamp % 4; // glides into step with the music
+  const heard = disco >= 0 ? u.beat.value : audio.beats; let lamp = u.lamps.value + dt * BPM / 60; if (heard !== null) { const off = ((heard - lamp + 2) % 4 + 4) % 4 - 2; lamp += off * (1 - Math.exp(-dt * 5)); } u.lamps.value = lamp % 4; // glides into step with the music
   const now = Math.floor(u.beat.value); if (disco >= 0 && now !== tick && disco < DANCE.beat * 32) { // magic on the beat: stars over the mushrooms, a ring from his feet
     tick = now; for (const j of [0, 2, 5]) { const q = d.dancers[(now * 3 + j) % d.dancers.length]; magic.star(q.m.position.x, q.m.position.y + q.k + .35, q.m.position.z, .5, .7, j * .04); }
     { const q = d.dancers[(now * 5) % d.dancers.length]; magic.fire('spark', q.m.position.x, q.m.position.y, q.m.position.z, .45, now % 2); } if (now % 8 === 0) magic.wind(pos.x, pos.y, pos.z, { turns: 2.2, high: 1.9, wide: .95, life: 1.5, yaw: now }); if (now % 4 === 0 && now) magic.fire('spark', pos.x, pos.y, pos.z, .75); }
@@ -257,7 +257,7 @@ function frameCamera(dt, snap) {
   sun.target.position.copy(at); sun.position.set(at.x + 8, at.y + 9.6, at.z + 5.6);
 }
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 44 : 39; camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize(); enter('studio'); if (location.hash !== '#bane') { toast('Styr med joysticket', 2600); }
+addEventListener('resize', resize); resize(); enter('studio');
 
 /** The boot that touches down is the one furthest ahead. The moving wafer gets no prints: they would hang in the air. */
 const sole = new THREE.Vector3(), other = new THREE.Vector3();
@@ -300,7 +300,7 @@ function show(dt, snap, part = 1) {
   const turn = Math.atan2(Math.sin(heading - turned), Math.cos(heading - turned)); facing = heading - turn * (1 - part);
   goblin.position.copy(at); goblin.rotation.y = facing + goblin.turn;
   if (!frozen) {
-    const speed = Math.hypot(vel.x, vel.z) / RUN_SPEED / goblin.figure.pace, a = goblin.phase; goblin.update(dt, won || disco >= 0 ? 0 : speed, !grounded, vel.y);
+    const speed = Math.hypot(vel.x, vel.z) / RUN_SPEED / goblin.figure.pace, a = goblin.phase; goblin.beat = audio.stride; goblin.update(dt, won || disco >= 0 ? 0 : speed, !grounded, vel.y);
     // Toppling sideways: the whole body turns about the boot at the edge
     goblin.rotation.z = goblin.over; if (goblin.over || goblin.slide) { const s = Math.sign(goblin.side), a = goblin.over, X = s * (.2 + goblin.figure.stance), x = goblin.slide * Math.max(0, goblin.gap - .24) + X - X * Math.cos(a), f = facing + goblin.turn; goblin.position.x += x * Math.cos(f); goblin.position.z -= x * Math.sin(f); goblin.position.y -= X * Math.sin(a); }
     if (goblin.whoa) { goblin.whoa = false; audio.play('wobble'); }
@@ -339,10 +339,20 @@ function loop(now) {
   while (acc >= H) { time += H; step(H); acc -= H; }
   show(dt, false, acc / H);
 }
-renderer.setAnimationLoop(loop); setTimeout(fillCast, 250); if (location.hash === '#bane') setMode('course');
+/** Behind the grey start screen: the other figures are built and everything is drawn once, so that the game runs from its first moment. */
+async function boot() {
+  const cover = $('start'), frame = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r, 0); }); }), away = () => { cover.classList.add('out'); setTimeout(() => cover.remove(), 500); };
+  if (location.hash === '#bane') { setMode('course'); away(); renderer.setAnimationLoop(loop); return; }
+  try {
+    await frame(); while (cast.next()) await frame();
+    const seen = []; scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; seen.push(o); } }); show(0, true); for (const o of seen) o.frustumCulled = true; await frame(); show(0, true); await frame();
+  } catch (e) { console.error(e); }
+  last = performance.now(); acc = 0; renderer.setAnimationLoop(loop); away(); toast('Styr med joysticket', 2600);
+}
+const ready = boot();
 
-if (import.meta.env.DEV || location.search.includes('debug')) window.__g = {
+if (import.meta.env.DEV || location.search.includes('debug')) ready.then(() => { window.__g = {
   THREE, trail, level, get goblin() { return goblin; }, cast, audio, camera, pos, vel, controls, renderer, scene, get drawn() { return { ...drawn, quality }; }, worlds, setMode, wear, get loading() { return !!loading; }, brink, get heading() { return heading; }, set heading(v) { heading = v; }, state: () => ({ disco: disco >= 0, got, won, grounded, clock, mode, y: pos.y }),
   stop() { renderer.setAnimationLoop(null); }, tick(n) { for (let i = 0; i < n; i++) { time += H; step(H); } show(n * H); },
   shot(phase, h) { renderer.setAnimationLoop(null); frozen = true; heading = h; goblin.freeze(phase); show(0, true); },
-};
+}; });

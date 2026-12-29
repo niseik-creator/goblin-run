@@ -1,5 +1,7 @@
 // The four floors of the big slab beside the grey one: planks, meadow, knitting and chocolate. All matte, painted once on small canvases.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, N = 512;
 /** Paints with wrap-around, so that the tiles join without a seam: `f` is drawn again on the other side of every edge it may cross. */
@@ -41,8 +43,29 @@ function chocolate(g) {
     g.strokeStyle = 'rgba(70,40,24,.5)'; g.lineWidth = 4; g.beginPath(); g.arc(x + s / 2, y + s / 2, s * .20, 0, 7); g.stroke(); g.strokeStyle = 'rgba(190,136,100,.4)'; g.lineWidth = 3; g.beginPath(); g.arc(x + s / 2 + 2, y + s / 2 + 2, s * .20 + 3, .3, 1.9); g.stroke();
   }
 }
+// Levels on the floors, seen from the middle of each: [x, z, half width, half depth, top] or, for round ones, [x, z, radius, 0, top]. One step up is .29.
+// He walks up those; where it goes down more than that he is in the air for a moment, and the tune takes a breath
+const A = .29, B = .58, C = .87;
+const LEVELS = {
+  wood: [[-3.9, -4.2, .5, 1.125, A], [-2.9, -4.2, .5, 1.125, B], [-1.4, -4.2, 1, 1.125, C], [1.1, -4.2, .7, 1.125, B], [2.6, -4.2, .8, 1.125, A], [-3.6, 3.2, .8, .75, A], [-2, 3.2, .8, .75, B], [1.5, 3.2, .8, .75, B], [3.1, 3.2, .8, .75, A]], // stairs to a stage, and a little bridge with the middle missing
+  meadow: [[-2.8, -3.9, 1.6, 0, A], [-2.32, -3.9, 1.08, 0, B], [-1.86, -3.9, .6, 0, C], [2.7, -4, 1.25, 0, A], [.15, -4.4, .75, 0, B], [2.6, 3.3, 1.7, 0, A], [2.09, 3.3, 1.15, 0, B], [1.6, 3.3, .64, 0, C], [-2.9, 3, 1.3, 0, A], [-.5, 4.2, .85, 0, B]], // hills, gentle on one side and steep on the other
+  wool: [-1, 1].flatMap((s) => [[-3.9, A], [-3, B], [-1.2, A], [-.3, B], [1.5, A], [2.4, B]].map(([x, h]) => [x * -s, s < 0 ? -4.2 : 3.4, .45, 1.2, h])), // waves: up, up, drop, one way at the back and the other way in front
+  choc: [[-2.5, -4, 1.5, 1.5, A], [-2, -4, 1, 1, B], [-1.5, -4, .5, .5, C], [2, -4, 1.5, 1, A], [2.5, -4, 1, 1, B], [-4, 3.5, .5, 1, A], [-3, 3.5, .5, 1, B], [-2, 3.5, .5, 1, C], [-.5, 3.5, .5, 1, B], [1.5, 3.5, .5, 1, C], [2.5, 3.5, .5, 1, B], [3.5, 3.5, .5, 1, A]], // a crooked pyramid, a broken bar
+};
+/** The levels of a floor as one mesh around its middle, and their colliders. */
+export function levels({ tune }, material, w, d) {
+  const solids = [], parts = LEVELS[tune].map(([x, z, hx, hz, top]) => {
+    let g; const e = .05;
+    if (hz) { g = new RoundedBoxGeometry(hx * 2, top + .1, hz * 2, 3, e); g.translate(0, top / 2 - .05, 0); solids.push({ x, z, hx, hz, yaw: 0, top, h: top }); }
+    else { g = new THREE.LatheGeometry([new THREE.Vector2(hx, 0), ...Array.from({ length: 6 }, (_, k) => { const a = k / 5 * Math.PI / 2; return new THREE.Vector2(hx - e + Math.cos(a) * e, top - e + Math.sin(a) * e); }), new THREE.Vector2(0, top)], 48).toNonIndexed(); solids.push({ x, z, r: hx, top, h: top }); }
+    // The pattern lies on them in the size of the floor: from above on top, from the side on the sides. Pieces of chocolate begin at their own edge
+    const p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv; for (let i = 0; i < p.count; i++) { const X = p.getX(i) + (hz ? hx : 0), Y = p.getY(i), Z = p.getZ(i) + hz, ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i)); if (ay > .6) u.setXY(i, X / w, -Z / d); else if (ax > az) u.setXY(i, Z / w, (Y - top) / d); else u.setXY(i, X / w, (Y - top) / d); }
+    return (g.index ? g.toNonIndexed() : g).translate(x, 0, z);
+  });
+  const m = material.clone(); m.color.setRGB(1.1, 1.08, 1.05); const mesh = new THREE.Mesh(mergeGeometries(parts), m); mesh.castShadow = mesh.receiveShadow = true; return { mesh, solids };
+}
 /** The four floors in the order of the slab: far left, far right, near left, near right. `size`: metres one tile covers. */
-export const FLOORS = [{ tune: 'wood', snd: 'wood', paint: planks, size: 3.0 }, { tune: 'meadow', snd: 'grass', paint: meadow, size: 2.6 }, { tune: 'wool', snd: 'grass', paint: knitting, size: 3.0 }, { tune: 'choc', snd: 'stone', paint: chocolate, size: 4.0 }];
+export const FLOORS = [{ tune: 'wood', snd: 'wood', friends: [0xff5a86, 0xffd93f, 0x45c8f0], paint: planks, size: 3.0 }, { tune: 'meadow', snd: 'grass', friends: [0xffa53d, 0xff86d8, 0x9a78f5], paint: meadow, size: 2.6 }, { tune: 'wool', snd: 'grass', friends: [0x45c8f0, 0xffd93f, 0x6fdc6a], paint: knitting, size: 3.0 }, { tune: 'choc', snd: 'stone', friends: [0xffa53d, 0x6fdc6a, 0xff86d8], paint: chocolate, size: 4.0 }];
 export function floor({ paint, size }, w, d) {
   const c = document.createElement('canvas'); c.width = c.height = N; paint(c.getContext('2d')); const map = new THREE.CanvasTexture(c); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.repeat.set(w / size, d / size);
   return new THREE.MeshStandardMaterial({ map, roughness: 1 });

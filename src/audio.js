@@ -6,7 +6,9 @@ import stepsUrl from './assets/steps.mp3';
 /** Music (a recording of sampled instruments, see tools/music.py), soft birdsong and classic platform-game effects. */
 const rand = (a, b) => a + Math.random() * (b - a);
 const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
-const LOOP = 40 * 8 * (60 / 126 / 2);   // 40 bars at 126 bpm
+/** The tempo of the music. He runs one step on every eighth: 208 a minute. The same number stands in tools/music.py. */
+export const BPM = 104;
+const E = 60 / BPM / 2, LOOP = 40 * 8 * E, SWING = .12;   // 40 bars; every other eighth comes a little late
 
 export function makeAudio() {
   let ctx = null, master, sfx, music, nature, nextBird = 0, foot = 0, streak = 0, lastGem = 0;
@@ -24,7 +26,8 @@ export function makeAudio() {
       if (!buffer) return;
       const s = ctx.createBufferSource(); s.buffer = buffer; s.loop = true;
       // The file has .3 s of the loop repeated at both ends, so this window is seamless whatever the decoder pads
-      s.loopStart = .15; s.loopEnd = .15 + LOOP; s.connect(music); s.start(0, .34); begun = ctx.currentTime - .04;
+      const pad = buffer.duration > LOOP + .62 ? .025 : 0; // some decoders leave the encoder's delay in front
+      s.loopStart = .15 + pad; s.loopEnd = .15 + pad + LOOP; s.connect(music); const t = ctx.currentTime + .02; s.start(t, .34 + pad); begun = t - .04;
     }).catch((e) => console.warn('music', e));
     // Where the sound really begins: decoders differ in how much silence they leave in front
     const ready = (data) => data && new Promise((ok, no) => ctx.decodeAudioData(data, ok, no)).then((buffer) => { const d = buffer.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < .02) i++; return { buffer, start: Math.max(0, i / buffer.sampleRate - .004) }; });
@@ -67,17 +70,35 @@ export function makeAudio() {
     choc: { row: 4, vol: .66, line: '04034042 05246420 26062462 13164310 47457424 36536531 04274642 57421030' }, // bassoon: an old friend with big shoes
   };
   for (const k in TUNES) { const T = TUNES[k]; T.goals = [...T.line.replaceAll(' ', '')].map((c) => SCALE[parseInt(c, 12)]); T.at = -1; T.last = T.wish = 0; }
-  let sung = null;
+  let sung = null, late = 0;
+  /** Where the music is, counted in steps: whole numbers on the eighths as they are played, swing included. */
+  const stride = (t) => { const e = (t - begun) / E, bar = Math.floor(e / 2) * 2, q = e - bar; return bar + (q < 1 + SWING ? q / (1 + SWING) : 1 + (q - 1 - SWING) / (1 - SWING)); };
+  /** The moment for the sound of a step: his boot lands a hair early, and the sound waits for the beat. */
+  function onBeat(wait = .05) { const t = ctx.currentTime; if (!begun) return t; const k = Math.round(stride(t)), at = begun + (k + (k % 2 ? SWING : 0)) * E; const when = at > t && at < t + wait ? at : t; late = when - at; return when; }
   /** The next note of this floor. It bends to the music like the notes of the jumps; every other step may also pass between the notes of the chord, where that does not rub. */
   function stepNote(name) {
     const T = TUNES[name], goal = T.goals[T.at = (T.at + 1) % 64], c = begun ? TRIAD[chord()] : null, apart = (a, b) => Math.min((a - b + 12) % 12, (b - a + 12) % 12);
     const ok = (m) => m !== T.last && (!c || c.includes(m % 12) || (T.at % 2 === 1 && [0, 2, 4, 5, 7, 9].includes(m % 12) && c.every((k) => apart(k, m % 12) > 1))), cost = (m) => Math.abs(m - goal) + ((m - T.last) * (goal - T.wish) < 0 ? 1.5 : 0);
     const m = [...SCALE, 70].filter(ok).reduce((a, q) => cost(q) < cost(a) ? q : a); T.last = m; T.wish = goal; sung = { floor: name, at: T.at, m, chord: c ? chord() : '', chordal: !c || c.includes(m % 12) }; return m;
   }
-  function pluck(name, run) {
+  function pluck(name, run, t) {
     const T = TUNES[name], m = stepNote(name), k = KEYS.reduce((a, q, i) => Math.abs(q - m) < Math.abs(KEYS[a] - m) ? i : a, 0), s = ctx.createBufferSource(), accent = T.at % 8 === 0 ? 1.12 : T.at % 2 ? .86 : 1;
-    s.buffer = keys.buffer; s.playbackRate.value = 2 ** ((m - KEYS[k]) / 12); s.connect(gain(T.vol * accent * (.75 + .25 * run), sfx)); s.start(0, keys.start + .154 + (T.row * KEYS.length + k) * 1.2, 1.15);
+    s.buffer = keys.buffer; s.playbackRate.value = 2 ** ((m - KEYS[k]) / 12); s.connect(gain(T.vol * accent * (.75 + .25 * run), sfx)); s.start(t, keys.start + .154 + (T.row * KEYS.length + k) * 1.2, 1.15);
   }
+  /** One note of a floor's instrument at the time t. `bend`: [seconds, semitones]... slides like a rubber band. */
+  function sing(name, m, t, vol, bend = [[0, 0]], long = 1.15) {
+    const T = TUNES[name]; while (m > 82) m -= 12; while (m < 60) m += 12; const k = KEYS.reduce((a, q, i) => Math.abs(q - m) < Math.abs(KEYS[a] - m) ? i : a, 0), s = ctx.createBufferSource(), g = gain(T.vol * vol, sfx), r = (d) => 2 ** ((m - KEYS[k] + d) / 12);
+    s.buffer = keys.buffer; bend.forEach(([a, d], i) => (i ? s.playbackRate.linearRampToValueAtTime(r(d), t + a) : s.playbackRate.setValueAtTime(r(d), t))); g.gain.setValueAtTime(T.vol * vol, t + long * .7); g.gain.linearRampToValueAtTime(0, t + long);
+    s.connect(g); s.start(t, keys.start + .154 + (T.row * KEYS.length + k) * 1.2, Math.min(1.15, long + .02));
+  }
+  // The jelly friends on the musical floors sing with the instrument of their floor. `c(n)`: the n-th note of the present chord, counted upwards; three friends start on three different ones
+  const SPRING = [[0, -7], [.07, 2], [.13, -1.6], [.19, 1.2], [.25, -.8], [.31, .5], [.38, 0]];
+  const FRIENDS = {
+    wood: [(c, s) => s(c(0), 0, 1.1, SPRING), (c, s) => [0, .16, .28, .37, .435, .485].forEach((t, i) => s(c(4), t, 1.1 * .82 ** i)), (c, s) => [2, 3, 4, 5].forEach((n, i) => s(c(n), i * .07, .7 + .12 * i))], // boing; a ball that comes to rest; up the ladder
+    meadow: [(c, s) => [0, 1, 2, 3, 4, 5].forEach((n, i) => s(c(n), i * .045, .5 + .09 * i)), (c, s) => s(c(3), 0, 1.15, SPRING), (c, s) => [6, 5, 4, 3, 2].forEach((n, i) => s(c(n), i * .06, .9 - .08 * i))], // up; twang; down
+    wool: [(c, s) => s(c(2), 0, 1.1, [[0, -9], [.14, 0], [.24, 3], [.36, -5]], .40), (c, s) => { s(c(5), 0, 1); s(c(4), .19, 1.05); }, (c, s) => [0, .1, .2, .3].forEach((t, i) => s(c(4), t, .95 - .12 * i, [[0, 2.5], [.08, -1.5]], .10))], // hui!; cuckoo; giggle
+    choc: [(c, s) => { s(c(0), 0, 1.1, [[0, 3], [.1, 0]]); s(c(0), .17, 1.1, [[0, 1], [.28, -7]]); }, (c, s) => { s(c(0), 0, 1.1); s(c(3), .15, .8); s(c(3), .30, .8); }, (c, s) => s(c(4), 0, 1.15, [[0, 0], [.08, 5], [.16, -2], [.26, 4], [.38, -6]])], // brup-bruuu; oom-pa-pa; hiccup
+  };
   /** Harp and little bells running upwards from the note `m`. */
   /** The "boink" of a jump: a soft square tone that leaps an octave up to the note m, quivers a little like a spring and rests exactly on it, in tune with the melody. */
   function boink(m, { vol = .1, dur = .34, leap = 12 } = {}) {
@@ -112,12 +133,16 @@ export function makeAudio() {
     (t, v) => { const m = tuned(67); [0, 2, 1, -1, -3].forEach((d, i) => voice(t + i * .125, .10, [[0, m + d + 4], [.10, m + d]], [[0, 420, 1900], [.1, 520, 1500]], .16 * v * (1 - i * .1), { type: 'square' })); }, // hi-hi-hi-hi
   ];
   const FX = {
+    friend(name, i, v = 1) {
+      if (!keys) return FX.silly(i, v); const chordal = begun ? TRIAD[chord()] : TRIAD.Dm, notes = []; for (let m = 62; notes.length < 8; m++) if (chordal.includes(m % 12)) notes.push(m);
+      const t0 = onBeat(); FRIENDS[name][i]((n) => notes[n], (m, t, vol, bend, long) => sing(name, m, t0 + t, vol * v * 1.15, bend, long));
+    },
     silly(i, v = 1) { SILLY[i % SILLY.length](ctx.currentTime + .005, v); },
     // Little pitter-patter: soft wooden taps, left and right foot differ
     step(surface = 'grass', run = 1, tune = '') {
-      const base = { grass: 300, wood: 430, stone: 560 }[surface] * (foot++ % 2 ? 1.19 : 1);
-      note({ f0: base, f1: base * .55, dur: .055, vol: (.16 + .1 * run) * (tune && keys ? .4 : 1), type: 'triangle', bright: 1800 });
-      if (tune && keys) pluck(tune, run);
+      const base = { grass: 300, wood: 430, stone: 560 }[surface] * (foot++ % 2 ? 1.19 : 1), t = onBeat(tune ? .11 : .05);
+      note({ t, f0: base, f1: base * .55, dur: .055, vol: (.16 + .1 * run) * (tune && keys ? .4 : 1), type: 'triangle', bright: 1800 });
+      if (tune && keys) pluck(tune, run, t); if (sung) sung.late = late;
     },
     // A soft lift underneath, the magic on top
     jump() { const m = nextNote(); note({ f0: hz(m - 24), f1: hz(m - 12), dur: .2, vol: .12, hold: .05, type: 'triangle', bright: 1100 }); boink(m - 12); shimmer(m, .55); },
@@ -162,8 +187,10 @@ export function makeAudio() {
     get tune() { return { lead, chord: chord(), fits: TRIAD[chord()].includes(lead % 12) }; },
     /** For tests: the note of the last step on a musical floor. */
     get sung() { return sung; },
+    /** The music counted in steps, a moment ahead, for his feet to follow; null while it is silent. */
+    get stride() { return begun && !muted && ctx.state === 'running' ? stride(ctx.currentTime + .02) : null; },
     /** Beats since the music began, as heard right now; null while it is silent. */
-    get beats() { return begun && !muted && ctx.state === 'running' ? (ctx.currentTime - (ctx.outputLatency || 0) - begun) * 126 / 60 : null; },
+    get beats() { return begun && !muted && ctx.state === 'running' ? (ctx.currentTime - (ctx.outputLatency || 0) - begun) * BPM / 60 : null; },
     get muted() { return muted; },
     setMuted(m) {
       muted = m;

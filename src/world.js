@@ -2,13 +2,27 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as K from './candy.js';
 import { makeAura } from './magic.js';
-import { FLOORS, floor } from './floors.js';
+import { FLOORS, floor, levels } from './floors.js';
 
 /** Colour of the haze at the horizon. */
 export const FOG = 0x9593d8;
 
 let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .9, ...o });
+
+/** A jelly friend with its collider. `play`: the sound it makes, set by whoever puts it there. */
+function friend(c, x, y, z, yaw, parent) {
+  const g = new THREE.Group(), add = (geo, a, b, shade) => { const m = new THREE.Mesh(K.settle(geo, 1), K.candy); m.position.set(0, a, b); m.castShadow = m.receiveShadow = shade; g.add(m); return m; };
+  g.position.set(x, y, z); g.rotation.y = yaw; parent.add(g); add(K.jelly(c), 0, 0, true); const mouth = add(K.mouth(), .14, .505, false); mouth.rotation.x = -.12;
+  return { x, z, solid: { x, z, r: .52, top: y + .33, h: .32, snd: 'grass' }, ground: y + .01, y, body: g, mouth, t: 9, hard: 0, on: false };
+}
+/** They are squashed when he lands, then they wobble; the mouth is open while they sing. */
+function wobble(list, dt, t) {
+  for (const [i, j] of list.entries()) {
+    if (!j.solid) continue; j.t += dt; const q = Math.exp(-j.t * 4.2) * Math.cos(j.t * 21) * (.12 + .26 * j.hard), y = 1 - q + .02 * Math.sin(t * 2.1 + i), w = 1 / Math.sqrt(y), sing = j.t < .75 ? (.55 + .45 * Math.abs(Math.sin(j.t * 17))) * (1 - (j.t / .75) ** 4) : 0;
+    j.body.scale.set(w, y, w); j.solid.top = j.y + .325 * y; j.mouth.visible = sing > .02; j.mouth.scale.set(1.05 - .25 * sing, .25 + 1.05 * sing, 1);
+  }
+}
 
 /** The bare grey slab from the recording. */
 export function makeStudio() {
@@ -34,11 +48,13 @@ export function makeStudio() {
   // The musical slab on the side of the other figures: four floors, on each of which his steps play another instrument and another tune
   const W = 10, D = 12, side = std(0x8a8280);
   FLOORS.forEach((f, i) => {
-    const x = 12 + W * (i % 2 + .5), z = D * (Math.floor(i / 2) - .5), m = new THREE.Mesh(new THREE.BoxGeometry(W, .4, D), [side, side, floor(f, W, D), side, side, side]); m.position.set(x, -.2, z); m.receiveShadow = true; g.add(m);
+    const x = 12 + W * (i % 2 + .5), z = D * (Math.floor(i / 2) - .5), top = floor(f, W, D), m = new THREE.Mesh(new THREE.BoxGeometry(W, .4, D), [side, side, top, side, side, side]); m.position.set(x, -.2, z); m.receiveShadow = true; g.add(m);
     solids.push({ x, z, top: 0, hx: W / 2, hz: D / 2, yaw: 0, h: .4, snd: f.snd, tune: f.tune });
+    const L = levels(f, top, W, D); L.mesh.position.set(x, 0, z); g.add(L.mesh); for (const q of L.solids) solids.push({ ...q, x: x + q.x, z: z + q.z, snd: f.snd, tune: f.tune });
+    K.aside(() => f.friends.forEach((c, n) => { const j = friend(c, x + (n - 1) * 1.45, -.01, z - (n === 1 ? .9 : .35), (n - 1) * .2, g); j.play = ['friend', f.tune, n]; j.solid.tune = f.tune; solids.push(j.solid); jellies.push(j); })); // three in an arc, close enough to walk across
   });
   for (const q of solids) q.tune ||= 'grey';
-  return { group: g, slab: s.material, solids, jellies, bound: [-11.6, 12 + 2 * W - .4, -11.6, 11.6], spawn: new THREE.Vector3(0, 0, 0), update() {} };
+  return { group: g, slab: s.material, solids, jellies, bound: [-11.6, 12 + 2 * W - .4, -11.6, 11.6], spawn: new THREE.Vector3(0, 0, 0), update(dt, t) { wobble(jellies, dt, t); } };
 }
 
 /** Obstacle course through a candy valley. All islands double as colliders.
@@ -183,10 +199,7 @@ export function* makeCourse() {
       solids.push({ x: 5, z: -36.5, r: 4.8, top: .6, h: 1.5, snd: 'grass' });
       for (const [x, z, hx, hz] of [[0, 0, 1.62, 1.28], [-1.48, -.1, .58, .75]]) blocks.push({ x: H.x + (x * c + z * n) * H.k, z: H.z + (z * c - x * n) * H.k, hx: hx * H.k, hz: hz * H.k, yaw: H.yaw, r: .28, y0: .4, y1: 6.6 }); // as wide as the roof, so that no hat bumps into the eaves
       for (const [x, z, r, h] of [[1.75, -39, .16, 2.9], [2.9, -40.2, .1 * 3.4, 3.4], [8.3, -36, .22, 1.9], [.9, -35.4, .18, 1.5], [2.3, -33.4, .1, 1.5], [6.8, -33.6, .1, 1.7], [8.6, -38.8, .13 * 2.6, 2.6], [.8, -37.8, .8, 1]]) solid(x, z, r, h);
-      const lips = K.mouth(); for (const j of JELLIES) {
-        const g = new THREE.Group(); g.position.set(j.x, H.y - .01, j.z); g.rotation.y = j.a * .45; group.add(g); add(K.settle(K.jelly(j.c), 1), K.candy, 0, 0, 0, g); const m = add(K.settle(lips.clone(), 1), K.candy, 0, .14, .505, g, false); m.rotation.x = -.12;
-        const s = { x: j.x, z: j.z, r: .52, top: H.y + .32, h: .32, snd: 'grass' }; solids.push(s); jellies.push({ x: j.x, z: j.z, solid: s, ground: H.y, body: g, mouth: m, t: 9, hard: 0, on: false });
-      }
+      for (const [i, j] of JELLIES.entries()) { const f = friend(j.c, j.x, H.y - .01, j.z, j.a * .45, group); f.play = ['silly', i]; solids.push(f.solid); jellies.push(f); }
       gem(2.45, .3, -26.6); gem(3.3, .3, -30.2);
     }); seed = was;
   }
@@ -243,10 +256,7 @@ export function* makeCourse() {
       aura.visible = !disco.taken; aura.position.set(flyer.position.x, A.y + 1.5, flyer.position.z); aura.userData.px.value = K.U.px.value / 2;
       flyer.visible = !disco.taken; if (!disco.taken) { flyer.position.set(A.x + Math.sin(t * .9) * .35, A.y + 1.5 + Math.sin(t * 2.1) * .16, A.z + Math.cos(t * .7) * .25); flyer.rotation.set(Math.sin(t * 1.7) * .1, Math.sin(t * .6) * .6, Math.sin(t * 1.3) * .16); for (const w of wings) { const f = Math.sin(t * 15) * .5 + .25; w.rotation.set(0, w.userData.s > 0 ? f : Math.PI - f, 0); } }
       for (const d of dancers) { const q = Math.abs(Math.sin((b + d.i * .5) * Math.PI)), s = Math.sin(b * Math.PI + d.i * 1.3), idle = Math.sin(t * 1.6 + d.i) * .02; d.m.position.y = A.y - .02 + on * q * .32; const y = 1 + idle + on * (.16 * q - .12); d.m.scale.set(d.k / Math.sqrt(y), d.k * y, d.k / Math.sqrt(y)); d.m.rotation.set(0, on * s * .8, on * s * .22); }
-      for (const [i, j] of jellies.entries()) { // squashed when he lands, then they wobble; the mouth is open while they sing
-        j.t += dt; const q = Math.exp(-j.t * 4.2) * Math.cos(j.t * 21) * (.12 + .26 * j.hard), y = 1 - q + .02 * Math.sin(t * 2.1 + i), w = 1 / Math.sqrt(y), sing = j.t < .75 ? (.55 + .45 * Math.abs(Math.sin(j.t * 17))) * (1 - (j.t / .75) ** 4) : 0;
-        j.body.scale.set(w, y, w); j.solid.top = H.y - .01 + .325 * y; j.mouth.visible = sing > .02; j.mouth.scale.set(1.05 - .25 * sing, .25 + 1.05 * sing, 1);
-      }
+      wobble(jellies, dt, t);
       for (const p of pads) { p.t += dt; const q = Math.exp(-p.t * 6) * Math.cos(p.t * 24); p.cap.scale.set(1.5 + q * .22, .64 - q * .26, 1.5 + q * .22); }
     },
   };

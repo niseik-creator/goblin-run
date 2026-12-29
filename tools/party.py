@@ -1,4 +1,4 @@
-"""Renders src/assets/disco.mp3 (8 bars of odd little fairy-tale disco for the dance floor) and src/assets/magic.mp3
+"""Renders src/assets/disco.mp3 (8 bars of the old theme as a party, for the dance floor) and src/assets/magic.mp3
 (harp-and-bells flourishes for the jump, one per note). Same sampled instruments as tools/music.py; the drums are made here.
 Usage: python tools/party.py <sample-cache-dir>   (needs numpy and ffmpeg)"""
 import os, subprocess, sys, urllib.request
@@ -46,26 +46,26 @@ for b in range(8):
         t = (b * 4 + q) * Q; drums.append((kick, t, .62, 0)); drums.append((hat, t + 2 * S, .085, .25))
         if q % 2: drums.append((clap, t, .17, -.1))
     if b % 4 == 3: drums += [(clap, b * BAR + 14 * S, .11, -.1), (kick, b * BAR + 15 * S, .4, 0)]
-CH = {'Dm': (38, 62, 65, 69), 'Bb': (34, 62, 65, 70), 'F': (41, 60, 65, 69), 'C': (36, 60, 64, 67), 'Gm': (43, 62, 67, 70), 'A': (33, 61, 64, 69)}
-TUNE = [74,2,0,2,77,2,0,2,81,2,79,2,77,4,  74,2,0,2,77,2,74,2,70,4,74,4,  72,2,0,2,77,2,0,2,81,4,79,2,77,2,  76,2,79,4,76,2,72,4,0,4,
-        74,2,0,2,77,2,0,2,81,2,84,2,81,4,  82,4,81,2,79,2,77,4,74,4,  79,2,0,2,82,2,0,2,81,2,79,2,76,4,  73,2,76,2,79,4,81,4,0,4]
-notes = []; add = lambda i, m, t, d, v, p=0.: notes.append((i, m, t, d, v, p))
+# The melody of the first background music (tools/melody.py), dressed up for a party: eight bars, exactly as long as the dance
+CH = {'Dm': (38, 62, 65, 69), 'C': (36, 60, 64, 67), 'F': (41, 60, 65, 69), 'Am': (45, 60, 64, 69), 'G': (43, 62, 67, 71)}
+TUNE = [74,1,69,1,74,1,76,1,77,2,76,1,74,1,  76,1,72,1,69,2,0,1,69,1,72,1,74,1,  76,2,79,1,76,1,72,2,74,1,76,1,  74,3,0,1,69,1,71,1,72,1,69,1,
+        74,1,69,1,74,1,76,1,77,2,79,1,81,1,  81,2,77,1,81,1,79,2,76,1,72,1,  74,1,76,1,77,1,74,1,76,1,72,1,69,1,72,1,  74,2,0,1,74,1,74,2,0,2]
+notes = []; add = lambda i, m, t, d, v, p=0.: notes.append((i, m, t, d, v, p)); E = 2 * S; swing = lambda e: (e + (.12 if e % 2 else 0)) * E
 at = 0
 for m, n in zip(TUNE[::2], TUNE[1::2]):
     if m:
-        t = at * S; add('marimba', m, t, 1, .62, -.15); add('ocarina', m, t, n * S * .8, .36, .15)
-        if at % 32 < 16: add('glockenspiel', m + 12, t + 2 * S, .5, .09, .5)   # a bell answers late, like an echo from the wood
+        t = swing(at); accent = 1.08 if at % 4 == 0 else .94; add('recorder', m, t, n * E * (.72 if n == 1 else .86), .56 * accent, -.1); add('marimba', m, t, 1, .52 * accent, .12)
+        if at >= 32: add('ocarina', m + 12, t, n * E * .7, .15, .3)
+        if n >= 2: add('glockenspiel', m + 12, t, .8, .10, .4)
     at += n
-assert at == 128, at
-for b, c in enumerate(['Dm', 'Bb', 'F', 'C', 'Dm', 'Bb', 'Gm', 'A']):
-    r, *tri = CH[c]; t = b * BAR
-    for e in range(8): add('slap_bass_1', r + (12 if e % 2 else 0), t + e * 2 * S, S * 1.5, .6 if e % 2 == 0 else .42)
-    for s in (2, 5, 7, 10, 13, 15):
-        for m in tri: add('clavinet', m, t + s * S, S * .7, .13 if s % 2 else .17, .45)
-    for k, m in enumerate(tri): add('string_ensemble_1', m + 12, t, BAR * .95, .13, -.5 + .3 * k)
-    if b % 4 == 3:
-        for s in (12, 14):
-            for m in tri: add('brass_section', m + (0 if m > 62 else 12), t + s * S, S * 1.3, .24, .1)
+assert at == 64, at
+for b, c in enumerate(['Dm', 'Am', 'C', 'G', 'Dm', 'F', 'Am', 'Dm']):
+    r, *tri = CH[c]; t = b * BAR; fifth = r + 7 if r + 7 <= 48 else r - 5
+    for e, m in ((0, r), (3, r + 12), (4, fifth), (7, r + 12)): add('pizzicato_strings', m, t + swing(e), .7, .78 if e % 4 == 0 else .42); add('bassoon', m, t + swing(e), E * 1.1, .24 if e % 4 == 0 else .12, .1)
+    for e in (2, 6):
+        for m in tri: add('acoustic_guitar_nylon', m, t + swing(e), .3, .30, .35)
+    for e, k in enumerate((0, 1, 2, 1, 0, 1, 2, 1)): add('orchestral_harp', tri[k] + 12, t + swing(e), .8, .17, -.45)
+drums = [(x, t, v * (.62 if x is kick else .75), p) for x, t, v, p in drums]
 L = 8 * BAR; end = L + .9; mix = render(notes, L, drums)[:int(end * SR)]; fade = int(.8 * SR); mix[-fade:] *= np.linspace(1, 0, fade)[:, None] ** 1.5
 mix = np.tanh(mix / np.abs(mix).max() * 1.5); mix *= .8 / np.abs(mix).max(); save(np.concatenate([np.zeros((int(.3 * SR), 2)), mix]), 'disco.mp3', '112k')
 

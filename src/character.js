@@ -1,3 +1,4 @@
+import { BPM } from './audio.js';
 import * as THREE from 'three';
 import { surface, arcUV, curve, chainSkin, sculpt, smin, ellipsoid, capsule, clamp, lerp, smooth } from './geo.js';
 import { makeTextures, makeClothes, dress, FIRST } from './textures.js';
@@ -223,6 +224,8 @@ export const RUN_CYCLE_SECONDS = 40 / 60;
    t, ankle z, boot pitch (toe up = +), lowest point of the boot over ground */
 const CYCLE = 20.5;
 const LEG = curve(FIG.leg);
+/** With music he takes one step on every eighth note. Whatever figure he is: all have the same rhythm, and a speed of their own. */
+export const STEP = 60 / BPM / 2;
 /** World speed that makes the planted foot stand still, exactly as in the video. */
 export const RUN_SPEED = .154 * R.stride * CYCLE / RUN_CYCLE_SECONDS;
 
@@ -535,8 +538,12 @@ export class Goblin extends THREE.Group {
     this.time += dt; this.dt = dt; this.vy = vy;
     this.run += (smooth(0, .55, speed) - this.run) * (1 - Math.exp(-dt * 17));
     this.air += ((airborne ? 1 : 0) - this.air) * (1 - Math.exp(-dt * 16));
-    if (this.run < .0006 && speed < .02) this.phase = .22; // first step starts from a passing pose
-    this.phase = (this.phase + dt / RUN_CYCLE_SECONDS * lerp(.62, 1, clamp(speed)) * (airborne ? .35 : 1) / this.figure.gait) % 1; // longer legs, slower steps
+    // One step on every eighth note, or on every quarter when he strolls. `beat` is the music counted in steps (null: silence). His feet are drawn to it
+    this.lazy = speed > .02 && speed < (this.stroll ? .62 : .48) ? (this.lazy || 0) + dt : 0; this.stroll = this.lazy > .15; const slow = this.stroll ? .5 : 1, goal = this.beat == null ? null : this.beat * slow, part = (v) => v - Math.floor(v);
+    if (this.run < .0006 && speed < .02) this.phase = goal !== null && part(goal) < .6 ? FOOTFALLS[0] + part(goal) / 2 : .22; // sets off in step with the music, otherwise from a passing pose
+    let go = dt / STEP * slow * (airborne ? .35 : 1);
+    if (goal !== null && !airborne) { const hurry = this.run > .97 ? .5 : 1.2, off = part(goal - (this.phase - FOOTFALLS[0]) * 2 - go + .5) - .5; go += clamp(off * (1 - Math.exp(-dt * 14)), -.6 * go, hurry * go); }
+    this.phase = (this.phase + go / 2) % 1;
     // Arms sink slowly from the open landing pose when he stands still
     const ease = (r) => 1 - Math.exp(-dt * r);
     this.arms01 = airborne ? this.air : this.arms01 * Math.exp(-dt * lerp(6.5, 14, this.run));

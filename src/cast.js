@@ -56,10 +56,12 @@ export function makeCast(home, first, make, taken) {
   const pop = (g, age) => { const k = Math.min(1, age / .5), e = 1 - (1 - k) ** 3, b = Math.sin(k * 9) * (1 - k) * .32; g.scale.set(e * (1 - b * .6) + 1e-3, e * (1 + b) + 1e-3, e * (1 - b * .6) + 1e-3); };
   return {
     group, spots, pop,
+    /** Builds the next figure at once. False when all are there. */
+    next() { const s = spots.find((q) => !q.g); if (s) place(s, all[s.f.id] ||= make(s.f)); return !!s; },
     /** Builds the figures one at a time when there is a moment to spare. */
     fill(free) {
       const s = spots.find((q) => !q.g); if (!s || wait) return; wait = 1;
-      (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(() => { wait = 0; if (!free()) return; place(s, all[s.f.id] ||= make(s.f)); setTimeout(() => this.fill(free), 120); }, { timeout: 1500 });
+      (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(() => { wait = 0; if (!free() || s.g) return; place(s, all[s.f.id] ||= make(s.f)); setTimeout(() => this.fill(free), 120); }, { timeout: 1500 });
     },
     /** Lets the player touch the figures. Changes `pos` when he is pushed out. */
     touch(pos, busy) {
