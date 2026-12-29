@@ -168,7 +168,7 @@ function brink() {
   for (let d = .05; d < .5; d += .08) { gapAt = d; if (!firm(d, 0)) return 1; if (!firm(-d, 0)) return -1; if (!firm(0, d)) return 2; if (!firm(0, -d)) return -2; } return 0;
 }
 /** A slime ball lands or is kicked: its note, and a star as bright as the note. */
-function rung(b) { audio.play('ball', b.tune, b.n, b.a); if (!b.n) { navigator.vibrate?.(12); magic.fire('spark', b.x, b.y, b.z, .6); } if (b.a > .2) magic.star(b.x, b.y + .75, b.z, .2 + .5 * b.a, .5); }
+function rung(b) { audio.play('ball', b.tune, b.n, b.a, b.i); if (!b.n) { navigator.vibrate?.(12); magic.fire('spark', b.x, b.y, b.z, .6); } if (b.a > .2) magic.star(b.x, b.y + .75, b.z, .2 + .5 * b.a, .5); }
 function step(dt) {
   before.copy(pos); turned = heading; sunk0 = sunk; sunk *= Math.exp(-dt * 15);
   world.update(dt, time);

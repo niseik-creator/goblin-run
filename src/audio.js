@@ -135,18 +135,19 @@ export function makeAudio() {
     (t, v) => { const m = tuned(62); [[0, .2, 0], [.22, .2, -1], [.44, .52, -2]].forEach(([a, d, s], i) => voice(t + a, d, [[0, m + s], [d, m + s - (i === 2 ? 1 : 0)]], [[0, 380, 700], [d * .45, 850, 1500], [d, 380, 720]], .27 * v, { shake: i === 2 ? .45 : 0 })); }, // wah wah waaah: muted trumpet
     (t, v) => { const m = tuned(67); [0, 2, 1, -1, -3].forEach((d, i) => voice(t + i * .125, .10, [[0, m + d + 4], [.10, m + d]], [[0, 420, 1900], [.1, 520, 1500]], .16 * v * (1 - i * .1), { type: 'square' })); }, // hi-hi-hi-hi
   ];
-  // The slime balls: every landing is the next note of an arpeggio over the present chord, each floor in its own order. 0 is the lowest note.
-  // Their voices are their own (tools/balls.py): low electric piano, low dulcimer, high celesta, high music box and steel drums, all with a wet "blup" and a wobble
-  const ARPS = { grey: [0, 1, 2, 3, 4, 5, 4, 3, 2, 1], wood: [0, 2, 1, 3, 2, 4, 3, 5], meadow: [0, 1, 2, 3, 4, 5, 5, 4, 3, 2, 1, 0], wool: [5, 4, 3, 2, 1, 0], choc: [0, 2, 4, 2, 1, 3, 5, 3] };
-  const VOICES = { grey: [0, .50], wood: [1, .52], meadow: [2, .46], wool: [3, .46], choc: [4, .62] }; let hopped = null;
+  // The slime balls: every landing is the next note of an arpeggio over the present chord. Each animal has its own order (0 is the lowest note) and its own
+  // way of sliding into a note, and on every floor a voice of its own (tools/balls.py): floors in the order of ROWS, five animals on each, three notes for each
+  const ARPS = [[0, 1, 2, 3, 4, 5, 4, 3, 2, 1], [0, 2, 1, 3, 2, 4, 3, 5], [0, 1, 2, 3, 4, 5, 5, 4, 3, 2, 1, 0], [5, 4, 3, 2, 1, 0], [0, 2, 4, 2, 1, 3, 5, 3]], ROWS = ['grey', 'wood', 'meadow', 'wool', 'choc'], LOUD = [.50, .54, .48, .60, .56], ROOTS = [64, 71, 78];
+  const SLIDES = [[[0, -1.2], [.04, .2], [.09, 0]], [[0, -4], [.08, .5], [.14, -.2], [.2, 0]], [[0, 1.5], [.05, -.2], [.09, 0]], [[0, -3], [.045, .8], [.09, -.3], [.13, 0]], [[0, -2], [.05, .5], [.1, -.5], [.15, .3], [.2, 0]]];
+  let hopped = null;
   const FX = {
-    /** Note number `n` of a slime ball. `a`: its strength; like an echo the notes grow softer and duller. */
-    ball(floor, n, a) {
+    /** Note number `n` of the slime ball `who`. `a`: its strength; like an echo the notes grow softer and duller. */
+    ball(floor, n, a, who = 0) {
       const t = onBeat(.07), c = begun ? TRIAD[chord()] : TRIAD.Dm, up = []; if (!slime) return; for (let m = 60; m <= 82; m++) if (c.includes(m % 12)) up.push(m);
-      const m = up[Math.min(ARPS[floor][n % ARPS[floor].length], up.length - 1)], dull = ctx.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 500 + 7500 * a ** 1.5; dull.connect(sfx);
-      const [row, vol] = VOICES[floor], k = KEYS.reduce((q, w, i) => Math.abs(w - m) < Math.abs(KEYS[q] - m) ? i : q, 0), s = ctx.createBufferSource(), r = (d) => 2 ** ((m - KEYS[k] + d) / 12);
-      s.buffer = slime.buffer; [[0, -2.4], [.05, .35], [.10, -.15], [.15, 0]].forEach(([w, d], i) => (i ? s.playbackRate.linearRampToValueAtTime(r(d), t + w) : s.playbackRate.setValueAtTime(r(d), t))); // stretches like jelly before it rests on the note
-      s.connect(gain(vol * a, dull)); s.start(t, slime.start + .154 + (row * KEYS.length + k) * 1.2, 1.15); hopped = { floor, n, m, a, chord: begun ? chord() : '', off: begun ? Math.abs(stride(t) - Math.round(stride(t))) : 0 };
+      const m = up[Math.min(ARPS[who][n % ARPS[who].length], up.length - 1)], dull = ctx.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 500 + 7500 * a ** 1.5; dull.connect(sfx);
+      const row = ROWS.indexOf(floor), k = ROOTS.reduce((q, w, i) => Math.abs(w - m) < Math.abs(ROOTS[q] - m) ? i : q, 0), s = ctx.createBufferSource(), r = (d) => 2 ** ((m - ROOTS[k] + d) / 12);
+      s.buffer = slime.buffer; SLIDES[who].forEach(([w, d], i) => (i ? s.playbackRate.linearRampToValueAtTime(r(d), t + w) : s.playbackRate.setValueAtTime(r(d), t))); // stretches like jelly before it rests on the note
+      s.connect(gain(LOUD[row] * a, dull)); s.start(t, slime.start + .154 + ((row * 5 + who) * 3 + k) * .85, .85); hopped = { floor, who, n, m, a, chord: begun ? chord() : '', off: begun ? Math.abs(stride(t) - Math.round(stride(t))) : 0 };
     },
     /** A berry: a long, soft chord at once, and from the next bar line or half bar on its rhythm runs along with the music for two bars. */
     berry(i) {

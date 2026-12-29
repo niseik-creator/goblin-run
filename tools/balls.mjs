@@ -14,7 +14,7 @@ const r = await p.evaluate(async () => {
 const TRIAD = { Dm: [2, 5, 9], C: [0, 4, 7], F: [5, 9, 0], Am: [9, 0, 4], Bb: [10, 2, 5], G: [7, 11, 2] };
 for (const { i, log, far, still, loud } of r.out) {
   const late = log.slice(1).map((q) => q.off * 288).sort((x, y) => x - y);
-  check(`ball ${i}: one kick, an echo of ${log.length} notes on ${[...new Set(log.map((q) => q.floor))]}, then still`, log.length >= 10 && log.length <= 17 && still && far > 1 && log.every((q, k) => q.n === k), `${far.toFixed(1)} m, peak ${loud}`);
+  check(`ball ${i}: one kick, an echo of ${log.length} notes on ${[...new Set(log.map((q) => q.floor))]}, then still`, log.length >= 10 && log.length <= 17 && still && far > 1 && log.every((q, k) => q.n === k && q.who === i), `${far.toFixed(1)} m, peak ${loud}`);
   check(`ball ${i}: softer every time, in the chord, on the beat`, log.every((q, k) => !k || q.a < log[k - 1].a) && log.every((q) => TRIAD[q.chord].includes(q.m % 12)) && late[Math.floor(late.length * .8)] < 12 && loud < .95, `off the beat, most: ${late.at(-1)?.toFixed(1)} ms | ${log.map((q) => q.m).join(' ')}`);
 }
 check('it can be kicked again where it lies', r.again.every((n) => n >= 10), r.again.join());
