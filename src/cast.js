@@ -70,7 +70,7 @@ export function makeCast(home, first, make, taken) {
     },
     update(dt, pos, height) {
       time += dt; const here = spots.filter((s) => s.g);
-      if ((turn -= dt) < 0 && here.length) { turn = 2.2 + Math.random() * 2.6; const s = here[who++ % here.length]; if (!s.air && s.age > 1) { if (who % 2) { s.g.party = 0; s.g.act = WAVE; } else { s.g.leap(); s.air = true; s.vy = 3.6; } } }
+      if ((turn -= dt) < 0 && here.length) { turn = 2.2 + Math.random() * 2.6; const s = here[who++ % here.length]; if (!s.air && s.age > 1) { if (who % 2) { s.g.party = 0; s.g.act = WAVE; } else { s.g.leap(3.6); s.air = true; s.vy = 3.6; } } }
       for (const s of here) {
         const g = s.g, dx = pos.x - s.x, dz = pos.z - s.z, d = Math.hypot(dx, dz), near = clamp((3.2 - d) / 1.8, 0, 1), ease = 1 - Math.exp(-dt * 5), u = s.uniforms;
         s.age += dt; u.t.value += dt; u.px.value = height / 2; u.near.value += (near - u.near.value) * ease; u.on.value = Math.min(1, s.age * 1.6); s.tag.material.opacity = Math.min(1, s.age * 2) * (.82 + .18 * near); s.tag.position.y = TALL[s.f.id] + .16 + s.y + .03 * Math.sin(time * 1.7 + s.x);

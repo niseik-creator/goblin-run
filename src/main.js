@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Goblin, RUN_SPEED, FOOTFALLS, DANCE } from './character.js';
+import { Goblin, RUN_SPEED, FOOTFALLS, DANCE, WINDUP } from './character.js';
 import { makeStudio, makeCourse, FOG } from './world.js';
 import { makeControls } from './controls.js';
 import { makeAudio } from './audio.js';
@@ -172,7 +172,7 @@ function step(dt) {
   const dx = (inp.x * Math.cos(yaw) - inp.y * Math.sin(yaw)), dz = (-inp.x * Math.sin(yaw) - inp.y * Math.cos(yaw));
   if (!stun && !busy) {
     const k = 1 - Math.exp(-dt * (grounded ? 13 : 9));
-    const top = RUN_SPEED * (mode === 'course' ? 1.2 : 1); // a touch quicker on the course, so that jumps carry
+    const top = RUN_SPEED * goblin.figure.pace * (mode === 'course' ? 1.2 : 1); // a touch quicker on the course, so that jumps carry
     vel.x += (dx * top - vel.x) * k; vel.z += (dz * top - vel.z) * k;
   }
   if (mag > .05) { let d = Math.atan2(dx, dz) - heading; d = Math.atan2(Math.sin(d), Math.cos(d)); heading += d * (1 - Math.exp(-dt * 11)); }
@@ -187,7 +187,7 @@ function step(dt) {
   pos.x = nx; pos.z = nz;
 
   buffer -= dt; coyote = squat > 0 ? 0 : grounded ? .16 : coyote - dt;
-  if (buffer > 0 && coyote > 0 && !stun) { squat = SQUAT_TIME; goblin.gather = true; coyote = buffer = 0; }
+  if (buffer > 0 && coyote > 0 && !stun) { squat = goblin.figure.tuck ? WINDUP : SQUAT_TIME; goblin.gather = true; coyote = buffer = 0; }
   if (squat > 0 && (squat -= dt) <= 0) { squat = 0; vel.y = JUMP; grounded = false; coyote = 0; goblin.leap(); audio.play('jump'); if (under > -50 && pos.y - under < .8) { magic.fire('spark', pos.x, under, pos.z); magic.wind(pos.x + vel.x * .22, under, pos.z + vel.z * .22, { yaw: heading + 2.5 }); } }
   vel.y -= (grounded ? 18 : Math.abs(vel.y) < 2.2 ? 12 : vel.y > 0 ? 19 : 23) * dt; // hangs a little at the top, comes down briskly
   const y0 = pos.y; pos.y += vel.y * dt;
@@ -202,7 +202,7 @@ function step(dt) {
 
   const was = goblin.edge, now2 = grounded && !busy && !stun && squat <= 0 && mag < .1 && Math.hypot(vel.x, vel.z) < 1 ? brink() : 0; goblin.edge = now2; if (now2 && !was && Math.abs(now2) === 1) audio.play('wobble');
   if (mode !== 'course') { cast.touch(pos, squat > 0); return; }
-  for (const p of world.pads) if (vel.y <= 0 && Math.hypot(pos.x - p.x, pos.z - p.z) < p.r && pos.y < p.top) { vel.y = p.power; grounded = false; coyote = 0; p.t = 0; squat = 0; goblin.leap(); magic.fire('spark', p.x, p.top, p.z); audio.play('bounce'); }
+  for (const p of world.pads) if (vel.y <= 0 && Math.hypot(pos.x - p.x, pos.z - p.z) < p.r && pos.y < p.top) { vel.y = p.power; grounded = false; coyote = 0; p.t = 0; squat = 0; goblin.leap(p.power); magic.fire('spark', p.x, p.top, p.z); audio.play('bounce'); }
   for (const g of world.gems) if (!g.taken && Math.hypot(pos.x - g.x, pos.z - g.z) < .75 && Math.abs(pos.y + .85 - g.y) < 1.2) { g.taken = true; g.mesh.visible = false; got++; audio.play('gem'); navigator.vibrate?.(12); }
   const d = world.disco, away = Math.hypot(pos.x - d.x, pos.z - d.z);
   if (d.taken && disco < 0 && (d.ready -= dt) < 0 && away > 2.2) d.taken = false;
@@ -263,7 +263,7 @@ function show(dt, snap, part = 1) {
   const turn = Math.atan2(Math.sin(heading - turned), Math.cos(heading - turned)); facing = heading - turn * (1 - part);
   goblin.position.copy(at); goblin.rotation.y = facing + goblin.turn;
   if (!frozen) {
-    const speed = Math.hypot(vel.x, vel.z) / RUN_SPEED, a = goblin.phase; goblin.update(dt, won || disco >= 0 ? 0 : speed, !grounded, vel.y);
+    const speed = Math.hypot(vel.x, vel.z) / RUN_SPEED / goblin.figure.pace, a = goblin.phase; goblin.update(dt, won || disco >= 0 ? 0 : speed, !grounded, vel.y);
     // Toppling sideways: the whole body turns about the boot at the edge
     goblin.rotation.z = goblin.over; if (goblin.over || goblin.slide) { const s = Math.sign(goblin.side), a = goblin.over, X = s * (.2 + goblin.figure.stance), x = goblin.slide * Math.max(0, gapAt - .24) + X - X * Math.cos(a), f = facing + goblin.turn; goblin.position.x += x * Math.cos(f); goblin.position.z -= x * Math.sin(f); goblin.position.y -= X * Math.sin(a); }
     if (goblin.whoa) { goblin.whoa = false; audio.play('wobble'); }

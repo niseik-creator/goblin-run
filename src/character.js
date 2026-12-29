@@ -215,38 +215,6 @@ const noseGeometry = (kind) => kind === 'long'
 /** A long leg with a knee, from the hip down along -Y; `a` and `b` are the lengths of thigh and shin. The last bit is inside the boot and turns with it. */
 const longLeg = (a, b, top, low) => chainSkin(surface(20, 50, (u, v) => { const th = u * TAU, y = v * (a + b + .13), knee = Math.exp(-(((y - a) / .075) ** 2)), calf = Math.exp(-(((y - a - b * .36) / .13) ** 2)), r = lerp(top, low, Math.min(1, y / (a + b))) + .010 * knee, z = cos(th) * r; return [sin(th) * r, -y, z + (z > 0 ? .010 * knee : -.014 * calf)]; }), (x, y) => smooth(-a + .15, -a - .15, y) + smooth(-a - b + .045, -a - b - .045, y));
 
-/** Outline of a wing leaf: along 0..1, across in units of its width. */
-const leafAt = (t, r) => [cos(t) * .5 * r + .5, sin(t) * r * (.55 + .45 * cos(t - .5))];
-/** A large upper and a small lower leaf: length, width, angle, height. The upper half of the picture is for the upper one. */
-export const LEAVES = [[1.08, .24, .20, 0], [.74, .20, -.55, -.08]];
-const onLeaf = (k, t, v) => { const [len, wide, a, drop] = LEAVES[k], [x, y] = leafAt(t, v), x0 = x * len, y0 = y * wide; return [x0 * cos(a) - y0 * sin(a), drop + x0 * sin(a) + y0 * cos(a), -.05 * x0 * x0 + .012 * (1 - v)]; };
-/** Points all over a leaf except at its root, to see whether it touches something. */
-const PROBES = LEAVES.map((_, k) => [1, .55].flatMap((v) => Array.from({ length: v < 1 ? 7 : 18 }, (_, i, n = v < 1 ? 7 : 18) => onLeaf(k, i / n * TAU, v))).filter((p) => Math.hypot(p[0], p[1]) > .2));
-function wingGeometry(k) {
-  const g = surface(40, 8, (u, v) => onLeaf(k, u * TAU, v)), uv = g.attributes.uv, n = g.attributes.normal;
-  for (let i = 0; i < uv.count; i++) { const [x, y] = leafAt(uv.getX(i) * TAU, uv.getY(i)); uv.setXY(i, .02 + x * .96, (k ? .25 : .75) + y * .235); n.setXYZ(i, 0, 0, -1); }
-  return g;
-}
-/** Insect wings: a thin clear skin with a net of veins, a strong front edge and a rainbow sheen that changes with the angle. */
-function wingMaterial() {
-  const W = 1024, H = 512, c = document.createElement('canvas'), q = c.getContext('2d'); c.width = W; c.height = H; q.lineCap = q.lineJoin = 'round';
-  for (const k of [0, 1]) {
-    const mid = k ? H * .75 : H * .25, at = ([x, y]) => [(.02 + x * .96) * W, mid - y * .235 * H], line = (pts, w, a) => { q.beginPath(); pts.forEach((p, i) => q[i ? 'lineTo' : 'moveTo'](...at(p))); q.lineWidth = w; q.strokeStyle = `rgba(10,84,112,${a})`; q.stroke(); };
-    const skin = q.createLinearGradient(0, 0, W, 0); skin.addColorStop(0, 'rgba(110,240,230,.78)'); skin.addColorStop(.35, 'rgba(176,255,246,.60)'); skin.addColorStop(1, 'rgba(222,250,255,.66)'); q.fillStyle = skin; q.fillRect(0, k * H / 2, W, H / 2);
-    // Long veins fan out from the root to the edge; short ones between them make the cells
-    const ends = [1.75, 1.05, .55, .12, -.38, -1.0, -1.8], veins = ends.map((t) => { const [x, y] = leafAt(t, 1); return (u) => [x * u, y * (u * .55 + .45 * u * u * (3 - 2 * u)) + .05 * sin(u * PI) * sign(y)]; });
-    for (const v of veins) line(Array.from({ length: 25 }, (_, i) => v(i / 24)), 7, .95);
-    for (let i = 0; i < veins.length - 1; i++) for (let n = 0; n < 5; n++) { const u = .30 + n * .145 + (i % 2) * .07, a = veins[i](u), b = veins[i + 1](Math.min(.97, u + .03 * (n % 2 ? 1 : -1))); line([a, [(a[0] + b[0]) / 2 + .012, (a[1] + b[1]) / 2], b], 4.5, .85); }
-    line(Array.from({ length: 81 }, (_, i) => leafAt(i / 80 * TAU, .98)), 10, .95); line(Array.from({ length: 31 }, (_, i) => leafAt(.35 + i / 30 * 2.6, .965)), 17, .97);
-  }
-  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  const m = new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, roughness: .35, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .55 });
-  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>
-    { float f = 1. - abs(dot(normalize(vNormal), normalize(vViewPosition))); vec3 film = .5 + .5 * cos(6.2832 * (vMapUv.x * 1.1 + vMapUv.y * 1.6 + f * 1.4 + vec3(0., .33, .67)));
-      gl_FragColor.rgb = mix(gl_FragColor.rgb, film, .30 * (1. - smoothstep(.8, .95, diffuseColor.a))); gl_FragColor.a = min(1., gl_FragColor.a + .10 * f); }`); };
-  return m;
-}
-
 // ---------------------------------------------------------------- animation, traced frame by frame
 
 /** The original run cycle: 40 frames at 60 fps. */
@@ -318,17 +286,42 @@ const mix = (a, b, w) => { const o = {}; for (const k in a) o[k] = lerp(a[k], b[
 // Always the same jump, but never quite identical: a few degrees of difference, drawn anew at every take-off
 const VARY = { aRs: 8, aRo: 9, aRe: 7, aLs: 8, aLo: 9, aLe: 7, roll: 2, headRoll: 2, headYaw: 4 };
 const vary = (pose, much = 1) => { const o = { ...pose }; for (const k in VARY) o[k] += much * VARY[k] * (Math.random() * 2 - 1); return o; };
-// Stilk's own jump, from his video: a deep squat with the fists out to the sides, off with long straight legs, knees pulled up and
-// open hands beside the hat at the top, legs out again for a soft deep landing. `up` is how far the boots are pulled up.
-const HANG = { ...RISE, hipPitch: 0, pitch: 0, headPitch: -4, hat: 4, earUp: 44, earTip: 8, wrist: 0 };
-const TUCK = {
-  squat: { ...SQUAT, bob: -.27, hipZ: -.10, hipPitch: 8, pitch: 6, headPitch: 6, hat: -4, earUp: 48, ...both(6, 88, 8, 6), rx: .20, lx: .20 },
-  rise: { ...HANG, ...both(14, 34, 34, -8), rx: .15, lx: .15, rz: 0, lz: 0, rp: -24, lp: -24, rl: 0, ll: 0 },
-  top: { ...HANG, headPitch: -2, ...both(6, 94, 8, 62), twist: -70, rx: .13, lx: .13, rz: .02, lz: .02, rp: -44, lp: -44, rl: 0, ll: 0 },
-  fall: { ...HANG, hat: 14, earUp: 58, ...both(4, 94, 8, 54), twist: -70, rx: .17, lx: .17, rz: .02, lz: .02, rp: -14, lp: -14, rl: 0, ll: 0 },
-  up: [-.08, .34, -.08], dip: .27, vary: .35,
-};
-const JUMP = { squat: SQUAT, rise: RISE, top: TOP, fall: FALL, up: null, dip: .13, vary: 1 };
+// ---- Stilk moves in his own way, traced frame by frame from his videos
+/** His run: 13 pictures for two steps, seen from the side. Ankle in front of the hip, height of the boot over the ground, boot pitch;
+ * upper arm forwards, elbow bend, arm outwards, forearm inwards. The other side is half a cycle later; the foot lands in picture 8.9. */
+const STRIDE = [
+  [-.42, .05, -54, 30, 104, 24, -6], [-.44, .29, -98, 42, 100, 24, -6], [-.38, .40, -114, 40, 100, 24, -6], [-.27, .32, -104, 12, 99, 24, -8], [-.11, .13, -74, -16, 84, 26, -14],
+  [.11, .07, -37, -48, 76, 32, -20], [.27, .15, -2, -64, 73, 38, -26], [.35, .13, 28, -67, 71, 40, -28], [.31, .06, 34, -61, 70, 38, -26], [.17, 0, 22, -39, 58, 32, -18],
+  [.01, 0, 5, -13, 58, 26, -12], [-.15, 0, 0, 12, 78, 24, -8], [-.31, 0, -16, 24, 96, 24, -6],
+];
+const PACE = .825; // his cycle compared to the others' (`gait` in figures.js)
+const strideAt = (f) => { const n = STRIDE.length, i = Math.floor(f), t = f - i, [a, b, c, d] = [-1, 0, 1, 2].map((k) => STRIDE[((i + k) % n + n) % n]); return b.map((_, k) => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t)); };
+function stridePose(ph) {
+  const f = 8.9 + (ph - FOOTFALLS[0]) * 13, r = strideAt(f), l = strideAt(f + 6.5), c = cos((f - 1.2) / 13 * TAU), c2 = cos((f - 8.3) / 6.5 * TAU), late = cos((f - 9.2) / 6.5 * TAU);
+  return {
+    ...runPose(ph), bob: .01 + .07 * c2, hipPitch: 3, hipYaw: -8 * c, pitch: 4, yaw: 17 * c, roll: 1.5 * c, headPitch: -18 + 1.5 * late, headYaw: -9 * c, headRoll: 0, hat: -3 - 5 * late, hatSide: 0,
+    earUp: R.earUp + 4 * late, aRs: r[3], aRe: r[4], aRo: r[5], aRi: r[6], aLs: l[3], aLe: l[4], aLo: l[5], aLi: l[6], fist: 1, rx: .15, lx: .15, toe: 4,
+    rz: r[0] / PACE, rl: Math.max(0, r[1]), rp: r[2], lz: l[0] / PACE, ll: Math.max(0, l[1]), lp: l[2], hipZ: 0, sway: 0, lean: 0,
+  };
+}
+/** His jump, by picture number of the video (60 a second): body lower, hips, chest, head, hat, ears; upper arms forwards, outwards, elbow bend,
+ * forearms inwards, twist, fists; boots apart, pitch, height; knees outwards. He winds up with the fists behind him, swings them down past
+ * the hips and up in front, opens the hands beside the hat while the knees come up, lands deep with hanging arms and rises. */
+const LEAP = curve([
+  [12, -.02, 0, 0, -4, 0, 32, -8, 44, 16, -14, 0, 0, .2, 0, 0, 0], [24, -.13, 6, 15, -13, -3, 48, -60, 42, 16, -6, 0, 1, .2, 0, 0, .25], [34, -.27, 11, 26, -25, -5, 52, -68, 37, 10, 8, 0, 1, .2, 0, 0, .5],
+  [43, -.29, 11, 27, -26, -5, 50, -68, 37, 10, 8, 0, 1, .2, 0, 0, .5], [49, -.28, 10, 25, -24, -4, 44, -48, 40, 14, -4, 0, 1, .2, 0, 0, .48], [55, -.20, 7, 16, -15, 0, 40, -8, 32, 18, -12, 0, 0, .2, 0, 0, .35],
+  [60, 0, 2, 3, -6, 6, 40, 20, 28, 26, -12, 0, 0, .19, -8, -.04, .08], [66, .06, 0, 0, -6, 8, 42, 42, 27, 38, -6, 0, 0, .185, -22, -.12, 0], [72, .06, 0, 0, -6, 6, 42, 62, 25, 46, 4, 0, 1, .18, -32, -.09, 0],
+  [78, .04, 0, 0, -6, 4, 42, 80, 21, 56, 30, 8, 1, .175, -38, .02, .1], [84, .02, 0, 0, -6, 3, 42, 92, 18, 56, 62, 18, 1, .17, -40, .11, .22], [90, .02, 0, 0, -5, 3, 42, 97, 17, 52, 82, 28, 0, .165, -42, .20, .35],
+  [100, .02, 0, 0, -5, 3, 43, 99, 17, 48, 86, 28, 0, .16, -44, .30, .45], [120, .02, 0, 0, -4, 4, 44, 101, 18, 48, 88, 28, 0, .16, -44, .37, .52], [140, .02, 0, 0, -4, 6, 44, 101, 18, 48, 88, 28, 0, .165, -42, .34, .5],
+  [150, .02, 0, 0, -4, 9, 45, 100, 18, 48, 88, 28, 0, .17, -38, .25, .4], [160, .02, 0, 0, -5, 20, 46, 98, 18, 48, 87, 28, 0, .18, -30, .10, .2], [167, .03, 0, 0, -6, 30, 48, 95, 19, 48, 86, 28, 0, .185, -20, -.03, .05],
+  [172, .02, 0, 0, -6, 34, 52, 90, 22, 46, 84, 28, 0, .19, -8, -.04, 0], [177, -.11, 4, 8, -8, 32, 54, 66, 40, 34, 66, 18, 0, .2, 0, 0, .2], [182, -.25, 9, 21, -20, 12, 52, 24, 58, 18, 6, 0, 0, .2, 0, 0, .42],
+  [187, -.30, 11, 25, -24, -8, 48, 6, 56, 14, -32, 0, 0, .2, 0, 0, .5], [196, -.29, 11, 24, -23, -6, 44, 6, 52, 18, -40, 0, 0, .2, 0, 0, .48], [206, -.20, 7, 16, -15, -3, 38, 4, 46, 20, -32, 0, 0, .2, 0, 0, .32], [218, -.06, 1, 4, -5, 0, 32, 0, 41, 18, -18, 0, 0, .2, 0, 0, .08], [226, 0, 0, 0, -4, 0, 28, -2, 40, 16, -12, 0, 0, .2, 0, 0, 0],
+]);
+const leapPose = (n, idle) => { const [bob, hipPitch, pitch, headPitch, hat, earUp, s, o, e, i, twist, fist, x, deg, up, knee] = LEAP(n); return { knee, pose: { ...idle, bob, hipPitch, pitch, headPitch, hat, earUp, aRs: s, aRo: o, aRe: e, aRi: i, aLs: s, aLo: o, aLe: e, aLi: i, twist, wrist: 0, fist, rx: x, lx: x, rp: deg, lp: deg, rl: up, ll: up, rz: 0, lz: 0, hipZ: -.32 * Math.max(0, -bob), lean: 0, headRoll: 0, headYaw: 0 } }; };
+/** How far a jump is, 0..1, from the vertical speed (that of a normal jump: 8.7 at take-off). */
+const airtime = (vy) => clamp((vy > 2.2 ? (8.7 - vy) / 19 : vy > 0 ? .342 + (2.2 - vy) / 12 : .525 + Math.min(-vy, 2.2) / 12 + Math.max(0, -vy - 2.2) / 23) / 1.03);
+/** Seconds he winds up before he leaves the ground. */
+export const WINDUP = .17;
 const jumpPose = (vy, { rise: RISE, top, fall }) => vy > 2.5 ? mix(top, RISE, smooth(2.5, 6.5, vy)) : mix(fall, top, smooth(-3, 2.5, vy));
 const ARMS = new Set(['aRs', 'aRo', 'aRe', 'aRi', 'aLs', 'aLo', 'aLe', 'aLi', 'wrist', 'twist']);
 
@@ -484,16 +477,12 @@ export class Goblin extends THREE.Group {
       return { leg, shin, ankle, foot, s };
     });
 
-    if (F.wings) {
-      const m = wingMaterial(), g = [wingGeometry(0), wingGeometry(1)];
-      this.wings = [-1, 1].flatMap((s) => [0, 1].map((k) => { const w = new THREE.Group(); w.position.set(s * .05, .24 + F.up, -.215); w.scale.x = s; w.userData = { s, k }; chest.add(w); const o = mesh(g[k], m, w); o.receiveShadow = o.castShadow = false; return w; }));
-    }
 
     this.apply(idlePose(0)); this.updateMatrixWorld(true);
     // Bind in a neutral position
     this.neutral(); for (const L of this.legs) if (L.shin) L.leg.scale.y = 1; this.updateMatrixWorld(true);
     for (const [o, bones] of this.skins) o.bind(new THREE.Skeleton(bones));
-    this.jumps = this.figure.tuck ? TUCK : JUMP; this.style = this.jumps; this.phase = 0; this.time = 0; this.run = 0; this.air = 0; this.arms01 = 0; this.duck = 0; this.dip = 0; this.dipTo = 0; this.gather = false; this.party = -1; this.act = null; this.cues = NONE; this.hands = null; this.hop = 0; this.turn = 0; this.apply(idlePose(0));
+    this.style = { rise: RISE, top: TOP, fall: FALL }; this.clip = 0; this.landed = 9; this.wind = 0; this.phase = 0; this.time = 0; this.run = 0; this.air = 0; this.arms01 = 0; this.duck = 0; this.dip = 0; this.dipTo = 0; this.gather = false; this.party = -1; this.act = null; this.cues = NONE; this.hands = null; this.hop = 0; this.turn = 0; this.apply(idlePose(0));
   }
 
   neutral() { this.traverse((o) => { if (o.isBone) o.rotation.set(0, 0, 0); }); this.body.position.set(0, 0, 0); }
@@ -503,7 +492,7 @@ export class Goblin extends THREE.Group {
 
   happy(on) { this.smile.visible = !!on; this.eyes.visible = !on && !!this.rich; }
   /** Take-off */
-  leap() { this.gather = false; const J = this.jumps; this.style = { rise: J.rise, top: vary(J.top, J.vary), fall: vary(J.fall, J.vary) }; }
+  leap(vy = 8.7) { this.gather = false; this.style = { rise: RISE, top: vary(TOP), fall: vary(FALL) }; this.leapt = vy; }
   /** Starts the victory hops. */
   cheer() { this.party = 0; this.act = CHEER; this.gather = false; return this.act.seconds; }
   /** Starts the disco dance, DANCE.seconds long. */
@@ -511,8 +500,8 @@ export class Goblin extends THREE.Group {
   /** Lets go of a dance or victory; the pose fades out. */
   stopParty() { if (this.party >= 0) this.party = Math.max(this.party, this.act.seconds - .01); }
   /** Touch-down: knees give way according to the impact (0..1). */
-  land(k) { this.dipTo = k; }
-  still() { this.gather = false; this.party = -1; this.fore = this.swing = null; this.edge = this.rim = this.tip = this.over = this.slide = 0; this.whoa = false; this.hands = null; this.turn = this.hop = this.ease = 0; this.happy(false); this.air = this.arms01 = this.duck = this.dip = this.dipTo = 0; }
+  land(k) { this.dipTo = k; if (this.leapt || k > .6) this.landed = 0; this.leapt = 0; }
+  still() { this.clip = this.wind = this.knee = this.leapt = 0; this.landed = 9; this.gather = false; this.party = -1; this.fore = this.swing = null; this.edge = this.rim = this.tip = this.over = this.slide = 0; this.whoa = false; this.hands = null; this.turn = this.hop = this.ease = 0; this.happy(false); this.air = this.arms01 = this.duck = this.dip = this.dipTo = 0; }
   /** speed: ratio of full running speed (0..1) */
   update(dt, speed, airborne = false, vy = 0) {
     this.time += dt; this.dt = dt; this.vy = vy;
@@ -523,14 +512,20 @@ export class Goblin extends THREE.Group {
     // Arms sink slowly from the open landing pose when he stands still
     const ease = (r) => 1 - Math.exp(-dt * r);
     this.arms01 = airborne ? this.air : this.arms01 * Math.exp(-dt * lerp(6.5, 14, this.run));
-    this.duck += ((this.gather ? 1 : 0) - this.duck) * ease(this.gather ? 60 : 13);
+    this.duck += ((this.gather && !this.figure.tuck ? 1 : 0) - this.duck) * ease(this.gather ? 60 : 13);
     this.dip += (this.dipTo - this.dip) * ease(40); this.dipTo *= Math.exp(-dt * 9); if (airborne) this.dipTo = 0;
-    const ground = mix(idlePose(this.time), runPose(this.phase), this.run), jump = this.jump ||= {};
+    const own = this.figure.tuck, ground = mix(idlePose(this.time), (own ? stridePose : runPose)(this.phase), this.run), jump = this.jump ||= {};
     Object.assign(jump, airborne ? jumpPose(vy, this.style) : this.style.fall);
-    const p = {}; for (const k in ground) p[k] = lerp(lerp(ground[k], jump[k], ARMS.has(k) ? this.arms01 : this.air), this.jumps.squat[k], this.duck);
+    const p = {}; for (const k in ground) p[k] = lerp(lerp(ground[k], jump[k], ARMS.has(k) ? this.arms01 : this.air), SQUAT[k], this.duck);
     if (!airborne && this.arms01 > .12 && this.run < .5) p.fist = 0;
-    p.bob -= this.jumps.dip * this.dip; p.headPitch += 9 * this.dip; p.pitch += 5 * this.dip; p.hat -= 9 * this.dip; p.earUp -= 10 * this.dip;
-    this.low = this.figure.tuck ? clamp(2 * Math.max(this.duck, this.dip)) * (1 - this.air) : 0; p.hipZ -= .09 * this.dip * (this.low > 0);
+    if (own) { // his own jump is played as one long movement: wind-up, flight by the vertical speed, landing by the clock
+      this.landed += dt; this.wind = this.gather ? this.wind + dt : 0; const up = airborne, after = !up && this.landed < .62;
+      const n = this.gather ? 14 + 42 * clamp(this.wind / WINDUP) : up ? 58 + 113 * (this.leapt ? airtime(vy * 8.7 / this.leapt) : Math.max(.8, airtime(vy))) : 172 + this.landed * 88;
+      const to = this.gather || up ? 1 : after ? 1 - this.run : 0; this.clip += (to - this.clip) * ease(to > this.clip ? 38 : after ? 20 : 9);
+      if (this.gather || up || after) this.at = n; if (this.leapAt !== undefined) { this.at = this.leapAt; this.clip = 1; } const q = leapPose(this.at || 226, idlePose(this.time)); this.knee = q.knee * this.clip; for (const k in p) p[k] = lerp(ground[k], q.pose[k], this.clip);
+    }
+    const dip = this.dip; if (own) this.dip *= 1 - this.clip; p.bob -= .13 * this.dip; p.headPitch += 9 * this.dip; p.pitch += 5 * this.dip; p.hat -= 9 * this.dip; p.earUp -= 10 * this.dip;
+    this.dip = dip; this.low = own ? this.clip * (airborne ? 0 : 1) : 0;
     // At an edge: the wobble fades in, and out again as soon as he steps back
     const near = airborne ? 0 : this.edge || 0; if (near && near !== this.rim) { if (abs(near) + abs(this.rim || 0) > 2) this.tip = 0; this.rimT = 0; this.side = near; } this.rim = near; if (near) this.side = near; this.rimT = (this.rimT || 0) + dt;
     this.tip = (this.tip || 0) + ((near ? 1 : 0) - (this.tip || 0)) * ease(near ? 9 : 6); this.tilt = (this.tilt || 0) + ((this.side || 1) - (this.tilt || 0)) * ease(8);
@@ -558,7 +553,7 @@ export class Goblin extends THREE.Group {
     this.hips.updateMatrix(); C.m.copy(this.hips.matrix); C.m.elements[12] += this.body.position.x; C.m.elements[13] += this.body.position.y; C.m.elements[14] += this.body.position.z; C.m.invert();
     const dt = Math.min(.05, this.dt || 0), sink = dt ? Math.exp(-dt * 11) : 0, air = this.air || 0, run = (this.run || 0) * (1 - air), hem = -.249 * this.figure.skirt, T = this.time || 0;
     const want = air * clamp(-(this.vy || 0) / 7, -.25, 1) * .085 + run * .012; C.speed += ((want - C.lift) * 210 - C.speed * 13) * dt; C.lift += C.speed * dt; this.dt = 0;
-    const legs = this.legs.map((L) => { const a = L.leg.position.clone().applyMatrix4(C.m), d = new THREE.Vector3(0, -1, 0).applyQuaternion(L.leg.quaternion).transformDirection(C.m); return { a, d }; }), R = this.shape.legR * this.figure.leg, len = knee + .06, most = this.figure.knee ? .22 : .055; // short legs swing out so flat that the cloth would become a spike
+    const legs = this.legs.map((L) => { const a = L.leg.position.clone().applyMatrix4(C.m), d = new THREE.Vector3(0, -1, 0).applyQuaternion(L.leg.quaternion).transformDirection(C.m); return { a, d }; }), R = this.shape.legR * this.figure.leg, len = knee + .06, most = this.figure.knee ? .12 + .2 * (this.knee || 0) : .055; // short legs swing out so flat that the cloth would become a spike
     for (let j = 0; j < p.count / W; j++) {
       const y = P[j * W * 3 + 1]; if (y > -.03) continue; const inner = j > 33, r = R + (inner ? .016 : .040), fade = smooth(-.03, -.12, y);
       for (let i = 0; i < W; i++) {
@@ -575,30 +570,6 @@ export class Goblin extends THREE.Group {
     p.needsUpdate = n.needsUpdate = true;
   }
 
-  /** Wings flutter in the free space only: swept back past arms and dress, and low enough to stay below the hat. */
-  fold() {
-    const F = this.figure, C = this._w ||= { arm: Array.from({ length: 8 }, () => new THREE.Vector3()), v: new THREE.Vector3(), q: new THREE.Quaternion(), e: new THREE.Euler(0, 0, 0, 'YXZ'), back: [0, 0], low: [0, 0] }, { v, q, e } = C, H = this.head, [y0, r0] = F.roof, { upper, fore, thick } = F.arm;
-    for (const [i, A] of this.arms.entries()) { // both arms as three straight pieces in the space of the chest
-      const P = C.arm.slice(i * 4, i * 4 + 4), S = A.a.parent.position, put = (p) => { p.x *= A.s; p.add(S); };
-      P[0].copy(S); put(P[1].set(0, -upper, 0).applyQuaternion(A.a.quaternion));
-      P[2].set(0, -fore, 0).applyQuaternion(A.b.quaternion); P[2].y -= upper; put(P[2].applyQuaternion(A.a.quaternion));
-      P[3].set(0, -.36, 0).applyQuaternion(A.h.quaternion); P[3].y -= fore; P[3].applyQuaternion(A.b.quaternion); P[3].y -= upper; put(P[3].applyQuaternion(A.a.quaternion));
-    }
-    q.copy(H.quaternion).invert();
-    const at = (p, s, a, d) => v.set(p[0], p[1], p[2]).applyEuler(e.set(0, a * D, -d * D)).multiply(C.m.set(s, 1, 1)).add(C.root.set(s * .05, .24 + F.up, -.215)); C.m ||= new THREE.Vector3(); C.root ||= new THREE.Vector3();
-    const arm = (P, i) => { const a = P[i], b = P[i + 1], x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, t = clamp(((v.x - a.x) * x + (v.y - a.y) * y + (v.z - a.z) * z) / (x * x + y * y + z * z)); return Math.hypot(v.x - a.x - x * t, v.y - a.y - y * t, v.z - a.z - z * t) < (i ? i > 1 ? .13 : .115 * thick + .03 : lerp(.19, .12, t)); };
-    const hits = (k, a, d) => { for (const s of [-1, 1]) for (const p of PROBES[k]) { at(p, s, a, d); if (Math.hypot(v.x, v.z) < .25 + .75 * clamp(-v.y - .02, 0, .5)) return true; const P = s < 0 ? C.arm.slice(0, 4) : C.arm.slice(4); if (arm(P, 0) || arm(P, 1) || arm(P, 2)) return true; } return false; };
-    const roof = (k, a, d) => { for (const s of [-1, 1]) for (const p of PROBES[k]) { at(p, s, a, d).sub(H.position).applyQuaternion(q).divideScalar(F.head); if (v.y > y0 - .06 + Math.max(0, Math.hypot(v.x, v.z) - r0 - .1) * 2.2) return true; } return false; };
-    const t = this.time, air = this.air || 0, beat = lerp(13, 20, air), flap = .5 + .5 * lerp(sin(t * 3.1), sin(t * 34), air), dt = Math.min(.05, this.dt || 0), slow = Math.exp(-dt * 5);
-    const first = (from, to, bad) => { if (!bad(from)) return from; let lo = from, hi = to; for (let x = from + 6; x < to; x += 6) { if (!bad(x)) { hi = x; break; } lo = x; } for (let n = 0; n < 4; n++) { const m = (lo + hi) / 2; if (bad(m)) lo = m; else hi = m; } return hi; };
-    for (const k of [0, 1]) {
-      let a = 14 + 5 * k, d = 0;
-      for (let n = 0; n < 2; n++) { d = first(0, 46, (x) => roof(k, a, x) || roof(k, a + beat, x)); a = first(14 + 5 * k, 70, (x) => hits(k, x, d)); }
-      a = C.back[k] = Math.max(a, a + (C.back[k] - a) * slow); d = C.low[k] = Math.max(d, d + (C.low[k] - d) * slow);
-      for (const w of this.wings) if (w.userData.k === k) w.rotation.set(0, w.userData.s * (a + beat * flap) * D, -w.userData.s * d * D, 'YXZ');
-    }
-  }
-
   /** Would this arm go up through the hat? Looks at elbow, wrist, palm and finger tips in the space of the head. */
   bumps(A) {
     const [y0, r0] = this.figure.roof, H = this.head, S = A.a.parent, v = this._b ||= new THREE.Vector3(), inv = (this._q ||= new THREE.Quaternion()).copy(H.quaternion).invert(), { upper, fore } = this.figure.arm;
@@ -611,7 +582,7 @@ export class Goblin extends THREE.Group {
 
   /** Thigh and shin reach from the hip to the ankle (d away); the knee points forwards and a little out. */
   bend(L, d, [a, b]) {
-    const l = d.length(), k = Math.max(1, l / (a + b) * 1.002), n = l / k, u = d.divideScalar(l), w = new THREE.Vector3(L.s * .22, 0, 1); w.addScaledVector(u, -w.dot(u)).normalize();
+    const l = d.length(), k = Math.max(1, l / (a + b) * 1.002), n = l / k, u = d.divideScalar(l), w = new THREE.Vector3(L.s * (.22 + 1.1 * (this.knee || 0)), 0, 1); w.addScaledVector(u, -w.dot(u)).normalize();
     const c = clamp((a * a + n * n - b * b) / (2 * a * n), -1, 1), s = sqrt(1 - c * c), y = u.clone().multiplyScalar(-c).addScaledVector(w, -s), z = w.clone().multiplyScalar(c).addScaledVector(u, -s), x = new THREE.Vector3().crossVectors(y, z);
     L.leg.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); L.leg.scale.y = k; L.shin.rotation.set(PI - Math.acos(clamp((a * a + b * b - n * n) / (2 * a * b), -1, 1)), 0, 0);
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(L.shin.quaternion).applyQuaternion(L.leg.quaternion); return Math.atan2(-up.z, up.y) / D; // the pitch at which the boot continues the shin
@@ -621,7 +592,7 @@ export class Goblin extends THREE.Group {
 
   apply(p) {
     const F = this.figure, G = this.shape, rot = (o, x, y, z, ord = 'YXZ') => o.rotation.set(x * D, y * D, z * D, ord);
-    const low = F.knee ? -.015 * (this.run || 0) : 0; this.body.position.set(p.sway, p.bob + F.rise - low, p.lean); // up on his toes while running
+    const low = 0; this.body.position.set(p.sway, p.bob + F.rise - low, p.lean); // up on his toes while running
     const swing = this.swing || [0, 0, 0]; rot(this.hips, p.hipPitch, p.hipYaw + swing[1], swing[2]); this.hips.position.x = swing[0];
     rot(this.chest, p.pitch, p.yaw, p.roll);
     rot(this.scarf, p.headPitch * .5, p.headYaw * .5, p.headRoll * .35);
@@ -646,11 +617,7 @@ export class Goblin extends THREE.Group {
     const v = this._v ||= new THREE.Vector3(), q = new THREE.Vector3(0, -1, 0);
     for (const [i, L] of this.legs.entries()) {
       const [x, z, pitch, lift] = i ? [p.lx, p.lz, p.lp, p.ll] : [p.rx, p.rz, p.rp, p.rl];
-      let up = lift;
-      if (F.knee) { // long legs: swing through high, reach forward stretched, and pull both knees up at the top of a jump
-        const air = this.air || 0, vy = this.vy || 0, rise = smooth(2, 6.5, vy), fall = smooth(-2, -6.5, vy), U = TUCK.up, g = (((this.phase || 0) + i * .5) * CYCLE - 9 + CYCLE * 2) % CYCLE / 14.5 / .74;
-        up = lerp(up + .17 * (this.run || 0) * (g < 1 ? sin(g * PI) ** 1.3 : 0), U[0] * rise + U[2] * fall + U[1] * (1 - rise - fall), air);
-      }
+      const up = lift;
       L.leg.position.set(L.s * (lerp(.15, x, .35) + F.hip) + swing[0] + p.sway * .8, .70 + p.bob + F.rise - low, p.hipZ + z * F.gait * .12);
       L.foot.scale.set(G.bootW, G.bootH, G.bootL);
       const place = (deg) => { // boot at this pitch, leg down into it
@@ -659,9 +626,8 @@ export class Goblin extends THREE.Group {
         if (L.shin) return this.bend(L, v, F.knee);
         L.leg.scale.y = v.length(); L.leg.quaternion.setFromUnitVectors(q, v.normalize());
       };
-      const shin = place(pitch); if (L.shin) { const d = pitch - shin, m = clamp(d, -30, 24 + 50 * (this.low || 0)); if (m !== d) place(shin + lerp(d, m, .85)); this.tread(L); } // an ankle only turns so far, but in a squat the boots stay flat
+      const shin = place(pitch); if (L.shin) { const d = pitch - shin, m = clamp(d, -50, 32 + 50 * (this.low || 0)); if (m !== d) place(shin + lerp(d, m, .85)); this.tread(L); } // an ankle only turns so far, but in a squat the boots stay flat
     }
-    if (this.wings) this.fold();
     if (this.shirt.skeleton) this.drape(F.knee ? F.knee[0] : .34);
   }
 }
