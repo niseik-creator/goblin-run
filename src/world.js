@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as K from './candy.js';
 import { makeAura } from './magic.js';
+import { FLOORS, floor } from './floors.js';
 
 /** Colour of the haze at the horizon. */
 export const FOG = 0x9593d8;
@@ -30,7 +31,14 @@ export function makeStudio() {
   [[-4.2, -4.4, .25, 1.6], [-7.0, -6.9, .5, 1.6], [-9.9, -8.7, .8, 1.55]].forEach(([x, z, top, r], i) => {
     const e = .07, edge = Array.from({ length: 7 }, (_, k) => { const a = k / 6 * Math.PI / 2; return new THREE.Vector2(r - e + Math.cos(a) * e, top - e + Math.sin(a) * e); }); show(new THREE.LatheGeometry([new THREE.Vector2(r, 0), ...edge, new THREE.Vector2(0, top)], 56), grey[i], x, 0, z); solids.push({ x, z, r, top, h: top, snd: 'stone' });
   });
-  return { group: g, slab: s.material, solids, jellies, bound: 11.6, spawn: new THREE.Vector3(0, 0, 0), update() {} };
+  // The musical slab on the side of the other figures: four floors, on each of which his steps play another instrument and another tune
+  const W = 10, D = 12, side = std(0x8a8280);
+  FLOORS.forEach((f, i) => {
+    const x = 12 + W * (i % 2 + .5), z = D * (Math.floor(i / 2) - .5), m = new THREE.Mesh(new THREE.BoxGeometry(W, .4, D), [side, side, floor(f, W, D), side, side, side]); m.position.set(x, -.2, z); m.receiveShadow = true; g.add(m);
+    solids.push({ x, z, top: 0, hx: W / 2, hz: D / 2, yaw: 0, h: .4, snd: f.snd, tune: f.tune });
+  });
+  for (const q of solids) q.tune ||= 'grey';
+  return { group: g, slab: s.material, solids, jellies, bound: [-11.6, 12 + 2 * W - .4, -11.6, 11.6], spawn: new THREE.Vector3(0, 0, 0), update() {} };
 }
 
 /** Obstacle course through a candy valley. All islands double as colliders.

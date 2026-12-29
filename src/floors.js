@@ -1,0 +1,49 @@
+// The four floors of the big slab beside the grey one: planks, meadow, knitting and chocolate. All matte, painted once on small canvases.
+import * as THREE from 'three';
+
+let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, N = 512;
+/** Paints with wrap-around, so that the tiles join without a seam: `f` is drawn again on the other side of every edge it may cross. */
+const round = (g, x, y, r, f) => { for (const a of [0, -N, N]) for (const b of [0, -N, N]) if (x + a > -r && x + a < N + r && y + b > -r && y + b < N + r) { g.save(); g.translate(x + a, y + b); f(); g.restore(); } };
+
+function planks(g) {
+  const h = N / 4, tones = ['#c98d55', '#bd7f49', '#d29a63', '#b97a45'];
+  for (let r = 0; r < 4; r++) {
+    g.save(); g.beginPath(); g.rect(0, r * h, N, h); g.clip(); g.fillStyle = tones[r]; g.fillRect(0, r * h, N, h);
+    for (let i = 0; i < 16; i++) { // the grain: long waves that close after one tile
+      const y = (r + (i + rnd()) / 16) * h, a = 2 + rnd() * 4, p = rnd() * 6.3; g.strokeStyle = rnd() < .6 ? `rgba(96,52,20,${.10 + rnd() * .16})` : 'rgba(255,226,176,.16)'; g.lineWidth = 1.5 + rnd() * 2.5; g.beginPath();
+      for (let x = -8; x <= N + 8; x += 8) g.lineTo(x, y + Math.sin(x / N * 6.2832 + p) * a + Math.sin(x / N * 12.566 + p * 2) * a * .4); g.stroke();
+    }
+    const j = [90, 330, 210, 440][r], k = [290, 130, 420, 40][r], y = (r + .5) * h; g.strokeStyle = 'rgba(96,52,20,.34)'; g.lineWidth = 3; for (const s of [9, 17]) { g.beginPath(); g.ellipse(k, y, s * 1.7, s, 0, 0, 7); g.stroke(); } g.fillStyle = 'rgba(96,52,20,.5)'; g.beginPath(); g.ellipse(k, y, 7, 4, 0, 0, 7); g.fill();
+    g.fillStyle = '#6d3f1d'; g.fillRect(j - 3, r * h, 6, h); g.fillStyle = 'rgba(80,42,16,.75)'; for (const d of [-16, 16]) for (const e of [.24, .76]) { g.beginPath(); g.arc(j + d, (r + e) * h, 4.5, 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(255,232,190,.35)'; g.fillRect(0, r * h + 5, N, 4); g.fillStyle = '#6d3f1d'; g.fillRect(0, r * h, N, 5); g.restore();
+  }
+}
+function meadow(g) {
+  g.fillStyle = '#6fae3f'; g.fillRect(0, 0, N, N); g.lineCap = 'round'; const greens = ['#5c9a33', '#7fbd49', '#8fca55', '#67a63a', '#4f8b2c'];
+  for (let i = 0; i < 2600; i++) { const l = 12 + rnd() * 16, a = -1.57 + (rnd() - .5) * 1.7, b = (rnd() - .5) * 9; g.strokeStyle = greens[Math.floor(rnd() * 5)]; g.lineWidth = 3 + rnd() * 2.5; round(g, rnd() * N, rnd() * N, 32, () => { g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(Math.cos(a) * l * .5 + b, Math.sin(a) * l * .5, Math.cos(a) * l, Math.sin(a) * l); g.stroke(); }); }
+  const petals = ['#fff3f8', '#ffd0e4', '#fff0a8'];
+  for (let i = 0; i < 13; i++) { const c = petals[i % 3], s = 8 + rnd() * 4, t = rnd() * 6; round(g, (i * .381966 % 1) * N, (i + .5) / 13 * N, 24, () => { g.fillStyle = c; for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(Math.cos(t + k * 1.2566) * s * .8, Math.sin(t + k * 1.2566) * s * .8, s * .58, 0, 7); g.fill(); } g.fillStyle = '#f2a52c'; g.beginPath(); g.arc(0, 0, s * .45, 0, 7); g.fill(); }); }
+}
+function knitting(g) {
+  const w = N / 8, h = N / 8; g.fillStyle = '#a34a78'; g.fillRect(0, 0, N, N);
+  for (let r = 8; r >= -1; r--) for (let c = 0; c < 8; c++) for (const s of [-1, 1]) { // every stitch is a V of two plump loops
+    const band = ((r + 8) % 8), light = band === 2 || band === 3 ? ['#f7d9e4', '#e3b3c8'] : ['#e58fb2', '#cc6f98'];
+    g.save(); g.translate((c + .5) * w + s * w * .235, (r + .5) * h); g.rotate(s * .42); const q = g.createLinearGradient(-w * .2, 0, w * .2, 0); q.addColorStop(0, light[s > 0 ? 0 : 1]); q.addColorStop(.5, light[0]); q.addColorStop(1, light[s > 0 ? 1 : 0]); g.fillStyle = q;
+    g.beginPath(); g.ellipse(0, 0, w * .215, h * .62, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(130,44,88,.28)'; g.lineWidth = 2; for (const d of [-.07, .07]) { g.beginPath(); g.ellipse(d * w, 0, w * .06, h * .46, 0, 0, 7); g.stroke(); } g.restore();
+  }
+}
+function chocolate(g) {
+  const u = N / 4, e = 13; g.fillStyle = '#50301f'; g.fillRect(0, 0, N, N);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { // the pieces of a bar: light from the upper left
+    const x = c * u + 5, y = r * u + 5, s = u - 10, f = (a, b, col) => { g.fillStyle = col; g.beginPath(); a.forEach((p, i) => g.lineTo(p, b[i])); g.fill(); };
+    f([x, x + s, x + s - e, x + e], [y, y, y + e, y + e], '#a87350'); f([x, x + e, x + e, x], [y, y + e, y + s - e, y + s], '#976444'); f([x + s, x + s, x + s - e, x + s - e], [y, y + s, y + s - e, y + e], '#6b432c'); f([x, x + s, x + s - e, x + e], [y + s, y + s, y + s - e, y + s - e], '#603a26');
+    g.fillStyle = (r + c) % 2 ? '#84553a' : '#8b5b3f'; g.fillRect(x + e, y + e, s - 2 * e, s - 2 * e);
+    g.strokeStyle = 'rgba(70,40,24,.5)'; g.lineWidth = 4; g.beginPath(); g.arc(x + s / 2, y + s / 2, s * .20, 0, 7); g.stroke(); g.strokeStyle = 'rgba(190,136,100,.4)'; g.lineWidth = 3; g.beginPath(); g.arc(x + s / 2 + 2, y + s / 2 + 2, s * .20 + 3, .3, 1.9); g.stroke();
+  }
+}
+/** The four floors in the order of the slab: far left, far right, near left, near right. `size`: metres one tile covers. */
+export const FLOORS = [{ tune: 'wood', snd: 'wood', paint: planks, size: 3.0 }, { tune: 'meadow', snd: 'grass', paint: meadow, size: 2.6 }, { tune: 'wool', snd: 'grass', paint: knitting, size: 3.0 }, { tune: 'choc', snd: 'stone', paint: chocolate, size: 4.0 }];
+export function floor({ paint, size }, w, d) {
+  const c = document.createElement('canvas'); c.width = c.height = N; paint(c.getContext('2d')); const map = new THREE.CanvasTexture(c); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.repeat.set(w / size, d / size);
+  return new THREE.MeshStandardMaterial({ map, roughness: 1 });
+}

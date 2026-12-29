@@ -196,7 +196,7 @@ function step(dt) {
   }
   const wall = (x, z) => world.solids.some((s) => pos.y < s.top - (grounded ? .36 : .55) && pos.y + 1.7 > s.top - s.h && over(s, x, z, .22) );
   if (wall(nx, nz) && !wall(pos.x, pos.z)) { if (!wall(nx, pos.z)) nz = pos.z; else if (!wall(pos.x, nz)) nx = pos.x; else { nx = pos.x; nz = pos.z; } }
-  if (world.bound) { nx = Math.max(-world.bound, Math.min(world.bound, nx)); nz = Math.max(-world.bound, Math.min(world.bound, nz)); }
+  if (world.bound) { const [x0, x1, z0, z1] = world.bound; nx = Math.max(x0, Math.min(x1, nx)); nz = Math.max(z0, Math.min(z1, nz)); }
   pos.x = nx; pos.z = nz;
 
   buffer -= dt; coyote = squat > 0 ? 0 : grounded ? .16 : coyote - dt;
@@ -307,7 +307,7 @@ function show(dt, snap, part = 1) {
     goblin.position.y += goblin.hop; for (const c of goblin.cues) cue(c);
     // The boots touch down at these two points of the run cycle
     const b = goblin.phase + (goblin.phase < a ? 1 : 0);
-    if (grounded && !won && disco < 0 && speed > .15) for (const f of FOOTFALLS) if ((f > a && f <= b) || (f + 1 > a && f + 1 <= b)) { audio.play('step', carrier?.snd, Math.min(1, speed)); footprint(); }
+    if (grounded && !won && disco < 0 && speed > .15) for (const f of FOOTFALLS) if ((f > a && f <= b) || (f + 1 > a && f + 1 <= b)) { audio.play('step', carrier?.snd, Math.min(1, speed), carrier?.tune); footprint(); }
   }
   const gap = at.y + goblin.hop - under; spot.visible = (!grounded || goblin.hop > 0) && under > -50 && gap > .02;
   if (spot.visible) { const k = Math.min(1, gap / 3); spot.position.set(at.x, under + .03, at.z); spot.scale.setScalar(1.75 - .55 * k); spot.material.uniforms.a.value = Math.min(1, gap / .35) * (.72 - .3 * k); }

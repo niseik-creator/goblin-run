@@ -1,6 +1,7 @@
 import themeUrl from './assets/theme.mp3';
 import discoUrl from './assets/disco.mp3';
 import magicUrl from './assets/magic.mp3';
+import stepsUrl from './assets/steps.mp3';
 
 /** Music (a recording of sampled instruments, see tools/music.py), soft birdsong and classic platform-game effects. */
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -10,8 +11,8 @@ const LOOP = 40 * 8 * (60 / 126 / 2);   // 40 bars at 126 bpm
 export function makeAudio() {
   let ctx = null, master, sfx, music, nature, nextBird = 0, foot = 0, streak = 0, lastGem = 0;
   let muted = true; // every visit begins in silence
-  const get = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => null), file = get(themeUrl), extra = [get(discoUrl), get(magicUrl)];
-  let tune = null, flourish = null, disco = null, begun = 0, at = -1, lastJump = 0, wish = 0, lead = 74;
+  const get = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => null), file = get(themeUrl), extra = [get(discoUrl), get(magicUrl), get(stepsUrl)];
+  let tune = null, flourish = null, keys = null, disco = null, begun = 0, at = -1, lastJump = 0, wish = 0, lead = 74;
 
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
   function build() {
@@ -27,7 +28,7 @@ export function makeAudio() {
     }).catch((e) => console.warn('music', e));
     // Where the sound really begins: decoders differ in how much silence they leave in front
     const ready = (data) => data && new Promise((ok, no) => ctx.decodeAudioData(data, ok, no)).then((buffer) => { const d = buffer.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < .02) i++; return { buffer, start: Math.max(0, i / buffer.sampleRate - .004) }; });
-    extra[0].then(ready).then((q) => { tune = q; }).catch((e) => console.warn('disco', e)); extra[1].then(ready).then((q) => { flourish = q; }).catch((e) => console.warn('magic', e));
+    extra[0].then(ready).then((q) => { tune = q; }).catch((e) => console.warn('disco', e)); extra[1].then(ready).then((q) => { flourish = q; }).catch((e) => console.warn('magic', e)); extra[2].then(ready).then((q) => { keys = q; }).catch((e) => console.warn('steps', e));
   }
 
   /** A clean note. Square and triangle waves go through a low-pass, which keeps them round instead of harsh. */
@@ -54,6 +55,28 @@ export function makeAudio() {
     const t = ctx.currentTime; at = t - lastJump > 9 ? 0 : (at + 1) % TUNE.length; lastJump = t; const goal = TUNE[at], up = goal - wish, fits = begun ? LEADS.filter((m) => TRIAD[chord()].includes(m % 12)) : LEADS;
     // Nearest note of the chord, but never the same one twice in a row, and rather in the direction of the tune
     const cost = (m) => Math.abs(m - goal) + (m === lead ? 5 : 0) + ((m - lead) * up < 0 ? 1.5 : 0); wish = goal; return lead = fits.reduce((a, m) => cost(m) < cost(a) ? m : a);
+  }
+  // In the grey world every footstep is the next note of a long tune: 64 steps, eight lines of eight. Each floor has its own tune and its own
+  // instrument (tools/steps.py), and goes on where it stopped when he comes back. 0-9, a, b: the scale upwards from D
+  const SCALE = [62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79, 81], KEYS = [62, 65, 68, 71, 74, 77, 80];
+  const TUNES = {
+    grey: { row: 0, vol: .50, line: '02420246 45420120 24645797 68754210 46797a97 57645342 02464202 13024210' }, // kalimba: a quiet walk
+    wood: { row: 1, vol: .72, line: '04274749 7a974740 26496b96 75421240 49b97974 8a864681 27495274 64213420' }, // marimba: hops and skips
+    meadow: { row: 2, vol: .60, line: '02479b97 42024679 8ab86431 3579a975 2469b964 1368a863 0479ba97 64213047' }, // harp: long waves
+    wool: { row: 3, vol: .46, line: '45764567 98767542 45689a98 67564320 79ba9876 89786754 23456476 54321201' }, // ocarina: sings step by step
+    choc: { row: 4, vol: .66, line: '04034042 05246420 26062462 13164310 47457424 36536531 04274642 57421030' }, // bassoon: an old friend with big shoes
+  };
+  for (const k in TUNES) { const T = TUNES[k]; T.goals = [...T.line.replaceAll(' ', '')].map((c) => SCALE[parseInt(c, 12)]); T.at = -1; T.last = T.wish = 0; }
+  let sung = null;
+  /** The next note of this floor. It bends to the music like the notes of the jumps; every other step may also pass between the notes of the chord, where that does not rub. */
+  function stepNote(name) {
+    const T = TUNES[name], goal = T.goals[T.at = (T.at + 1) % 64], c = begun ? TRIAD[chord()] : null, apart = (a, b) => Math.min((a - b + 12) % 12, (b - a + 12) % 12);
+    const ok = (m) => m !== T.last && (!c || c.includes(m % 12) || (T.at % 2 === 1 && [0, 2, 4, 5, 7, 9].includes(m % 12) && c.every((k) => apart(k, m % 12) > 1))), cost = (m) => Math.abs(m - goal) + ((m - T.last) * (goal - T.wish) < 0 ? 1.5 : 0);
+    const m = [...SCALE, 70].filter(ok).reduce((a, q) => cost(q) < cost(a) ? q : a); T.last = m; T.wish = goal; sung = { floor: name, at: T.at, m, chord: c ? chord() : '', chordal: !c || c.includes(m % 12) }; return m;
+  }
+  function pluck(name, run) {
+    const T = TUNES[name], m = stepNote(name), k = KEYS.reduce((a, q, i) => Math.abs(q - m) < Math.abs(KEYS[a] - m) ? i : a, 0), s = ctx.createBufferSource(), accent = T.at % 8 === 0 ? 1.12 : T.at % 2 ? .86 : 1;
+    s.buffer = keys.buffer; s.playbackRate.value = 2 ** ((m - KEYS[k]) / 12); s.connect(gain(T.vol * accent * (.75 + .25 * run), sfx)); s.start(0, keys.start + .154 + (T.row * KEYS.length + k) * 1.2, 1.15);
   }
   /** Harp and little bells running upwards from the note `m`. */
   /** The "boink" of a jump: a soft square tone that leaps an octave up to the note m, quivers a little like a spring and rests exactly on it, in tune with the melody. */
@@ -91,9 +114,10 @@ export function makeAudio() {
   const FX = {
     silly(i, v = 1) { SILLY[i % SILLY.length](ctx.currentTime + .005, v); },
     // Little pitter-patter: soft wooden taps, left and right foot differ
-    step(surface = 'grass', run = 1) {
+    step(surface = 'grass', run = 1, tune = '') {
       const base = { grass: 300, wood: 430, stone: 560 }[surface] * (foot++ % 2 ? 1.19 : 1);
-      note({ f0: base, f1: base * .55, dur: .055, vol: .16 + .1 * run, type: 'triangle', bright: 1800 });
+      note({ f0: base, f1: base * .55, dur: .055, vol: (.16 + .1 * run) * (tune && keys ? .4 : 1), type: 'triangle', bright: 1800 });
+      if (tune && keys) pluck(tune, run);
     },
     // A soft lift underneath, the magic on top
     jump() { const m = nextNote(); note({ f0: hz(m - 24), f1: hz(m - 12), dur: .2, vol: .12, hold: .05, type: 'triangle', bright: 1100 }); boink(m - 12); shimmer(m, .55); },
@@ -136,6 +160,8 @@ export function makeAudio() {
     play(name, ...a) { if (ctx && ctx.state === 'running' && !muted) FX[name](...a); },
     /** For tests: the note of the last jump and the chord of the music. */
     get tune() { return { lead, chord: chord(), fits: TRIAD[chord()].includes(lead % 12) }; },
+    /** For tests: the note of the last step on a musical floor. */
+    get sung() { return sung; },
     /** Beats since the music began, as heard right now; null while it is silent. */
     get beats() { return begun && !muted && ctx.state === 'running' ? (ctx.currentTime - (ctx.outputLatency || 0) - begun) * 126 / 60 : null; },
     get muted() { return muted; },
