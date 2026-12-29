@@ -154,7 +154,13 @@ function face(dt, x = world.portal.x + .22, z = world.portal.z + .85) {
 }
 
 /** Standing still close to an edge: 1 in front of him, -1 behind him, 2 on his left, -2 on his right, 0 if there is ground all round. */
-let gapAt = 0;
+let gapAt = 0, rest = 0; const stand = { on: null, x: 0, z: 0, yaw: 0, edge: 0 };
+/** Looks for the edge once, when he has come to rest, and keeps to the answer until he really moves: looking again all the time made him flicker between two edges. */
+function poise(dt, still) {
+  rest = still ? rest + dt : 0; if (!still) { stand.on = null; return 0; }
+  const x = pos.x - carrier.x, z = pos.z - carrier.z; if (stand.on === carrier && Math.hypot(x - stand.x, z - stand.z) < .08 && Math.cos(heading - stand.yaw) > .97) return stand.edge;
+  if (rest < .12) return 0; stand.on = carrier; stand.x = x; stand.z = z; stand.yaw = heading; stand.edge = brink(); goblin.brim = gapAt; return stand.edge;
+}
 function brink() {
   const n = Math.sin(heading), c = Math.cos(heading), firm = (f, l) => world.solids.some((s) => Math.abs(s.top - pos.y) < .75 && over(s, pos.x + n * f + c * l, pos.z + c * f - n * l));
   for (let d = .05; d < .5; d += .08) { gapAt = d; if (!firm(d, 0)) return 1; if (!firm(-d, 0)) return -1; if (!firm(0, d)) return 2; if (!firm(0, -d)) return -2; } return 0;
@@ -206,7 +212,7 @@ function step(dt) {
     pos.y = floor; vel.y = 0; grounded = true; carrier = on; if (!on.dz && over(on, pos.x, pos.z, -.7)) safe.copy(pos); }
   else { grounded = false; carrier = null; }
 
-  const was = goblin.edge, now2 = grounded && !busy && !stun && squat <= 0 && mag < .1 && Math.hypot(vel.x, vel.z) < 1 ? brink() : 0; goblin.edge = now2; if (now2 && !was && Math.abs(now2) === 1) audio.play('wobble');
+  const was = goblin.edge, now2 = poise(dt, grounded && !busy && !stun && squat <= 0 && mag < .1 && Math.hypot(vel.x, vel.z) < .5); goblin.edge = now2; if (now2 && !was && Math.abs(now2) === 1) audio.play('wobble');
   if (mode !== 'course') { cast.touch(pos, squat > 0); return; }
   for (const p of world.pads) if (vel.y <= 0 && Math.hypot(pos.x - p.x, pos.z - p.z) < p.r && pos.y < p.top) { vel.y = p.power; grounded = false; coyote = 0; p.t = 0; squat = 0; goblin.leap(p.power); magic.fire('spark', p.x, p.top, p.z); audio.play('bounce'); }
   for (const [i, j] of world.jellies.entries()) { // every one of them has its own silly voice
@@ -257,7 +263,11 @@ function footprint() {
   if (!carrier || carrier.dz !== undefined) return;
   goblin.updateMatrixWorld(true); const [a, b] = goblin.legs, n = Math.sin(heading), c = Math.cos(heading), ahead = (v) => (v.x - pos.x) * n + (v.z - pos.z) * c;
   a.foot.getWorldPosition(sole); b.foot.getWorldPosition(other); const left = ahead(other) > ahead(sole), p = left ? other : sole;
-  trail.step(p.x + n * .06, pos.y, p.z + c * .06, heading, left ? b.s : a.s);
+  if (carrier?.dz !== undefined) return; // the raft would sail away from them
+  const X = p.x + n * .06, Z = p.z + c * .06; let rim = carrier; // where the ground goes on at the same height, the print stays flat
+  if (rim) for (let i = 0; i < 12 && rim; i++) { const a = i * .5236, u = X + Math.sin(a) * .5, v = Z + Math.cos(a) * .5; if (!over(rim, u, v) && world.solids.some((s) => s !== rim && Math.abs(s.top - rim.top) < .06 && over(s, u, v, .05))) rim = null; }
+  if (world.jellies?.some((j) => Math.hypot(j.x - X, j.z - Z) < .68 && pos.y - j.ground > .15 && pos.y - j.ground < .6)) rim = null; // these are round all over
+  trail.step(X, pos.y, Z, heading, left ? b.s : a.s, rim);
 }
 /** Magic and sound at certain moments of the victory and the dance */
 function cue(c) {
@@ -275,7 +285,7 @@ function show(dt, snap, part = 1) {
   if (!frozen) {
     const speed = Math.hypot(vel.x, vel.z) / RUN_SPEED / goblin.figure.pace, a = goblin.phase; goblin.update(dt, won || disco >= 0 ? 0 : speed, !grounded, vel.y);
     // Toppling sideways: the whole body turns about the boot at the edge
-    goblin.rotation.z = goblin.over; if (goblin.over || goblin.slide) { const s = Math.sign(goblin.side), a = goblin.over, X = s * (.2 + goblin.figure.stance), x = goblin.slide * Math.max(0, gapAt - .24) + X - X * Math.cos(a), f = facing + goblin.turn; goblin.position.x += x * Math.cos(f); goblin.position.z -= x * Math.sin(f); goblin.position.y -= X * Math.sin(a); }
+    goblin.rotation.z = goblin.over; if (goblin.over || goblin.slide) { const s = Math.sign(goblin.side), a = goblin.over, X = s * (.2 + goblin.figure.stance), x = goblin.slide * Math.max(0, goblin.gap - .24) + X - X * Math.cos(a), f = facing + goblin.turn; goblin.position.x += x * Math.cos(f); goblin.position.z -= x * Math.sin(f); goblin.position.y -= X * Math.sin(a); }
     if (goblin.whoa) { goblin.whoa = false; audio.play('wobble'); }
     goblin.position.y += goblin.hop; for (const c of goblin.cues) cue(c);
     // The boots touch down at these two points of the run cycle

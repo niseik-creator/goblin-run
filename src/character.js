@@ -529,13 +529,13 @@ export class Goblin extends THREE.Group {
   stopParty() { if (this.party >= 0) this.party = Math.max(this.party, this.act.seconds - .01); }
   /** Touch-down: knees give way according to the impact (0..1). */
   land(k) { this.dipTo = k; if (this.leapt || k > .6) this.landed = 0; this.leapt = 0; }
-  still() { this.since = 9; this.fast = this.bound = 0; this.aloft = this.flip = false; this.clip = this.wind = this.knee = this.leapt = 0; this.landed = 9; this.gather = false; this.party = -1; this.fore = this.swing = null; this.edge = this.rim = this.tip = this.over = this.slide = 0; this.whoa = false; this.hands = null; this.turn = this.hop = this.ease = 0; this.happy(false); this.air = this.arms01 = this.duck = this.dip = this.dipTo = 0; }
+  still() { this.since = 9; this.fast = this.bound = 0; this.aloft = this.flip = false; this.clip = this.wind = this.knee = this.leapt = 0; this.landed = 9; this.gather = false; this.party = -1; this.fore = this.swing = null; this.edge = this.tip = this.lean = this.over = this.slide = 0; this.whoa = false; this.hands = null; this.turn = this.hop = this.ease = 0; this.happy(false); this.air = this.arms01 = this.duck = this.dip = this.dipTo = 0; }
   /** speed: ratio of full running speed (0..1) */
   update(dt, speed, airborne = false, vy = 0) {
     this.time += dt; this.dt = dt; this.vy = vy;
     this.run += (smooth(0, .55, speed) - this.run) * (1 - Math.exp(-dt * 17));
     this.air += ((airborne ? 1 : 0) - this.air) * (1 - Math.exp(-dt * 16));
-    if (this.run < .02 && speed < .02) this.phase = .22; // first step starts from a passing pose
+    if (this.run < .0006 && speed < .02) this.phase = .22; // first step starts from a passing pose
     this.phase = (this.phase + dt / RUN_CYCLE_SECONDS * lerp(.62, 1, clamp(speed)) * (airborne ? .35 : 1) / this.figure.gait) % 1; // longer legs, slower steps
     // Arms sink slowly from the open landing pose when he stands still
     const ease = (r) => 1 - Math.exp(-dt * r);
@@ -563,11 +563,12 @@ export class Goblin extends THREE.Group {
     const dip = this.dip; if (own) this.dip *= 1 - this.clip; p.bob -= .13 * this.dip; p.headPitch += 9 * this.dip; p.pitch += 5 * this.dip; p.hat -= 9 * this.dip; p.earUp -= 10 * this.dip;
     this.dip = dip; this.low = own ? this.clip * (airborne ? 0 : 1) : 0;
     // At an edge: the wobble fades in, and out again as soon as he steps back
-    const near = airborne ? 0 : this.edge || 0; if (near && near !== this.rim) { if (abs(near) + abs(this.rim || 0) > 2) this.tip = 0; this.rimT = 0; this.side = near; } this.rim = near; if (near) this.side = near; this.rimT = (this.rimT || 0) + dt;
-    this.tip = (this.tip || 0) + ((near ? 1 : 0) - (this.tip || 0)) * ease(near ? 9 : 6); this.tilt = (this.tilt || 0) + ((this.side || 1) - (this.tilt || 0)) * ease(8);
+    // Only one at a time: a wobble to another side waits until the first has faded away, and it never starts over in the middle
+    const want = airborne ? 0 : this.edge || 0; this.tip ||= 0; if (want && this.tip < .03) { this.side = want; this.rimT = 0; this.gap = this.brim || 0; } const near = want === this.side ? want : 0;
+    this.rimT = (this.rimT || 0) + dt; this.lean = clamp((this.lean || 0) + (near ? dt / .42 : -dt / .32)); this.tip = smooth(0, 1, this.lean);
     this.over = this.slide = 0; const beside = abs(this.side || 0) === 2, t1 = (this.rimT % TOPPLE); if (near && beside && t1 >= .25 && t1 - dt < .25) this.whoa = true;
     if (this.tip > .01 && beside) { const s = this.side / 2, q = topple(this.rimT, s, idlePose(this.time)), k = this.tip * (1 - this.run) * (1 - this.air); for (const n in p) p[n] = lerp(p[n], q.pose[n], k); this.over = q.roll * k * D; this.slide = q.slide * k * s; }
-    else if (this.tip > .01) { const q = totter(this.rimT, this.tilt > 0 ? 1 : -1, idlePose(this.time)), k = this.tip * (1 - this.run) * (1 - this.air) * Math.min(1, abs(this.tilt) * 1.3); for (const n in p) p[n] = lerp(p[n], q[n], k); }
+    else if (this.tip > .01) { const q = totter(this.rimT, this.side, idlePose(this.time)), k = this.tip * (1 - this.run) * (1 - this.air); for (const n in p) p[n] = lerp(p[n], q[n], k); }
     this.hop = 0; this.cues = NONE;
     const on = this.party >= 0; this.ease = (this.ease || 0) + ((on ? 1 : 0) - (this.ease || 0)) * ease(on ? 16 : 9);
     if (on) {

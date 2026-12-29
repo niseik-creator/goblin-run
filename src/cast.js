@@ -5,7 +5,7 @@ import { FIGURES } from './character.js';
 const STRIPS = import.meta.glob('./assets/who/*_sway.webp', { eager: true, query: '?url', import: 'default' });
 const KEY = 'goblin-figure', store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 const COLOUR = { gnist: 0xa86bff, stilk: 0x8fe860, bolle: 0xffa050, flora: 0xff7fc4 }, TALL = { gnist: 2.62, stilk: 3.62, bolle: 2.42, flora: 2.52 };
-const SPOTS = [[-1.62, -1.5], [0, -3.5], [1.62, -1.5]], TOUCH = .85, CLEAR = 1.5;
+const SPOTS = [[-9.2, 9.2], [-9.4, -2.6], [9.2, .6]], TOUCH = .85, CLEAR = 1.5;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), swing = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /** Holds the left arm out and waves from the elbow, clear of the hat. */
 export const WAVE = { seconds: 1.7, cues: [], frame: (t, idle) => ({ pose: { ...idle, aLs: 14, aLo: 74 + 3 * Math.sin(t * 13), aLe: 10, aLi: 44 + 18 * Math.sin(t * 13), roll: 3, headRoll: -5, wrist: 0, fist: 0, earUp: idle.earUp + 8 }, hands: [0, 0], y: 0, turn: 0 }) };
