@@ -10,6 +10,13 @@ const make = (o) => ({ ...BASE, ...o });
 
 export const FIGURES = [
   make({
+    // `wide`: how far the hat reaches, for the magic round it. `give`: how far the thighs may push the cloth. `nod`, `wrist`: added to the angle of head and hands in every pose.
+    id: 'flora', name: 'Flora', line: 'Svampefeen', own: true, rise: .05, up: .11, skirt: 1.55, head: 1, scarf: 1, hip: -.018, stance: -.006, leg: 1.08, gait: .9, splay: -30, nod: 15, wrist: 18, wide: .44, give: .10,
+    arm: { upper: .235, fore: .195, thick: .92, hand: .86, sleeve: [1, 1] }, cap: 'beanie', skin: 0xcc845a, eyes: { x: .117, y: .032, k: [1, 1], c: 0xfff3b0 },
+    shape: { headY: .725, shX: .235, shY: .285, earL: .345, earX: .362, earY: .037, earZ: -.075, earYaw: 0, bootW: .90, bootH: .89, bootL: .74 }, droop: 0,
+    outfit: { ...look('#22a287', '#22a287', '#ecd98c', '#cc6284', '#5d3548', '#a5673c', 'zigzag', 'dots'), red: '#d8596c', pom: '#d8607c', sole: '#96603f' },
+  }),
+  make({
     id: 'bolle', name: 'Bolle', line: 'Lille og tyk', own: true, keeps: true, rise: -.105, up: .05, skirt: 1.1, head: 1.1, scarf: 1.13, hip: -.005, stance: .012, leg: 1.16, gait: .82, splay: 8,
     arm: { upper: .20, fore: .14, thick: 1.08, hand: .95, sleeve: [1.26, .80] }, cap: 'cone', skin: 0xf0946e, eyes: { x: .114, y: .064, k: [1.46, 1.58], c: 0xfff3b8 }, hat: BOLLE_HAT,
     shape: { headY: .515, scarfHB: .148, scarfYB: 1.312, scarfYF: 1.203, shX: .30, shY: .235, earL: .55, earX: .295, earY: .062, bootW: .86, bootH: .89, bootL: .80 }, droop: -28,
@@ -21,12 +28,5 @@ export const FIGURES = [
     hat: [[0, .3101, .005, .305], [.09, .45, -.005, .282], [.18, .60, -.02, .255], [.29, .80, -.03, .222], [.4, .98, -.02, .192], [.52, 1.15, -.05, .162], [.64, 1.27, -.15, .136], [.76, 1.28, -.29, .112], [.88, 1.19, -.40, .086], [1, 1.07, -.45, .055]],
     shape: { shX: .165, brimR: .54, brimFront: .10, brimSide: .15, earL: .66, earT: .09, bootW: .80, bootH: .95, bootL: 1.04, scarfHF: .15 },
     outfit: look('#ff8d22', '#f7622c', '#fff0b0', '#36b4ff', '#7c4428', '#8c4420', 'stripes', 'stripes'),
-  }),
-  make({
-    // `wide`: how far the hat reaches, for the magic round it. `give`: how far the thighs may push the cloth. `nod`, `wrist`: added to the angle of head and hands in every pose.
-    id: 'flora', name: 'Flora', line: 'Svampefeen', own: true, rise: .05, up: .11, skirt: 1.55, head: 1, scarf: 1, hip: -.018, stance: -.006, leg: 1.08, gait: .9, splay: -30, nod: 15, wrist: 18, wide: .44, give: .10,
-    arm: { upper: .235, fore: .195, thick: .92, hand: .86, sleeve: [1, 1] }, cap: 'beanie', skin: 0xcc845a, eyes: { x: .117, y: .032, k: [1, 1], c: 0xfff3b0 },
-    shape: { headY: .725, shX: .235, shY: .285, earL: .345, earX: .362, earY: .037, earZ: -.075, earYaw: 0, bootW: .90, bootH: .89, bootL: .74 }, droop: 0,
-    outfit: { ...look('#22a287', '#22a287', '#ecd98c', '#cc6284', '#5d3548', '#a5673c', 'zigzag', 'dots'), red: '#d8596c', pom: '#d8607c', sole: '#96603f' },
   }),
 ];

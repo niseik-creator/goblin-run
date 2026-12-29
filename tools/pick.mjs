@@ -5,7 +5,7 @@ const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.
 p.on('pageerror', (e) => check('page error', false, e.message)); p.on('requestfailed', (r) => check('request', false, r.url()));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), snap = (n) => out && p.screenshot({ path: `${out}/pick_${n}.png` }), view = (width, height) => p.setViewport({ width, height, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const st = () => p.evaluate(() => ({ id: __g.goblin.figure.id, x: __g.pos.x, z: __g.pos.z, there: __g.cast.spots.map((s) => s.g?.figure.id), near: Math.min(...__g.cast.spots.map((s) => Math.hypot(__g.pos.x - s.x, __g.pos.z - s.z))), toast: document.getElementById('toast').textContent }));
-await view(390, 844); await p.goto(url); await p.waitForFunction('window.__g'); await wait(1900); await snap('start'); check('the two others are there, and he starts as Bolle', (await st()).id === 'bolle' && (await st()).there.filter(Boolean).length === 2, (await st()).there.join());
+await view(390, 844); await p.goto(url); await p.waitForFunction('window.__g'); await wait(1900); await snap('start'); check('the two others are there, and he starts as Flora', (await st()).id === 'flora' && (await st()).there.filter(Boolean).length === 2, (await st()).there.join());
 await wait(1700); check('no text about swapping', !/Løb ind/.test((await st()).toast)); await snap('hint');
 for (const [w, h] of [[320, 568], [844, 390]]) { await view(w, h); await wait(400); await snap(`${w}`); }
 await view(390, 844); await wait(400);

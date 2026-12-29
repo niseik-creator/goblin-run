@@ -11,7 +11,9 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), swing = (a) => Math.atan
 /** Holds the left arm out and waves from the elbow, clear of the hat. */
 export const WAVE = { seconds: 1.7, cues: [], frame: (t, idle) => ({ pose: { ...idle, aLs: 14, aLo: 74 + 3 * Math.sin(t * 13), aLe: 10, aLi: 44 + 18 * Math.sin(t * 13), roll: 3, headRoll: -5, wrist: 0, fist: 0, earUp: idle.earUp + 8 }, hands: [0, 0], y: 0, turn: 0 }) };
 
-export const remembered = () => FIGURES.find((f) => f.id === store.get(KEY)) || FIGURES[0];
+/** The choice from last time. When the game gets another first figure, everyone meets that one once; a choice made after that counts again. */
+export const remembered = () => { const first = FIGURES[0].id, seen = store.get('goblin-first') === first; store.set('goblin-first', first); return (seen && chosen()) || FIGURES[0]; };
+const chosen = () => FIGURES.find((f) => f.id === store.get(KEY));
 /** Notes the choice and fetches the pictures of him for the loading screen before it needs them. */
 export function remember(f) {
   store.set(KEY, f.id); const i = new Image(); i.src = STRIPS[`./assets/who/${f.id}_sway.webp`]; document.getElementById('load').style.setProperty('--hero', `url("${i.src}")`);
