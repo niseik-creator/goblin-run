@@ -209,7 +209,12 @@ const cuffRoll = () => surface(96, 24, (u, v) => { const th = u * TAU, a = v * T
 const pompom = () => { const g = new THREE.IcosahedronGeometry(.135, 5), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + .085 * sin(x * 74 + y * 31) * sin(y * 69 + z * 37) * sin(z * 71 + x * 29) + .05 * sin(x * 38) * sin(y * 41) * sin(z * 36); p.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); return g; };
 const noseGeometry = (kind) => kind === 'long'
   ? surface(24, 24, (u, v) => { const th = u * TAU, r = (.058 - .026 * v + .016 * Math.exp(-(((v - .9) / .12) ** 2))) * sqrt(Math.max(0, 1 - pow(v, 9))) + 1e-4; return [sin(th) * r, .03 - .10 * v * v + cos(th) * r, .27 + .40 * v]; })
-  : new THREE.SphereGeometry(.088, 24, 18).scale(1.12, .92, .85).translate(0, -.028, .365);
+  : surface(32, 28, (u, v) => { // a drop: thin between the eyes, heavy and round at the bottom
+    const th = u * TAU, t = v * PI, r = .146 * sin(t) * pow(sin(t / 2), 1.5) + 1e-4, k = (1 - cos(t)) / 2; return [sin(th) * r, .135 - .285 * k, .318 + .08 * k + cos(th) * r * .95];
+  });
+/** A long leg with a knee, from the hip down along -Y; `a` and `b` are the lengths of thigh and shin. */
+const longLeg = (a, b, top, low) => chainSkin(surface(20, 44, (u, v) => { const th = u * TAU, y = v * (a + b), knee = Math.exp(-(((y - a) / .075) ** 2)), calf = Math.exp(-(((y - a - b * .36) / .13) ** 2)), r = lerp(top, low, v) + .010 * knee, z = cos(th) * r; return [sin(th) * r, -y, z + (z > 0 ? .010 * knee : -.014 * calf)]; }), (x, y) => smooth(-a + .15, -a - .15, y));
+
 /** One side of the wings: a large upper and a small lower leaf, paler towards the edge. */
 function wingGeometry() {
   const leaf = (len, wide, angle, drop) => surface(28, 16, (u, v) => { const t = u * TAU, r = v, a = angle, x0 = (cos(t) * .5 * r + .5) * len, y0 = sin(t) * r * wide * (.55 + .45 * cos(t - .5)), c = cos(a), n = sin(a); return [x0 * c - y0 * n, drop + x0 * n + y0 * c, -.05 * x0 * x0 + (.006 * (1 - r))]; });
@@ -438,9 +443,10 @@ export class Goblin extends THREE.Group {
     // legs
     const legG = new THREE.CylinderGeometry(G.legR * F.leg, .088 * F.leg, 1, 24, 1).translate(0, -.5, 0), bootG = once('boot', bootGeometry), soleG = soleGeometry(), cuffG = cuffGeometry();
     this.legs = [-1, 1].map((s) => {
-      const leg = mesh(legG, M.skin, this), foot = new THREE.Group(); this.add(foot);
+      const foot = new THREE.Group(); this.add(foot); let leg, shin;
+      if (F.knee) { leg = node(this); shin = node(leg, 0, -F.knee[0], 0); skinned(longLeg(...F.knee, G.legR * F.leg, .088 * F.leg), M.skin, leg, [leg, shin]); } else leg = mesh(legG, M.skin, this);
       mesh(bootG, M.boot, foot); mesh(cuffG, M.boot, foot); mesh(soleG, M.sole, foot);
-      return { leg, foot, s };
+      return { leg, shin, foot, s };
     });
 
     if (F.wings) {
@@ -450,7 +456,7 @@ export class Goblin extends THREE.Group {
 
     this.apply(idlePose(0)); this.updateMatrixWorld(true);
     // Bind in a neutral position
-    this.neutral(); this.updateMatrixWorld(true);
+    this.neutral(); for (const L of this.legs) if (L.shin) L.leg.scale.y = 1; this.updateMatrixWorld(true);
     for (const [o, bones] of this.skins) o.bind(new THREE.Skeleton(bones));
     this.style = { top: TOP, fall: FALL }; this.phase = 0; this.time = 0; this.run = 0; this.air = 0; this.arms01 = 0; this.duck = 0; this.dip = 0; this.dipTo = 0; this.gather = false; this.party = -1; this.act = null; this.cues = NONE; this.hands = null; this.hop = 0; this.turn = 0; this.apply(idlePose(0));
   }
@@ -508,9 +514,16 @@ export class Goblin extends THREE.Group {
   pose(phase) { return phase < 0 ? idlePose(0) : runPose(phase); }
   freeze(phase) { this.phase = phase; this.apply(phase < 0 ? idlePose(0) : runPose(phase)); }
 
+  /** Thigh and shin reach from the hip to the ankle (d away); the knee points forwards and a little out. */
+  bend(L, d, [a, b]) {
+    const l = d.length(), k = Math.max(1, l / (a + b) * 1.002), n = l / k, u = d.divideScalar(l), w = new THREE.Vector3(L.s * .22, 0, 1); w.addScaledVector(u, -w.dot(u)).normalize();
+    const c = clamp((a * a + n * n - b * b) / (2 * a * n), -1, 1), s = sqrt(1 - c * c), y = u.clone().multiplyScalar(-c).addScaledVector(w, -s), z = w.clone().multiplyScalar(c).addScaledVector(u, -s), x = new THREE.Vector3().crossVectors(y, z);
+    L.leg.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); L.leg.scale.y = k; L.shin.rotation.set(PI - Math.acos(clamp((a * a + b * b - n * n) / (2 * a * b), -1, 1)), 0, 0);
+  }
+
   apply(p) {
     const F = this.figure, G = this.shape, rot = (o, x, y, z, ord = 'YXZ') => o.rotation.set(x * D, y * D, z * D, ord);
-    this.body.position.set(p.sway, p.bob + F.rise, p.lean);
+    const low = F.knee ? -.015 * (this.run || 0) : 0; this.body.position.set(p.sway, p.bob + F.rise - low, p.lean); // up on his toes while running
     const swing = this.swing || [0, 0, 0]; rot(this.hips, p.hipPitch, p.hipYaw + swing[1], swing[2]); this.hips.position.x = swing[0];
     rot(this.chest, p.pitch, p.yaw, p.roll);
     rot(this.scarf, p.headPitch * .5, p.headYaw * .5, p.headRoll * .35);
@@ -535,10 +548,12 @@ export class Goblin extends THREE.Group {
     const v = this._v ||= new THREE.Vector3(), q = new THREE.Vector3(0, -1, 0);
     for (const [i, L] of this.legs.entries()) {
       const [x, z, pitch, lift] = i ? [p.lx, p.lz, p.lp, p.ll] : [p.rx, p.rz, p.rp, p.rl];
-      L.foot.position.set(L.s * (x + F.stance), ankleY(pitch, lift, G), z * F.gait - .02);
+      let up = lift; if (F.knee) { const g = (((this.phase || 0) + i * .5) * CYCLE - 9 + CYCLE * 2) % CYCLE / 14.5; up += .15 * (this.run || 0) * (1 - (this.air || 0)) * (g < 1 ? sin(g * PI) ** 1.3 : 0) + (this.air || 0) * (i ? .03 : .17); } // long legs swing through high
+      L.foot.position.set(L.s * (x + F.stance), ankleY(pitch, up, G), z * F.gait - .02);
       L.foot.scale.set(G.bootW, G.bootH, G.bootL); L.foot.rotation.set(-pitch * D, L.s * p.toe * D, 0, 'YXZ');
-      L.leg.position.set(L.s * (lerp(.15, x, .35) + F.hip) + swing[0] + p.sway * .8, .70 + p.bob + F.rise, p.hipZ + z * F.gait * .12);
+      L.leg.position.set(L.s * (lerp(.15, x, .35) + F.hip) + swing[0] + p.sway * .8, .70 + p.bob + F.rise - low, p.hipZ + z * F.gait * .12);
       v.set(0, .02, -.045).applyEuler(L.foot.rotation).add(L.foot.position).sub(L.leg.position);
+      if (L.shin) { this.bend(L, v, F.knee); continue; }
       L.leg.scale.y = v.length(); L.leg.quaternion.setFromUnitVectors(q, v.normalize());
     }
   }
