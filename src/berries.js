@@ -109,8 +109,8 @@ export function makeBerries(parent, middle, places = null, film = makeFilm()) {
     list, film, life: MOST,
     /** Shows everything for one picture, so that the graphics chip has it ready before the first berry is taken. */
     warm(on) { warm = on; },
-    /** The beat on which the rhythm of a berry really begins. */
-    begin(b, beat) { b.start = beat; b.life = (beat - now + PLAY) * BEAT + .45; },
+    /** The beat on which the rhythm of a berry really begins; null: it is still on its way, and until then the instruments fly along without hopping. */
+    begin(b, beat) { b.start = beat ?? now + 99; b.life = beat === null ? 10 : b.t + (beat - now + PLAY) * BEAT + .45; },
     /** Gives back the berry he touches, if any. */
     touch(pos) {
       for (const b of list) if (b.there && b.age > .4 && Math.hypot(pos.x - b.x, pos.z - b.z) < .78 && Math.abs(pos.y + .9 - b.y) < 1.05) {
@@ -126,7 +126,7 @@ export function makeBerries(parent, middle, places = null, film = makeFilm()) {
       let known = false, close = !places; if (places) { for (const b of list) { b.far = Math.hypot(at.x - b.x, at.z - b.z); if (b.there && b.far < 18) close = true; } }
       const shown = close ? film.run() : film.still(); common.t.value = time; common.px.value = height / 2; const beat = now = beats ?? time / BEAT;
       for (const b of list) {
-        b.age += dt; if (b.t < 90) { b.t += dt; if (b.t > AGAIN) { b.t = 99; b.there = true; b.age = 0; } }
+        b.age += dt; if (b.t < 90) { b.t += dt; if (b.t > Math.max(AGAIN, b.life + 6)) { b.t = 99; b.there = true; b.age = 0; } }
         b.g.visible = b.there && !(b.far > 34) || warm; b.leaf.visible = b.sparks.visible = !(b.far > 18) || warm; if (b.g.visible) { const k = Math.min(1, b.age / .6), pop = 1 - (1 - k) ** 3 + Math.sin(k * 9) * (1 - k) * .25; b.g.scale.setScalar(Math.max(.001, pop)); b.g.position.y = b.y + .07 * Math.sin(time * 1.9 + b.i * 1.7); b.picture.visible = shown; b.fruit.material = shown ? film.ghost : skin; b.fruit.geometry = shown ? b.shade : b.solid; b.picture.material.uniforms.lean.value = .05 * Math.sin(time * 1.3 + b.i); b.fruit.rotation.set(.12 * Math.sin(time * 1.3 + b.i), time * .55 + b.i, .1); b.glow.material.opacity = .42 + .14 * Math.sin(time * 2.6 + b.i); }
         const on = b.h.visible = b.t < b.life || warm; if (!on) { if (b.band[0].m.visible) for (const q of b.band) q.m.visible = q.s.visible = q.ring.visible = false; continue; } if (!known) { hat.getWorldPosition(place); known = true; }
         const u = b.h.material.uniforms, s = b.slot % 4; u.t.value = b.t; u.life.value = b.life; u.px.value = height / 2; if (b.t <= dt) u.hat.value.copy(place); else u.hat.value.lerp(place, 1 - Math.exp(-dt * 22)); u.ring.value.set(wide + .16 - s * .05 + (b.slot > 3 ? .16 : 0), .10 + s * .17, s % 2 ? -1 : 1);

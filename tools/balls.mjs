@@ -3,7 +3,7 @@ import puppeteer from 'puppeteer-core';
 const bad = [], check = (n, ok, x = '') => { console.log(ok ? 'ok  ' : 'FAIL', n, x); if (!ok) bad.push(n); }, b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'] });
 const url = (process.argv[2] || 'http://localhost:5199/') + '?debug', open = async () => { const c = await b.createBrowserContext(), p = await c.newPage(); p.on('pageerror', (e) => check('page error', false, e.message)); p.on('console', (m) => /error|warn/.test(m.type()) && console.log(m.type(), m.text().slice(0, 300))); await p.setViewport({ width: 390, height: 700, deviceScaleFactor: 1, isMobile: true, hasTouch: true }); await p.goto(url); await p.waitForFunction('window.__g', { timeout: 20000 }); return p; };
 // In real time with sound: he runs into each of them once
-const p = await open(); await p.tap('#snd'); await p.waitForFunction('__g.audio.beats > 1', { timeout: 15000 });
+const p = await open(); await p.tap('#snd'); await p.waitForFunction('__g.audio.ready && __g.audio.beats > 1', { timeout: 20000 });
 const r = await p.evaluate(async () => {
   const g = __g, a = g.audio, G = g.controls, B = g.worlds.studio.balls, play = a.play, out = [], wait = (ms) => new Promise((r) => setTimeout(r, ms)); let go = 0, log = null; G.read = () => { G.x = go; G.y = 0; G.jump = false; return G; };
   a.play = (n, ...x) => { play(n, ...x); if (n === 'ball' && log) log.push({ ...a.hopped, at: performance.now() }); };
