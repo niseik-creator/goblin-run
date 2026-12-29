@@ -217,15 +217,15 @@ const longLeg = (a, b, top, low) => chainSkin(surface(20, 50, (u, v) => { const 
 
 /** Outline of a wing leaf: along 0..1, across in units of its width. */
 const leafAt = (t, r) => [cos(t) * .5 * r + .5, sin(t) * r * (.55 + .45 * cos(t - .5))];
-/** One side of the wings: a large upper and a small lower leaf. The upper half of the picture is for the upper one. */
-function wingGeometry() {
-  const pos = [], uvs = [], nor = [], idx = []; let base = 0;
-  for (const [k, [len, wide, a, drop]] of [[1.08, .24, .20, 0], [.74, .20, -.55, -.08]].entries()) {
-    const g = surface(40, 8, (u, v) => { const [x, y] = leafAt(u * TAU, v), x0 = x * len, y0 = y * wide; return [x0 * cos(a) - y0 * sin(a), drop + x0 * sin(a) + y0 * cos(a), -.05 * x0 * x0 + .012 * (1 - v)]; }), p = g.attributes.position, uv = g.attributes.uv;
-    for (let i = 0; i < p.count; i++) { const [x, y] = leafAt(uv.getX(i) * TAU, uv.getY(i)); pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(0, 0, -1); uvs.push(.02 + x * .96, (k ? .25 : .75) + y * .235); }
-    for (const n of g.index.array) idx.push(n + base); base += p.count;
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); return g;
+/** A large upper and a small lower leaf: length, width, angle, height. The upper half of the picture is for the upper one. */
+export const LEAVES = [[1.08, .24, .20, 0], [.74, .20, -.55, -.08]];
+const onLeaf = (k, t, v) => { const [len, wide, a, drop] = LEAVES[k], [x, y] = leafAt(t, v), x0 = x * len, y0 = y * wide; return [x0 * cos(a) - y0 * sin(a), drop + x0 * sin(a) + y0 * cos(a), -.05 * x0 * x0 + .012 * (1 - v)]; };
+/** Points all over a leaf except at its root, to see whether it touches something. */
+const PROBES = LEAVES.map((_, k) => [1, .55].flatMap((v) => Array.from({ length: v < 1 ? 7 : 18 }, (_, i, n = v < 1 ? 7 : 18) => onLeaf(k, i / n * TAU, v))).filter((p) => Math.hypot(p[0], p[1]) > .2));
+function wingGeometry(k) {
+  const g = surface(40, 8, (u, v) => onLeaf(k, u * TAU, v)), uv = g.attributes.uv, n = g.attributes.normal;
+  for (let i = 0; i < uv.count; i++) { const [x, y] = leafAt(uv.getX(i) * TAU, uv.getY(i)); uv.setXY(i, .02 + x * .96, (k ? .25 : .75) + y * .235); n.setXYZ(i, 0, 0, -1); }
+  return g;
 }
 /** Insect wings: a thin clear skin with a net of veins, a strong front edge and a rainbow sheen that changes with the angle. */
 function wingMaterial() {
@@ -474,8 +474,8 @@ export class Goblin extends THREE.Group {
     });
 
     if (F.wings) {
-      const g = wingGeometry(), m = wingMaterial();
-      this.wings = [-1, 1].map((s) => { const w = new THREE.Group(); w.position.set(s * .05, .24 + F.up, -.215); w.scale.x = s; chest.add(w); const o = mesh(g, m, w); o.receiveShadow = o.castShadow = false; return w; });
+      const m = wingMaterial(), g = [wingGeometry(0), wingGeometry(1)];
+      this.wings = [-1, 1].flatMap((s) => [0, 1].map((k) => { const w = new THREE.Group(); w.position.set(s * .05, .24 + F.up, -.215); w.scale.x = s; w.userData = { s, k }; chest.add(w); const o = mesh(g[k], m, w); o.receiveShadow = o.castShadow = false; return w; }));
     }
 
     this.apply(idlePose(0)); this.updateMatrixWorld(true);
@@ -563,6 +563,30 @@ export class Goblin extends THREE.Group {
     p.needsUpdate = n.needsUpdate = true;
   }
 
+  /** Wings flutter in the free space only: swept back past arms and dress, and low enough to stay below the hat. */
+  fold() {
+    const F = this.figure, C = this._w ||= { arm: Array.from({ length: 8 }, () => new THREE.Vector3()), v: new THREE.Vector3(), q: new THREE.Quaternion(), e: new THREE.Euler(0, 0, 0, 'YXZ'), back: [0, 0], low: [0, 0] }, { v, q, e } = C, H = this.head, [y0, r0] = F.roof, { upper, fore, thick } = F.arm;
+    for (const [i, A] of this.arms.entries()) { // both arms as three straight pieces in the space of the chest
+      const P = C.arm.slice(i * 4, i * 4 + 4), S = A.a.parent.position, put = (p) => { p.x *= A.s; p.add(S); };
+      P[0].copy(S); put(P[1].set(0, -upper, 0).applyQuaternion(A.a.quaternion));
+      P[2].set(0, -fore, 0).applyQuaternion(A.b.quaternion); P[2].y -= upper; put(P[2].applyQuaternion(A.a.quaternion));
+      P[3].set(0, -.36, 0).applyQuaternion(A.h.quaternion); P[3].y -= fore; P[3].applyQuaternion(A.b.quaternion); P[3].y -= upper; put(P[3].applyQuaternion(A.a.quaternion));
+    }
+    q.copy(H.quaternion).invert();
+    const at = (p, s, a, d) => v.set(p[0], p[1], p[2]).applyEuler(e.set(0, a * D, -d * D)).multiply(C.m.set(s, 1, 1)).add(C.root.set(s * .05, .24 + F.up, -.215)); C.m ||= new THREE.Vector3(); C.root ||= new THREE.Vector3();
+    const arm = (P, i) => { const a = P[i], b = P[i + 1], x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, t = clamp(((v.x - a.x) * x + (v.y - a.y) * y + (v.z - a.z) * z) / (x * x + y * y + z * z)); return Math.hypot(v.x - a.x - x * t, v.y - a.y - y * t, v.z - a.z - z * t) < (i ? i > 1 ? .13 : .115 * thick + .03 : lerp(.19, .12, t)); };
+    const hits = (k, a, d) => { for (const s of [-1, 1]) for (const p of PROBES[k]) { at(p, s, a, d); if (Math.hypot(v.x, v.z) < .25 + .75 * clamp(-v.y - .02, 0, .5)) return true; const P = s < 0 ? C.arm.slice(0, 4) : C.arm.slice(4); if (arm(P, 0) || arm(P, 1) || arm(P, 2)) return true; } return false; };
+    const roof = (k, a, d) => { for (const s of [-1, 1]) for (const p of PROBES[k]) { at(p, s, a, d).sub(H.position).applyQuaternion(q).divideScalar(F.head); if (v.y > y0 - .06 + Math.max(0, Math.hypot(v.x, v.z) - r0 - .1) * 2.2) return true; } return false; };
+    const t = this.time, air = this.air || 0, beat = lerp(13, 20, air), flap = .5 + .5 * lerp(sin(t * 3.1), sin(t * 34), air), dt = Math.min(.05, this.dt || 0), slow = Math.exp(-dt * 5);
+    const first = (from, to, bad) => { if (!bad(from)) return from; let lo = from, hi = to; for (let x = from + 6; x < to; x += 6) { if (!bad(x)) { hi = x; break; } lo = x; } for (let n = 0; n < 4; n++) { const m = (lo + hi) / 2; if (bad(m)) lo = m; else hi = m; } return hi; };
+    for (const k of [0, 1]) {
+      let a = 14 + 5 * k, d = 0;
+      for (let n = 0; n < 2; n++) { d = first(0, 46, (x) => roof(k, a, x) || roof(k, a + beat, x)); a = first(14 + 5 * k, 70, (x) => hits(k, x, d)); }
+      a = C.back[k] = Math.max(a, a + (C.back[k] - a) * slow); d = C.low[k] = Math.max(d, d + (C.low[k] - d) * slow);
+      for (const w of this.wings) if (w.userData.k === k) w.rotation.set(0, w.userData.s * (a + beat * flap) * D, -w.userData.s * d * D, 'YXZ');
+    }
+  }
+
   /** Would this arm go up through the hat? Looks at elbow, wrist, palm and finger tips in the space of the head. */
   bumps(A) {
     const [y0, r0] = this.figure.roof, H = this.head, S = A.a.parent, v = this._b ||= new THREE.Vector3(), inv = (this._q ||= new THREE.Quaternion()).copy(H.quaternion).invert(), { upper, fore } = this.figure.arm;
@@ -593,7 +617,6 @@ export class Goblin extends THREE.Group {
     // Breathing: the chest swells, everything attached to it keeps its size and is only carried along
     const bx = 1 + .035 * p.breath, by = 1 + .016 * p.breath, bz = 1 + .055 * p.breath;
     this.chest.scale.set(bx, by, bz); this.head.scale.set(F.head / bx, F.head / by, F.head / bz); this.scarf.scale.set(F.scarf / bx, 1 / by, F.scarf / bz);
-    if (this.wings) { const t = this.time, air = this.air || 0, a = lerp(16 + 13 * sin(t * 3.1), 26 + 26 * sin(t * 34), air); for (const w of this.wings) w.rotation.set(0, sign(w.scale.x) * a * D, 0); }
     for (const A of this.arms) A.a.parent.scale.set(A.s / bx, 1 / by, 1 / bz);
     this.hat.forEach((h, i) => i && rot(h, p.hat * i * .5, p.hatSide * i * .5, 0));
     for (const e of this.ears) {
@@ -626,6 +649,7 @@ export class Goblin extends THREE.Group {
       };
       const shin = place(pitch); if (L.shin) { const d = pitch - shin, m = clamp(d, -30, 24); if (m !== d) place(shin + lerp(d, m, .85)); this.tread(L); } // an ankle only turns so far
     }
+    if (this.wings) this.fold();
     if (this.shirt.skeleton) this.drape(F.knee ? F.knee[0] : .34);
   }
 }
