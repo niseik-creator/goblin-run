@@ -12,6 +12,7 @@ import { FIRST, randomOutfit } from './textures.js';
 import { makeGlow } from './glow.js';
 import { makeCast, remembered, remember } from './cast.js';
 import { makeLoader, warm } from './loader.js';
+import { smooth } from './geo.js';
 import { slim, spare } from './spare.js';
 
 const $ = (id) => document.getElementById(id), view = $('game');
@@ -45,7 +46,7 @@ const LOOK = {
 };
 const controls = makeControls(), audio = makeAudio(), magic = makeMagic(scene), trail = makeTrail(scene);
 const before = new THREE.Vector3(), at = new THREE.Vector3(), pos = new THREE.Vector3(), vel = new THREE.Vector3(), camAt = new THREE.Vector3(), desired = new THREE.Vector3();
-let mode = 'studio', world = worlds.studio, heading = 0, grounded = true, coyote = 0, buffer = 0, carrier = null, clock = 0, time = 0, playing = false, got = 0, won = false, stun = 0, squat = 0, near = 0, finish = 0, frozen = false, turned = 0, facing = 0, frame = 0;
+let mode = 'studio', world = worlds.studio, heading = 0, grounded = true, coyote = 0, buffer = 0, carrier = null, clock = 0, time = 0, playing = false, got = 0, won = false, stun = 0, squat = 0, near = 0, finish = 0, pan = 0, frozen = false, turned = 0, facing = 0, frame = 0;
 
 function toast(s, ms = 2200) { $('toast').textContent = s; $('toast').classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('on'), ms); }
 const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
@@ -92,11 +93,12 @@ async function loadCourse() {
   intro();
 }
 function setMode(m) {
-  sum = count = late = probe = held = 0; from = -1; calm = .5; if (loading) return loading; audio.calm();
+  sum = count = late = probe = held = 0; from = -1; calm = .5; if (loading) return loading; audio.calm(); if (worlds.studio.pole.on) { audio.beat808(false); worlds.studio.pole.stop(); }
   if (m === 'course' && !worlds.course) return loading = loadCourse().finally(() => { loading = null; });
   enter(m); if (m === 'course') intro();
 }
 function enter(m) {
+  if (worlds.studio.pole.on) audio.beat808(false); worlds.studio.pole.stop(); pan = 0;
   document.body.classList.toggle('studio', m === 'studio'); mode = m; world = worlds[m]; if (quality !== fit[m]) level(fit[m]); const L = LOOK[m];
   for (const k in worlds) { if (worlds[k]?.group.parent) scene.remove(worlds[k].group); }
   scene.add(world.group); scene.background = L.bg; scene.fog = m === 'course' ? new THREE.Fog(FOG, 36, 165) : null;
@@ -216,7 +218,8 @@ function step(dt) {
   if (grounded && carrier && mag < .1 && !busy && vel.y <= 0 && on !== carrier && over(carrier, pos.x, pos.z, .3)) { const top = topAt(carrier, pos.x, pos.z); if (Math.abs(top - y0) < .1 && top > floor) { floor = top; on = carrier; const [u, v] = inward(on, pos.x, pos.z); pos.x += u * 1.2 * dt; pos.z += v * 1.2 * dt; } }
   const reach = grounded ? .36 : 0;
   under = floor; below = on;
-  if (vel.y <= 0 && pos.y <= floor + reach) { if (!grounded && vel.y < -2.5) audio.play('land', on.snd, Math.min(1, -vel.y / 14));
+  if (vel.y <= 0 && pos.y <= floor + reach) { if (flew && vel.y < -2.5 && on === world.pole?.button) { audio.beat808(world.pole.press()); world.berries.hush(); navigator.vibrate?.(25); magic.star(pos.x, floor + .4, pos.z, .9, .6); }
+    if (!grounded && vel.y < -2.5) audio.play('land', on.snd, Math.min(1, -vel.y / 14));
     if (!grounded && vel.y < -4) { const k = Math.min(1, -vel.y / 9); goblin.land(k); magic.fire('smoke', pos.x, floor, pos.z, k); }
     if (!flew && carrier && carrier !== on && Math.abs(floor - y0) < .4) sunk += y0 - floor; // a low step: the body follows softly
     pos.y = floor; vel.y = 0; grounded = true; carrier = on; if (!on.dz && over(on, pos.x, pos.z, -.7)) safe.copy(pos); }
@@ -259,7 +262,9 @@ function step(dt) {
 
 const sight = makeSight();
 function frameCamera(dt, snap) {
+  pan += ((world.pole ? world.pole.seen(at.x, at.z, controls.yaw) : 0) - pan) * (snap ? 1 : 1 - Math.exp(-dt * 2.6));
   const portrait = camera.aspect < 1, home = mode === 'studio' ? 1 - Math.min(1, Math.max(0, (Math.hypot(at.x, at.z) - 2.5) / 4)) : 0, C = mode === 'studio' ? { d: 7.9, h: 3.75, look: portrait ? .86 : .86 + .5 * home } : { d: 9.5, h: 2.45, look: 1.45 };
+  if (pan > .001) { const S = smooth(0, 1, pan), to = portrait ? { d: 10.8, h: 5.0, look: 3.6 } : { d: 11.9, h: 4.9, look: 3.55 }; for (const k in C) C[k] += (to[k] - C[k]) * S; } // all of the totem pole in the picture
   near += ((won ? 1 : disco >= 0 ? .62 : 0) - near) * (snap ? 1 : 1 - Math.exp(-dt * 3.5));
   const far = (portrait ? 1.06 + .36 * home : 1 + .08 * home) * (1 - .34 * near), k = snap ? 1 : 1 - Math.exp(-dt * 5.5);
   desired.copy(at); if (!grounded && mode === 'course') desired.y = Math.max(-3, at.y);
@@ -327,7 +332,7 @@ function show(dt, snap, part = 1) {
   const gap = at.y + goblin.hop - under; spot.visible = warming || (!grounded || goblin.hop > 0) && under > -50 && gap > .02;
   if (spot.visible) { const k = Math.min(1, gap / 3); spot.position.set(at.x, under + .03, at.z); spot.scale.setScalar(1.75 - .55 * k); const [sx, sz] = slope(below, at.x, at.z); spot.quaternion.setFromUnitVectors(UP, way.set(-sx, 1, -sz).normalize()); spot.material.uniforms.a.value = Math.min(1, gap / .35) * (.72 - .3 * k); }
   if (fresh < 1) cast.pop(goblin, fresh += dt);
-  if (!frozen) { if (mode === 'studio') cast.update(dt, at, view.height); world.balls.show(dt, time, at); world.berries.update(dt, time, audio.beats, goblin.hat[0], goblin.wide, view.height, at); }
+  if (!frozen) { world.pole?.update(dt, audio.step808); if (mode === 'studio') cast.update(dt, at, view.height); world.balls.show(dt, time, at); world.berries.update(dt, time, audio.beats, goblin.hat[0], goblin.wide, view.height, at); }
   if (world.focus) { world.focus.set(at.x, at.y + 1, at.z); world.U.tall.value = .35 + goblin.figure.rise * 2; world.px.value = view.height; } magic.update(dt, view.height); trail.mould(world.jellies); trail.update(dt, view.height); frameCamera(dt, snap);
   if (mode === 'course') { const L = LOOK.course, g = groove; sun.intensity = L.power * (1 - .18 * g); hemi.color.set(L.sky); if (g > .002) hemi.color.lerp(PINK, g * .5); }
   const q = LEVELS[quality]; world.prepare?.(camera, q.grass);
@@ -371,7 +376,7 @@ async function boot() {
   if (location.hash === '#bane') { setMode('course'); away(); renderer.setAnimationLoop(loop); return; }
   try {
     await frame(); while (cast.next()) await frame(); slim(world.group, { whole: () => true }); /* flat things show every change of the light: simpler in the shadow only */ await Promise.race([world.berries.film.ready, new Promise((r) => setTimeout(r, 2500))]);
-    await Promise.race([trimmed, new Promise((r) => setTimeout(r, 1500))]);
+    await Promise.race([Promise.all([trimmed, worlds.studio.pole.ready]), new Promise((r) => setTimeout(r, 1500))]);
     const seen = []; scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; seen.push(o); } }); world.berries.warm(true); world.balls.warm(true); prime(true); show(0, true); world.berries.warm(false); world.balls.warm(false); prime(false); for (const o of seen) o.frustumCulled = true; await frame(); choose(); await frame();
   } catch (e) { console.error(e); }
   last = performance.now(); acc = 0; renderer.setAnimationLoop(loop); away(); toast('Styr med joysticket', 2600);

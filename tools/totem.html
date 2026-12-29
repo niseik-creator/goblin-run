@@ -1,0 +1,24 @@
+<!doctype html><title>Totem</title><body style="margin:0;background:#8a7fc8"><script type="module">
+// The totem pole by itself. ?turn=random: every link at its own angle; ?turn=play: they turn one by one and the star jumps
+import * as THREE from 'three'; import { U } from '/src/candy.js'; import { makeTotem } from '/src/totem.js';
+const t0 = performance.now(), T = makeTotem(); await T.ready; const made = performance.now() - t0, q = new URLSearchParams(location.search);
+const s = new THREE.Scene(); s.background = new THREE.Color(q.get('bg') || '#8a7fc8'); s.add(new THREE.HemisphereLight(0xcabdff, 0x8a5a78, 1.3)); const d = new THREE.DirectionalLight(0xffdcb4, 3.1); d.position.set(8, 16, 11); d.target.position.set(0, 5, 0); d.castShadow = true; d.shadow.mapSize.set(2048, 2048); Object.assign(d.shadow.camera, { left: -4, right: 4, top: 7, bottom: -7, far: 40 }); d.shadow.normalBias = .03; s.add(d, d.target, T.group);
+const lawn = new THREE.Mesh(new THREE.CircleGeometry(30, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#7fae4a', roughness: 1 })); lawn.receiveShadow = true; s.add(lawn);
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.shadowMap.enabled = true; document.body.append(r.domElement); const cam = new THREE.PerspectiveCamera(18, 1, .5, 120);
+Object.assign(window, { T, THREE, r, scene: s, cam, lawn });
+/** Looks at height `my`, `tall` metres high, from the angle `yaw`; `far` moves away without making it smaller. */
+window.shot = (w, h, my = 5.1, tall = 11, yaw = 0, rise = .03, only = -1) => { r.setPixelRatio(1); r.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); const D = tall / 2 / Math.tan(9 * Math.PI / 180); cam.position.set(Math.sin(yaw) * D, my + D * rise, Math.cos(yaw) * D); cam.lookAt(0, my, 0); T.links.forEach((l, i) => l.group.visible = only < 0 || i === only); r.render(s, cam); };
+
+/** Do they touch? For every height: at which radii each link is, at any angle. Outer features must stay outside the neighbour. */
+window.check = () => { const S = .02, prof = T.links.map((l) => { const g = l.mesh.geometry, p = g.attributes.position, I = g.index.array.subarray(0, l.ranges[0][1]), B = {}, a = new THREE.Vector3(), b = a.clone(), c = a.clone(), v = a.clone(); for (let i = 0; i < I.length; i += 3) { a.fromBufferAttribute(p, I[i]); b.fromBufferAttribute(p, I[i + 1]); c.fromBufferAttribute(p, I[i + 2]); for (let m = 0; m <= 4; m++) for (let n = 0; m + n <= 4; n++) { v.set(0, 0, 0).addScaledVector(a, m / 4).addScaledVector(b, n / 4).addScaledVector(c, 1 - (m + n) / 4); const k = Math.floor((v.y + l.y) / S), th = Math.floor((Math.atan2(v.x, v.z) / Math.PI / 2 + .5) * 71.99), q = (B[k] ||= new Float32Array(72)); q[th] = Math.max(q[th], Math.hypot(v.x, v.z)); } } for (const k in B) { const q = B[k], w = [...q].filter((x) => x > 0); B[k] = { min: Math.min(...w), max: Math.max(...w), share: w.length / 72, q }; } return B; }), out = [];
+  for (let i = 0; i < prof.length; i++) for (let j = i + 1; j < Math.min(prof.length, i + 4); j++) for (const k in prof[i]) { const A = prof[i][k], B = prof[j][k]; if (!B) continue; const ok = (A.share > .95 && A.min >= B.max - .01) || (B.share > .95 && B.min >= A.max - .01) || inside(A, B) || inside(B, A); if (!ok) out.push([T.links[i].id, T.links[j].id, +(k * S).toFixed(2), 'A', +A.min.toFixed(2), +A.max.toFixed(2), 'B', +B.min.toFixed(2), +B.max.toFixed(2)]); } return out; };
+// ears round a stem: whatever of A is there lies outside B all the way round
+const inside = (A, B) => A.min >= B.max - .01; const near = T.links.map((l) => l.ranges[0][1] / 3), far = T.links.map((l) => l.ranges[3][1] / 3), sum = (a) => a.reduce((x, y) => x + y, 0);
+window.info = { ms: Math.round(made), full: sum(T.links.map((l) => l.full)), levels: [0, 1, 2, 3].map((k) => sum(T.links.map((l) => l.ranges[k][1] / 3))), near: sum(near), far: sum(far), each: T.links.map((l, i) => `${l.id} ${near[i]}/${far[i]} r${l.radius.toFixed(2)} h${l.height.toFixed(2)}`) };
+if (q.get('turn') === 'random') T.links.forEach((l, i) => T.turn(i, Math.random() * 6.283)); shot(innerWidth, innerHeight);
+/** The film: they turn one after the other, then all at once, each its own way, and the star jumps. */
+const ease = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x * 6 - 15) + 10); }; let jumps = [];
+window.film = (t, dt) => { T.links.forEach((l, i) => { if (i === 12) return; T.turn(i, (i % 2 ? -1 : 1) * Math.PI * 2 * (ease((t - .25 - i * .24) / 1.1) + ease((t - 4.7) / 2.6))); }); for (const [k, at] of [3.0, 5.6].entries()) if (t >= at && !jumps[k]) { jumps[k] = true; T.jump(); } T.step(dt); U.time.value = t; };
+if (q.get('turn') === 'play') { let a = 0, b = performance.now(); r.setAnimationLoop((n) => { const dt = Math.min(.05, (n - b) / 1000); b = n; a += dt; if (a > 8.4) { a = 0; jumps = []; } film(a, dt); shot(innerWidth, innerHeight); }); }
+window.done = true;
+</script>
