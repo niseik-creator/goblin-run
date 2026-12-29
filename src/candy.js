@@ -72,7 +72,7 @@ const SWEET = {
     vec3 V=normalize(vViewPosition);float f=pow(1.-max(0.,dot(normalize(vNormal),V)),2.5);vec3 R=inverseTransformDirection(reflect(-V,normalize(vNormal)),viewMatrix);
     totalEmissiveRadiance+=(1.-vY.x)*(.03+.6*f)*mix(vec3(.45,.25,.4),vec3(.62,.6,1.),smoothstep(-.1,.5,R.y))*.55*min(vec3(1.),diffuseColor.rgb*5.+.12);
     totalEmissiveRadiance+=(1.-vY.x)*smoothstep(.62,.8,R.y)*smoothstep(.25,.4,R.x)*(1.-smoothstep(.55,.7,R.x))*.35;
-    float shine=vY.y;if(shine>9.){float hit=fract(uLamps*.5),turn=abs(step(1.,mod(uLamps,4.)*.5)-floor(shine-9.5));float w=max(exp(-3.2*hit)*smoothstep(-.02,.05,hit),smoothstep(.97,1.,hit)*.3)*mix(1.,.45,turn);shine=.08+2.0*w;diffuseColor.rgb*=.40+.60*min(1.,w*1.4);} // fairy lights: lit by every bass note (first and third beat), then they fade; every other lamp in turn is the brighter one
+    float shine=vY.y;if(shine>9.){float p=mod(uLamps+2.*floor(shine-9.5),4.),w=smoothstep(0.,.22,p)*(1.-smoothstep(2.,2.3,p))*(1.-.12*p);shine=.03+1.8*w;diffuseColor.rgb*=.26+.74*w;} // fairy lights: every other one is lit, and they change places on every bass note (first and third beat)
     totalEmissiveRadiance+=diffuseColor.rgb*(shine+vY.z*(.10+.55*f)); totalEmissiveRadiance+=vY.z*f*step(.62,h3(floor(vW*120.)))*vec3(.55,.45,.6);
     if(uParty>.001)totalEmissiveRadiance+=vD*uParty*diffuseColor.rgb*(.03+.20*pow(1.-fract(uBeat),2.))*vec3(1.,.72,.92); }`,
 };
