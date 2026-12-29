@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { surface, arcUV, curve, chainSkin, sculpt, smin, ellipsoid, capsule, clamp, lerp, smooth } from './geo.js';
 import { makeTextures } from './textures.js';
 import FIG from './figure.json';
@@ -235,14 +236,46 @@ function runPose(ph) {
     rx: R.feet, rz: r[0] * R.stride + R.legZ, rp: r[1], rl: Math.max(0, r[2]), lx: R.feet, lz: l[0] * R.stride + R.legZ, lp: l[1], ll: Math.max(0, l[2]), toe: R.toe, hipZ: R.hipZ, sway: R.sway * w(1, R.swayBody), lean: R.lean,
   };
 }
-function jumpPose(vy) {
-  const u = clamp(vy / 7, -1, 1);
-  return {
-    bob: .04, hipPitch: 8, hipYaw: 0, pitch: 4 - 4 * u, yaw: 0, roll: 0, headPitch: -10 - 8 * u, headYaw: 0, headRoll: 0,
-    hat: 14 * u, hatSide: 0, earUp: 54 - 16 * u, earTip: 12 + 26 * u, earFwd: 14,
-    aRs: 20, aRo: 62 - 18 * u, aRe: 55, aRi: 0, aLs: 20, aLo: 62 - 18 * u, aLe: 55, aLi: 0, fist: 1, wrist: 0,
-    rx: .16, rz: .22, rp: 14, rl: .16, lx: .16, lz: -.24, lp: -48, ll: .1, toe: 3, hipZ: 0, sway: 0, lean: 0,
+// The jump: gather in a squat with the fists in front of the belt, shoot up with the boots together and one
+// arm reaching, open both arms wide on the way down.
+const both = (s, o, e, n) => ({ aRs: s, aRo: o, aRe: e, aRi: n, aLs: s, aLo: o, aLe: e, aLi: n });
+const SQUAT = {
+  bob: -.15, hipPitch: 6, hipYaw: 0, pitch: 7, yaw: 0, roll: 0, headPitch: -8, headYaw: 0, headRoll: 0, hat: -5, hatSide: 0,
+  earUp: 40, earTip: 4, earFwd: 12, ...both(4, 54, 44, -98), fist: 1, wrist: 0,
+  rx: Q.feet, rz: 0, rp: 0, rl: 0, lx: Q.feet, lz: 0, lp: 0, ll: 0, toe: Q.toe, hipZ: -.03, sway: 0, lean: 0,
+};
+const RISE = {
+  bob: .05, hipPitch: 4, hipYaw: 0, pitch: -3, yaw: 0, roll: 0, headPitch: -20, headYaw: 0, headRoll: 0, hat: 12, hatSide: 0,
+  earUp: 36, earTip: 20, earFwd: 8, ...both(-8, 38, 14, -8), fist: 0, wrist: -10,
+  rx: .125, rz: -.02, rp: -34, rl: 0, lx: .125, lz: -.09, lp: -46, ll: .03, toe: 2, hipZ: 0, sway: 0, lean: 0,
+};
+const TOP = {
+  ...RISE, pitch: 4, roll: -7, headPitch: -14, headRoll: -5, hat: 2, hatSide: 6, earUp: 50, earTip: 10,
+  aRs: 12, aRo: 138, aRe: 10, aRi: 0, aLs: -6, aLo: 72, aLe: 12, aLi: 0, wrist: 0, rx: .14, rz: .08, rp: -14, rl: .10, lx: .14, lz: -.10, lp: -34, ll: .02,
+};
+const FALL = {
+  ...RISE, hipPitch: 2, pitch: 3, headPitch: -12, hat: -13, earUp: 62, earTip: -10, ...both(4, 122, 10, 0), wrist: 0,
+  rx: .19, rz: .02, rp: 4, rl: .04, lx: .19, lz: -.02, lp: -4, ll: .02, toe: 8,
+};
+const mix = (a, b, w) => { const o = {}; for (const k in a) o[k] = lerp(a[k], b[k], w); return o; };
+const jumpPose = (vy) => vy > 2.5 ? mix(TOP, RISE, smooth(2.5, 6.5, vy)) : mix(FALL, TOP, smooth(-3, 2.5, vy));
+const ARMS = new Set(['aRs', 'aRo', 'aRe', 'aRi', 'aLs', 'aLo', 'aLe', 'aLi', 'wrist']);
+const SPIN_SECONDS = .68;
+
+/** Loose end of the scarf with fringes. It only comes out while he is in the air. */
+const TAIL = .66, TAIL_AT = [.05, .03, -.32];
+function tailGeometry() {
+  const strip = (x0, x1, y0, y1, w0, w1, d) => {
+    const g = surface(16, 12, (u, v) => {
+      const a = u * TAU, t = v, cap = sqrt(Math.max(0, 1 - pow(abs(2 * v - 1), 10))), ca = cos(a), sa = sin(a);
+      return [lerp(x0, x1, t) + sign(ca) * pow(abs(ca), .6) * lerp(w0, w1, t) * cap, -lerp(y0, y1, t), sign(sa) * pow(abs(sa), .8) * d * cap];
+    });
+    const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 2.1, p.getY(i) / .8);
+    return g;
   };
+  const parts = [strip(0, 0, -.03, TAIL * .8, .075, .135, .03)];
+  for (let i = -2; i <= 2; i++) parts.push(strip(i * .052, i * .066, TAIL * .74, TAIL * (1 + .05 * cos(i * 2.3)), .027, .011, .02));
+  return chainSkin(mergeGeometries(parts), (x, y) => clamp(-y / TAIL * 4, 0, 3)).translate(...TAIL_AT);
 }
 
 // ---------------------------------------------------------------- rig
@@ -268,6 +301,10 @@ export class Goblin extends THREE.Group {
     skinned(chainSkin(inv(beltGeometry()), () => .42), M.leather, hips, [hips, chest]);
     this.scarf = node(chest, 0, .4, 0);
     mesh(arcUV(scarfGeometry(), 96).translate(0, -1.215, 0), M.scarf, this.scarf);
+
+    this.tail = []; let link = this.scarf;
+    for (let i = 0; i < 4; i++) this.tail.push(link = i ? node(link, 0, -TAIL / 4, 0) : node(link, ...TAIL_AT));
+    this.tailMesh = skinned(tailGeometry(), M.scarf, this.scarf, this.tail); this.tailMesh.visible = false;
 
     // head, hat and ears
     const head = this.head = node(chest, 0, G.headY, 0);
@@ -310,11 +347,19 @@ export class Goblin extends THREE.Group {
     // Bind in a neutral position
     this.neutral(); this.updateMatrixWorld(true);
     for (const [o, bones] of this.skins) o.bind(new THREE.Skeleton(bones));
-    this.phase = 0; this.time = 0; this.run = 0; this.air = 0; this.apply(idlePose(0));
+    this.phase = 0; this.time = 0; this.run = 0; this.air = 0; this.arms01 = 0; this.duck = 0; this.dip = 0; this.dipTo = 0; this.spin = 1; this.out = 0; this.gather = false; this.apply(idlePose(0));
   }
 
   neutral() { this.traverse((o) => { if (o.isBone) o.rotation.set(0, 0, 0); }); this.body.position.set(0, 0, 0); }
   setTextured(on) { this.mats.setTextured(on); this.eyes.visible = on; }
+
+  /** Take-off: starts the pirouette. */
+  leap() { this.spin = 0; this.gather = false; }
+  /** Touch-down: knees give way according to the impact (0..1). */
+  land(k) { this.dipTo = k; }
+  still() { this.gather = false; this.spin = 1; this.air = this.arms01 = this.duck = this.dip = this.dipTo = this.out = 0; }
+  /** Extra turn about the vertical axis, on top of the heading. */
+  get turn() { const s = this.spin; return s >= 1 ? 0 : -TAU * (1 - pow(1 - s, 1.7)) * smooth(0, .12, s); }
 
   /** speed: ratio of full running speed (0..1) */
   update(dt, speed, airborne = false, vy = 0) {
@@ -323,9 +368,27 @@ export class Goblin extends THREE.Group {
     this.air += ((airborne ? 1 : 0) - this.air) * (1 - Math.exp(-dt * 16));
     if (this.run < .02 && speed < .02) this.phase = .22; // first step starts from a passing pose
     this.phase = (this.phase + dt / RUN_CYCLE_SECONDS * lerp(.62, 1, clamp(speed)) * (airborne ? .35 : 1)) % 1;
-    this.apply(this.blend(idlePose(this.time), runPose(this.phase), this.run, jumpPose(vy), this.air));
+    // Arms sink slowly from the open landing pose when he stands still
+    const ease = (r) => 1 - Math.exp(-dt * r);
+    this.arms01 = airborne ? this.air : this.arms01 * Math.exp(-dt * lerp(6.5, 14, this.run));
+    this.duck += ((this.gather ? 1 : 0) - this.duck) * ease(this.gather ? 60 : 13);
+    this.dip += (this.dipTo - this.dip) * ease(40); this.dipTo *= Math.exp(-dt * 9); if (airborne) this.dipTo = 0;
+    this.spin = Math.min(1, this.spin + dt / SPIN_SECONDS * (airborne ? 1 : 2));
+    this.out += ((airborne ? 1 : 0) - this.out) * ease(airborne ? 9 : 12);
+    const ground = mix(idlePose(this.time), runPose(this.phase), this.run), jump = this.jump ||= {}; Object.assign(jump, jumpPose(vy)); if (!airborne) Object.assign(jump, FALL);
+    const p = {}; for (const k in ground) p[k] = lerp(lerp(ground[k], jump[k], ARMS.has(k) ? this.arms01 : this.air), SQUAT[k], this.duck);
+    if (!airborne && this.arms01 > .12 && this.run < .5) p.fist = 0;
+    p.bob -= .13 * this.dip; p.headPitch += 9 * this.dip; p.pitch += 5 * this.dip; p.hat -= 9 * this.dip; p.earUp -= 10 * this.dip;
+    this.apply(p);
+
+    // Scarf end: trails behind, lifts as he falls, swings out in the turn
+    const on = this.tailMesh.visible = this.out > .03;
+    if (on) {
+      const k = this.out, up = lerp(108, 28, smooth(-7, 7, vy)), whirl = this.spin < 1 ? 1 - this.spin : 0, t = this.time * 13;
+      this.tail[0].scale.setScalar(Math.max(.02, k));
+      this.tail.forEach((b, i) => b.rotation.set((i ? up * .10 + 13 * sin(t - i * 1.1) : up + 6 * sin(t)) * D, 0, (whirl * (i ? 16 : 24) + 7 * sin(t * .7 - i)) * D));
+    }
   }
-  blend(a, b, w, c, w2) { const o = {}; for (const k in a) o[k] = lerp(lerp(a[k], b[k], w), c[k], w2); return o; }
   pose(phase) { return phase < 0 ? idlePose(0) : runPose(phase); }
   freeze(phase) { this.phase = phase; this.apply(phase < 0 ? idlePose(0) : runPose(phase)); }
 

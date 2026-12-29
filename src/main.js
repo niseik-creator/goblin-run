@@ -3,6 +3,7 @@ import { Goblin, RUN_SPEED, FOOTFALLS } from './character.js';
 import { makeStudio, makeCourse } from './world.js';
 import { makeControls } from './controls.js';
 import { makeAudio } from './audio.js';
+import { makeMagic } from './magic.js';
 
 const $ = (id) => document.getElementById(id), view = $('game');
 const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: 'high-performance' });
@@ -25,17 +26,17 @@ const LOOK = {
   studio: { bg: gradient([[0, '#5d5b5c'], [.3, '#5e5853'], [1, '#57504a']]), sky: 0xced6e6, ground: 0x7b625c, hemi: 2.1, sun: 0xfff1e4, power: 2.35, slab: 0x918a89, shadow: 5 },
   course: { bg: gradient([[0, '#3f8fd8'], [.55, '#a9dcf5'], [1, '#fdeccb']]), sky: 0xdcefff, ground: 0x8a7a60, hemi: 1.75, sun: 0xfff0d2, power: 2.3, shadow: 9 },
 };
-const controls = makeControls(), audio = makeAudio();
+const controls = makeControls(), audio = makeAudio(), magic = makeMagic(scene);
 const pos = new THREE.Vector3(), vel = new THREE.Vector3(), camAt = new THREE.Vector3(), desired = new THREE.Vector3();
-let mode = 'studio', world = worlds.studio, heading = 0, grounded = true, coyote = 0, buffer = 0, carrier = null, clock = 0, time = 0, playing = false, got = 0, won = false, stun = 0, frozen = false;
+let mode = 'studio', world = worlds.studio, heading = 0, grounded = true, coyote = 0, buffer = 0, carrier = null, clock = 0, time = 0, playing = false, got = 0, won = false, stun = 0, squat = 0, frozen = false;
 
 function toast(s, ms = 2200) { $('toast').textContent = s; $('toast').classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('on'), ms); }
 const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 function hud() { $('gems').textContent = `◆ ${got}/${worlds.course.gems.length}`; $('clock').textContent = fmt(clock); }
 
-function respawn(at = world.spawn) { pos.copy(at); vel.set(0, 0, 0); grounded = true; carrier = null; }
+function respawn(at = world.spawn) { pos.copy(at); vel.set(0, 0, 0); grounded = true; carrier = null; squat = 0; goblin.still(); }
 function restart() { clock = 0; got = 0; won = playing = false; for (const g of worlds.course.gems) { g.taken = false; g.mesh.visible = true; } safe.copy(world.spawn); hud(); }
-const JUMP = 8.7;
+const JUMP = 8.7, SQUAT_TIME = .06; // he gathers for a moment first, too short to feel like a delay
 // Soft contact shadow straight below him while jumping: shows where he lands
 const spot = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, uniforms: { a: { value: 0 } },
@@ -52,7 +53,7 @@ function setMode(m) {
   if (L.slab) world.slab.color.set(L.slab);
   const c = sun.shadow.camera; c.left = c.bottom = -L.shadow; c.right = c.top = L.shadow; c.near = 1; c.far = 40; c.updateProjectionMatrix();
   $('m-studio').setAttribute('aria-pressed', m === 'studio'); $('m-course').setAttribute('aria-pressed', m === 'course'); $('hud').hidden = m !== 'course';
-  heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; respawn(); restart(); camAt.copy(pos);
+  magic.clear(); heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; respawn(); restart(); camAt.copy(pos);
   if (m === 'course') toast('Saml krystallerne og find portalen!', 3000);
 }
 $('m-studio').onclick = () => { setMode('studio'); audio.play('click'); }; $('m-course').onclick = () => { setMode('course'); audio.play('click'); };
@@ -94,24 +95,27 @@ function step(dt) {
   if (world.bound) { nx = Math.max(-world.bound, Math.min(world.bound, nx)); nz = Math.max(-world.bound, Math.min(world.bound, nz)); }
   pos.x = nx; pos.z = nz;
 
-  buffer -= dt; coyote = grounded ? .16 : coyote - dt;
-  if (buffer > 0 && coyote > 0 && !stun) { vel.y = JUMP; grounded = false; coyote = buffer = 0; audio.play('jump'); }
+  buffer -= dt; coyote = squat > 0 ? 0 : grounded ? .16 : coyote - dt;
+  if (buffer > 0 && coyote > 0 && !stun) { squat = SQUAT_TIME; goblin.gather = true; coyote = buffer = 0; }
+  if (squat > 0 && (squat -= dt) <= 0) { squat = 0; vel.y = JUMP; grounded = false; coyote = 0; goblin.leap(); audio.play('jump'); if (under > -50 && pos.y - under < .8) magic.fire('spark', pos.x, under, pos.z); }
   vel.y -= (grounded ? 18 : Math.abs(vel.y) < 2.2 ? 12 : vel.y > 0 ? 19 : 23) * dt; // hangs a little at the top, comes down briskly
   const y0 = pos.y; pos.y += vel.y * dt;
   let floor = -Infinity, on = null;
   for (const s of world.solids) if (s.top > floor && over(s, pos.x, pos.z, grounded ? .12 : .3) && s.top <= y0 + (grounded ? .36 : .55)) { floor = s.top; on = s; }
   const reach = grounded ? .36 : 0;
   under = floor;
-  if (vel.y <= 0 && pos.y <= floor + reach) { if (!grounded && vel.y < -2.5) audio.play('land', on.snd, Math.min(1, -vel.y / 14)); pos.y = floor; vel.y = 0; grounded = true; carrier = on; if (!on.dz && over(on, pos.x, pos.z, -.7)) safe.copy(pos); }
+  if (vel.y <= 0 && pos.y <= floor + reach) { if (!grounded && vel.y < -2.5) audio.play('land', on.snd, Math.min(1, -vel.y / 14));
+    if (!grounded && vel.y < -4) { const k = Math.min(1, -vel.y / 9); goblin.land(k); magic.fire('smoke', pos.x, floor, pos.z, k); }
+    pos.y = floor; vel.y = 0; grounded = true; carrier = on; if (!on.dz && over(on, pos.x, pos.z, -.7)) safe.copy(pos); }
   else { grounded = false; carrier = null; }
 
   if (mode !== 'course') return;
-  for (const p of world.pads) if (vel.y <= 0 && Math.hypot(pos.x - p.x, pos.z - p.z) < p.r && pos.y < p.top) { vel.y = p.power; grounded = false; coyote = 0; p.t = 0; audio.play('bounce'); }
+  for (const p of world.pads) if (vel.y <= 0 && Math.hypot(pos.x - p.x, pos.z - p.z) < p.r && pos.y < p.top) { vel.y = p.power; grounded = false; coyote = 0; p.t = 0; squat = 0; goblin.leap(); magic.fire('spark', p.x, p.top, p.z); audio.play('bounce'); }
   for (const g of world.gems) if (!g.taken && Math.hypot(pos.x - g.x, pos.z - g.z) < .75 && Math.abs(pos.y + .85 - g.y) < 1.2) { g.taken = true; g.mesh.visible = false; got++; audio.play('gem'); navigator.vibrate?.(12); }
   const b = world.beam, bx = pos.x - b.x, bz = pos.z - b.z;
   if (!stun && pos.y > b.y - .1 && pos.y < b.y + .55) {
     const ax = Math.cos(b.a), az = -Math.sin(b.a), along = bx * ax + bz * az, off = bx * az - bz * ax;
-    if (Math.abs(along) < b.half && Math.abs(off) < .42) { const s = -Math.sign(along) || 1; vel.set(az * s * 6.5, 4.5, -ax * s * 6.5); grounded = false; stun = .45; audio.play('hit'); navigator.vibrate?.(35); }
+    if (Math.abs(along) < b.half && Math.abs(off) < .42) { const s = -Math.sign(along) || 1; vel.set(az * s * 6.5, 4.5, -ax * s * 6.5); grounded = false; squat = 0; goblin.gather = false; stun = .45; audio.play('hit'); navigator.vibrate?.(35); }
   }
   if (pos.y < -9) { respawn(safe); audio.play('fall'); toast('Ups! Prøv igen', 1200); }
   const q = world.portal;
@@ -137,7 +141,7 @@ function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h
 addEventListener('resize', resize); resize(); setMode(location.hash === '#bane' ? 'course' : 'studio'); if (location.hash !== '#bane') toast('Styr med joysticket', 2600);
 
 function show(dt, snap) {
-  goblin.position.copy(pos); goblin.rotation.y = heading;
+  goblin.position.copy(pos); goblin.rotation.y = heading + (frozen ? 0 : goblin.turn);
   if (!frozen) {
     const speed = Math.hypot(vel.x, vel.z) / RUN_SPEED, a = goblin.phase; goblin.update(dt, speed, !grounded, vel.y);
     // The boots touch down at these two points of the run cycle
@@ -146,7 +150,7 @@ function show(dt, snap) {
   }
   const gap = pos.y - under; spot.visible = !grounded && under > -50 && gap > .02;
   if (spot.visible) { const k = Math.min(1, gap / 3); spot.position.set(pos.x, under + .03, pos.z); spot.scale.setScalar(1.75 - .55 * k); spot.material.uniforms.a.value = Math.min(1, gap / .35) * (.72 - .3 * k); }
-  frameCamera(dt, snap); renderer.render(scene, camera);
+  magic.update(dt, view.height); frameCamera(dt, snap); renderer.render(scene, camera);
 }
 let last = performance.now(), acc = 0; const H = 1 / 120;
 function loop(now) {
