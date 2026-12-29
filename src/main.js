@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Goblin, RUN_SPEED, FOOTFALLS, DANCE, WINDUP } from './character.js';
+import { Goblin, RUN_SPEED, FOOTFALLS, DANCE } from './character.js';
 import { makeStudio, makeCourse, FOG } from './world.js';
 import { makeControls } from './controls.js';
 import { makeAudio } from './audio.js';
@@ -187,7 +187,7 @@ function step(dt) {
   pos.x = nx; pos.z = nz;
 
   buffer -= dt; coyote = squat > 0 ? 0 : grounded ? .16 : coyote - dt;
-  if (buffer > 0 && coyote > 0 && !stun) { squat = goblin.figure.tuck ? WINDUP : SQUAT_TIME; goblin.gather = true; coyote = buffer = 0; }
+  if (buffer > 0 && coyote > 0 && !stun) { squat = goblin.figure.tuck ? goblin.windup : SQUAT_TIME; goblin.gather = true; coyote = buffer = 0; }
   if (squat > 0 && (squat -= dt) <= 0) { squat = 0; vel.y = JUMP; grounded = false; coyote = 0; goblin.leap(); audio.play('jump'); if (under > -50 && pos.y - under < .8) { magic.fire('spark', pos.x, under, pos.z); magic.wind(pos.x + vel.x * .22, under, pos.z + vel.z * .22, { yaw: heading + 2.5 }); } }
   vel.y -= (grounded ? 18 : Math.abs(vel.y) < 2.2 ? 12 : vel.y > 0 ? 19 : 23) * dt; // hangs a little at the top, comes down briskly
   const y0 = pos.y; pos.y += vel.y * dt;

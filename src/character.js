@@ -304,24 +304,48 @@ function stridePose(ph) {
     rz: r[0] / PACE, rl: Math.max(0, r[1]), rp: r[2], lz: l[0] / PACE, ll: Math.max(0, l[1]), lp: l[2], hipZ: 0, sway: 0, lean: 0,
   };
 }
-/** His jump, by picture number of the video (60 a second): body lower, hips, chest, head, hat, ears; upper arms forwards, outwards, elbow bend,
- * forearms inwards, twist, fists; boots apart, pitch, height; knees outwards. He winds up with the fists behind him, swings them down past
- * the hips and up in front, opens the hands beside the hat while the knees come up, lands deep with hanging arms and rises. */
+/** His jump on the spot, by picture number of the video (60 a second): body, hips, chest, head, hat, ears; upper arms forwards, outwards, elbow
+ * bend, forearm outwards, wrist, fists; boots apart; right boot pitch and height, left boot pitch and height; knees outwards. The fists go back
+ * while he sinks, swing down past the knees and up in front, the arms float out wide and one knee comes up; he lands deep and rises. */
 const LEAP = curve([
-  [12, -.02, 0, 0, -4, 0, 32, -8, 44, 16, -14, 0, 0, .2, 0, 0, 0], [24, -.13, 6, 15, -13, -3, 48, -60, 42, 16, -6, 0, 1, .2, 0, 0, .25], [34, -.27, 11, 26, -25, -5, 52, -68, 37, 10, 8, 0, 1, .2, 0, 0, .5],
-  [43, -.29, 11, 27, -26, -5, 50, -68, 37, 10, 8, 0, 1, .2, 0, 0, .5], [49, -.28, 10, 25, -24, -4, 44, -48, 40, 14, -4, 0, 1, .2, 0, 0, .48], [55, -.20, 7, 16, -15, 0, 40, -8, 32, 18, -12, 0, 0, .2, 0, 0, .35],
-  [60, 0, 2, 3, -6, 6, 40, 20, 28, 26, -12, 0, 0, .19, -8, -.04, .08], [66, .06, 0, 0, -6, 8, 42, 42, 27, 38, -6, 0, 0, .185, -22, -.12, 0], [72, .06, 0, 0, -6, 6, 42, 62, 25, 46, 4, 0, 1, .18, -32, -.09, 0],
-  [78, .04, 0, 0, -6, 4, 42, 80, 21, 56, 30, 8, 1, .175, -38, .02, .1], [84, .02, 0, 0, -6, 3, 42, 92, 18, 56, 62, 18, 1, .17, -40, .11, .22], [90, .02, 0, 0, -5, 3, 42, 97, 17, 52, 82, 28, 0, .165, -42, .20, .35],
-  [100, .02, 0, 0, -5, 3, 43, 99, 17, 48, 86, 28, 0, .16, -44, .30, .45], [120, .02, 0, 0, -4, 4, 44, 101, 18, 48, 88, 28, 0, .16, -44, .37, .52], [140, .02, 0, 0, -4, 6, 44, 101, 18, 48, 88, 28, 0, .165, -42, .34, .5],
-  [150, .02, 0, 0, -4, 9, 45, 100, 18, 48, 88, 28, 0, .17, -38, .25, .4], [160, .02, 0, 0, -5, 20, 46, 98, 18, 48, 87, 28, 0, .18, -30, .10, .2], [167, .03, 0, 0, -6, 30, 48, 95, 19, 48, 86, 28, 0, .185, -20, -.03, .05],
-  [172, .02, 0, 0, -6, 34, 52, 90, 22, 46, 84, 28, 0, .19, -8, -.04, 0], [177, -.11, 4, 8, -8, 32, 54, 66, 40, 34, 66, 18, 0, .2, 0, 0, .2], [182, -.25, 9, 21, -20, 12, 52, 24, 58, 18, 6, 0, 0, .2, 0, 0, .42],
-  [187, -.30, 11, 25, -24, -8, 48, 6, 56, 14, -32, 0, 0, .2, 0, 0, .5], [196, -.29, 11, 24, -23, -6, 44, 6, 52, 18, -40, 0, 0, .2, 0, 0, .48], [206, -.20, 7, 16, -15, -3, 38, 4, 46, 20, -32, 0, 0, .2, 0, 0, .32], [218, -.06, 1, 4, -5, 0, 32, 0, 41, 18, -18, 0, 0, .2, 0, 0, .08], [226, 0, 0, 0, -4, 0, 28, -2, 40, 16, -12, 0, 0, .2, 0, 0, 0],
+  [4, 0, 0, 0, -4, 0, 30, 0, 40, 16, -12, 0, 0, .2, 0, 0, 0, 0, 0], [10, -.03, 1, 4, -6, 0, 34, -14, 50, 26, -10, 0, 0, .2, 0, 0, 0, 0, .04], [14, -.07, 3, 9, -9, -2, 48, -38, 52, 20, -6, 0, 0, .2, 0, 0, 0, 0, .12],
+  [18, -.14, 6, 16, -14, -3, 62, -62, 44, 12, 2, 0, 1, .2, 0, 0, 0, 0, .25], [24, -.21, 9, 22, -20, -4, 62.8, -68, 38, 10, 6, 0, 1, .2, 0, 0, 0, 0, .4], [30, -.32, 11, 26, -25, -5, 59.6, -60, 40, 12, 2, 0, 1, .2, 0, 0, 0, 0, .48],
+  [38, -.35, 11, 27, -26, -5, 54, -36, 42, 16, -8, 0, 1, .2, 0, 0, 0, 0, .5], [44, -.35, 11, 26, -25, -5, 45, -10, 34, 18, -16, 0, 1, .2, 0, 0, 0, 0, .5], [50, -.3, 9, 21, -21, -3, 38, 16, 28, 30, -18, 0, 1, .2, 0, 0, 0, 0, .42],
+  [54, -.15, 6, 12, -15, 0, 34, 30, 30, 56, -14, 0, 1, .2, 0, 0, 0, 0, .28], [57, -.05, 3, 6, -10, 2, 32, 42, 38, 74, -4, 0, 1, .2, -4, 0, -4, 0, .1], [60, .06, 0, 1, -7, 3, 20, 46, 56, 78, 10, 0, 1, .2, -20, 0, -20, 0, 0],
+  [64, .07, 0, 0, -6, 4, 8, 40, 74, 66, 24, 0, 1, .19, -32, -.07, -34, -.07, 0], [68, .05, 0, 0, -6, 4, 12, 24, 96.8, 48, 22, -10, 1, .22, -38, -.1, -40, -.08, 0], [74, .03, 0, 0, -5, 4, 26, 12, 116, 27, 14, -24, 0, .22, -40, -.1, -44, -.03, .05],
+  [82, .02, 0, 0, -5, 4, 34, 8, 120, 22.907, 12, -30, 0, .22, -40, -.05, -47, .07, .12], [90, .02, 0, 0, -5, 4, 44.174, 8, 121, 22.814, 10, -30, 0, .22, -40, 0, -48, .16, .18], [105, .02, 0, 0, -5, 4, 58, 8, 122, 22.64, 10, -30, 0, .22, -38, .05, -48, .23, .22],
+  [130, .02, 0, 0, -5, 8, 75, 8, 123, 22.349, 10, -28, 0, .22, -36, .08, -47, .26, .24], [160, .02, 0, 0, -5, 16, 81.732, 8, 125, 22, 10, -22, 0, .22, -35, .06, -46, .24, .22], [190, .02, 0, 0, -6, 24, 86.463, 8, 125, 22, 12, -10, 0, .22, -33, -.02, -44, .16, .16],
+  [200, .02, 0, 0, -6, 28, 88.707, 8, 128, 22, 14, -4, 0, .22, -30, -.05, -42, .09, .1], [206, .03, 0, 0, -6, 32, 89.854, 9, 131, 25, 16, 0, 0, .22, -26, -.07, -36, .01, .05], [212, .04, 0, 0, -7, 34, 91, 10, 134, 33, 20, 4, 0, .19, -16, -.05, -20, -.04, 0],
+  [214, .02, 0, 1, -7, 34, 87.25, 10, 131, 30, 20, 4, 0, .195, -6, 0, -8, 0, .04], [217, -.09, 3, 7, -9, 30, 80.125, 8, 118, 24, 14, 0, 0, .2, 0, 0, 0, 0, .18], [220, -.18, 6, 13, -13, 20, 72, 6, 98, 16, 8, -6, 0, .2, 0, 0, 0, 0, .3],
+  [224, -.25, 9, 20, -19, 6, 60, 6, 74, 12, -2, -4, 0, .2, 0, 0, 0, 0, .42], [228, -.34, 11, 25, -24, -6, 46, 6, 54, 14, -18, 0, 0, .2, 0, 0, 0, 0, .5], [233, -.35, 11, 26, -25, -7, 40, 6, 50, 16, -34, 0, 0, .2, 0, 0, 0, 0, .5],
+  [240, -.32, 10, 22, -21, -4, 36, 6, 46, 18, -36, 0, 0, .2, 0, 0, 0, 0, .45], [246, -.18, 6, 14, -14, -1, 32, 3, 43, 18, -28, 0, 0, .2, 0, 0, 0, 0, .28], [252, -.05, 1, 4, -6, 1, 28, 0, 41, 16, -16, 0, 0, .2, 0, 0, 0, 0, .06], [258, 0, 0, 0, -4, 0, 30, 0, 40, 16, -12, 0, 0, .2, 0, 0, 0, 0, 0],
 ]);
-const leapPose = (n, idle) => { const [bob, hipPitch, pitch, headPitch, hat, earUp, s, o, e, i, twist, fist, x, deg, up, knee] = LEAP(n); return { knee, pose: { ...idle, bob, hipPitch, pitch, headPitch, hat, earUp, aRs: s, aRo: o, aRe: e, aRi: i, aLs: s, aLo: o, aLe: e, aLi: i, twist, wrist: 0, fist, rx: x, lx: x, rp: deg, lp: deg, rl: up, ll: up, rz: 0, lz: 0, hipZ: -.32 * Math.max(0, -bob), lean: 0, headRoll: 0, headYaw: 0 } }; };
+const leapPose = (n, idle) => { const [bob, hipPitch, pitch, headPitch, hat, earUp, s, o, e, i, wrist, fist, x, rp, rl, lp, ll, knee] = LEAP(n); return { knee, pose: { ...idle, bob, hipPitch, pitch, headPitch, hat, earUp, ...both(s, o, e, i), twist: 0, wrist, fist, rx: x, lx: x, rp, lp, rl, ll, rz: 0, lz: ll > .02 ? ll * .3 : 0, hipZ: -.32 * Math.max(0, -bob), lean: 0, headRoll: 0, headYaw: 0 } }; };
+/** His leap while running, traced the same way: body, chest, head, hat, ears, how far the right side is turned forwards; right arm forwards, elbow bend,
+ * outwards, forearm in; left arm the same; right foot in front of the hip, height, pitch; left foot the same. He pushes off with the left leg
+ * and lands on the right; `bound` swaps the sides when he happens to stand on the right leg. */
+const BOUND = curve([
+  [80, -.3, 9, -14, 2, 34, 14, 0, 100, 22, -8, -50, 72, 30, -18, -.46, .12, -112, .26, 0, 2], [85, -.36, 13, -15, 0, 36, 10, -4, 98, 22, -8, -40, 68, 28, -16, -.38, .05, -104, .15, 0, 0], [89, -.35, 17, -17, -2, 38, 6, -6, 89, 22, -8, -26, 60, 26, -14, -.3, .03, -99, .05, 0, 0],
+  [93, -.3, 21, -20, -4, 40, 2, -10, 78, 22, -8, -10, 56, 24, -12, -.18, .03, -92, -.05, 0, -4], [96, -.18, 21, -20, -6, 38, -2, -16, 67, 22, -8, 0, 56, 24, -10, -.08, .03, -78, -.15, 0, -16], [99, -.07, 19, -19, -8, 34, -5, -24, 56, 24, -6, 8, 56, 24, -10, .04, .05, -54, -.27, 0, -32],
+  [102, .02, 16, -17, -10, 30, -8, -30, 38, 26, -6, 14, 54, 26, -10, .18, .22, -32, -.38, 0, -44], [105, .05, 12, -15, -12, 28, -11, -34, 24, 28, -6, 20, 52, 28, -10, .31, .27, -8, -.48, -.05, -56], [108, .05, 10, -14, -13, 28, -12, -37, 19.429, 31.241, -6, 24, 54, 28, -10, .34, .244, 0, -.51, -.067, -60],
+  [112, .05, 8, -14, -13, 28, -13, -42, 15, 34.897, -6, 29, 58, 30, -8, .37, .235, 10, -.54, -.05, -67], [116, .04, 6, -15, -12, 30, -14, -47, 15, 38.552, -6, 34, 62, 30, -8, .45, .297, 28, -.55, .026, -78], [121, .04, 4, -17, -10, 33.765, -14, -54.692, 16, 42.621, -6, 38, 70, 32, -8, .56, .22, 45, -.54, .18, -90],
+  [127, .02, 3, -19, -8, 37.882, -15, -61.923, 20, 47.103, -8, 40, 78, 32, -8, .61, .265, 57, -.54, .283, -98], [134, .02, 2, -21, -6, 42.353, -15, -69.692, 24.174, 51, -10, 41, 86, 33, -8, .67, .32, 64, -.55, .398, -106], [142, .02, 1, -23, -3, 47.176, -15, -78, 28.087, 55, -12, 41, 92, 34, -8, .725, .37, 69, -.57, .512, -114],
+  [150, .02, 1, -24, 0, 52, -15, -81, 29, 58, -14, 41, 96, 34, -8, .78, .4, 71, -.58, .577, -119], [170, .02, 1, -25, 8, 56, -15, -83, 30, 58, -14, 41, 98, 34, -8, .79, .4, 71, -.6, .668, -126], [190, .02, 1, -25, 15, 60, -15, -83, 30, 58, -14, 41, 97, 34, -8, .78, .3, 67, -.59, .72, -130],
+  [208, .04, 1, -25, 20, 64, -15, -82, 28, 58, -14, 41, 94, 34, -8, .668, .17, 60, -.55, .695, -132], [219, .1, 2, -24, 23, 66, -14, -80, 25, 52.769, -12, 40, 88, 33, -8, .55, .11, 52, -.5, .668, -133], [228, .11, 3, -22, 24, 68, -13, -70, 24.6, 48.308, -10, 39, 78, 32, -8, .44, .02, 42, -.48, .685, -132],
+  [234, .09, 4, -20, 24, 68, -12, -62, 24, 44, -8, 38, 68, 31, -8, .32, 0, 28, -.47, .64, -130],
+]);
+const boundPose = (n, idle, flip) => {
+  const [bob, pitch, headPitch, hat, earUp, yaw, as, ae, ao, ai, bs, be, bo, bi, az, al, ap, bz, bl, bp] = BOUND(n), k = flip ? -1 : 1, [R, L] = flip ? ['l', 'r'] : ['r', 'l'], [A, B] = flip ? ['aL', 'aR'] : ['aR', 'aL'];
+  return { knee: 0, pose: { ...idle, bob, hipPitch: 3, hipYaw: -.5 * yaw * k, pitch, yaw: yaw * k, roll: .1 * yaw * k, headPitch, headYaw: -.55 * yaw * k, headRoll: 0, hat, hatSide: 0, earUp, wrist: 0, twist: 0, fist: 1, toe: 4, hipZ: 0, sway: 0, lean: 0,
+    [A + 's']: as, [A + 'e']: ae, [A + 'o']: ao, [A + 'i']: ai, [B + 's']: bs, [B + 'e']: be, [B + 'o']: bo, [B + 'i']: bi,
+    rx: .15, lx: .15, [R + 'z']: az / PACE, [R + 'l']: al, [R + 'p']: ap, [L + 'z']: bz / PACE, [L + 'l']: bl, [L + 'p']: bp } };
+};
 /** How far a jump is, 0..1, from the vertical speed (that of a normal jump: 8.7 at take-off). */
 const airtime = (vy) => clamp((vy > 2.2 ? (8.7 - vy) / 19 : vy > 0 ? .342 + (2.2 - vy) / 12 : .525 + Math.min(-vy, 2.2) / 12 + Math.max(0, -vy - 2.2) / 23) / 1.03);
-/** Seconds he winds up before he leaves the ground. */
-export const WINDUP = .17;
+/** Picture number at that point of the flight. The videos hang in the air for longer than the game, so the still middle part is what gets shorter. */
+const FLOAT = curve([[0, 58], [.03, 61], [.1, 69], [.22, 82], [.45, 120], [.7, 180], [.88, 205], [1, 214]]), OVER = curve([[0, 105], [.12, 114], [.28, 131], [.5, 163], [.72, 200], [.88, 221], [1, 234]]);
+/** Seconds he winds up before he leaves the ground: standing, running. */
+const WINDUP = [.17, .12];
 const jumpPose = (vy, { rise: RISE, top, fall }) => vy > 2.5 ? mix(top, RISE, smooth(2.5, 6.5, vy)) : mix(fall, top, smooth(-3, 2.5, vy));
 const ARMS = new Set(['aRs', 'aRo', 'aRe', 'aRi', 'aLs', 'aLo', 'aLe', 'aLi', 'wrist', 'twist']);
 
@@ -482,7 +506,7 @@ export class Goblin extends THREE.Group {
     // Bind in a neutral position
     this.neutral(); for (const L of this.legs) if (L.shin) L.leg.scale.y = 1; this.updateMatrixWorld(true);
     for (const [o, bones] of this.skins) o.bind(new THREE.Skeleton(bones));
-    this.style = { rise: RISE, top: TOP, fall: FALL }; this.clip = 0; this.landed = 9; this.wind = 0; this.phase = 0; this.time = 0; this.run = 0; this.air = 0; this.arms01 = 0; this.duck = 0; this.dip = 0; this.dipTo = 0; this.gather = false; this.party = -1; this.act = null; this.cues = NONE; this.hands = null; this.hop = 0; this.turn = 0; this.apply(idlePose(0));
+    this.style = { rise: RISE, top: TOP, fall: FALL }; this.clip = this.fast = this.bound = 0; this.aloft = this.flip = false; this.landed = 9; this.wind = 0; this.phase = 0; this.time = 0; this.run = 0; this.air = 0; this.arms01 = 0; this.duck = 0; this.dip = 0; this.dipTo = 0; this.gather = false; this.party = -1; this.act = null; this.cues = NONE; this.hands = null; this.hop = 0; this.turn = 0; this.apply(idlePose(0));
   }
 
   neutral() { this.traverse((o) => { if (o.isBone) o.rotation.set(0, 0, 0); }); this.body.position.set(0, 0, 0); }
@@ -491,8 +515,12 @@ export class Goblin extends THREE.Group {
   setTextured(on) { this.mats.setTextured(on); this.eyes.visible = on; }
 
   happy(on) { this.smile.visible = !!on; this.eyes.visible = !on && !!this.rich; }
+  /** Which jump: on the spot or, while running, a long leap off the foot that carries him now. */
+  choose() { this.bound = this.run > .5 ? 1 : 0; const f = ((8.9 + (this.phase - FOOTFALLS[0]) * 13) % 13 + 13) % 13; this.flip = !(f > .5 && f < 7); }
+  /** Seconds between the button and the take-off, for figures with a jump of their own. */
+  get windup() { return WINDUP[this.run > .5 ? 1 : 0]; }
   /** Take-off */
-  leap(vy = 8.7) { this.gather = false; this.style = { rise: RISE, top: vary(TOP), fall: vary(FALL) }; this.leapt = vy; }
+  leap(vy = 8.7) { if (!this.gather) this.choose(); this.gather = false; this.style = { rise: RISE, top: vary(TOP), fall: vary(FALL) }; this.leapt = vy; }
   /** Starts the victory hops. */
   cheer() { this.party = 0; this.act = CHEER; this.gather = false; return this.act.seconds; }
   /** Starts the disco dance, DANCE.seconds long. */
@@ -501,7 +529,7 @@ export class Goblin extends THREE.Group {
   stopParty() { if (this.party >= 0) this.party = Math.max(this.party, this.act.seconds - .01); }
   /** Touch-down: knees give way according to the impact (0..1). */
   land(k) { this.dipTo = k; if (this.leapt || k > .6) this.landed = 0; this.leapt = 0; }
-  still() { this.clip = this.wind = this.knee = this.leapt = 0; this.landed = 9; this.gather = false; this.party = -1; this.fore = this.swing = null; this.edge = this.rim = this.tip = this.over = this.slide = 0; this.whoa = false; this.hands = null; this.turn = this.hop = this.ease = 0; this.happy(false); this.air = this.arms01 = this.duck = this.dip = this.dipTo = 0; }
+  still() { this.since = 9; this.fast = this.bound = 0; this.aloft = this.flip = false; this.clip = this.wind = this.knee = this.leapt = 0; this.landed = 9; this.gather = false; this.party = -1; this.fore = this.swing = null; this.edge = this.rim = this.tip = this.over = this.slide = 0; this.whoa = false; this.hands = null; this.turn = this.hop = this.ease = 0; this.happy(false); this.air = this.arms01 = this.duck = this.dip = this.dipTo = 0; }
   /** speed: ratio of full running speed (0..1) */
   update(dt, speed, airborne = false, vy = 0) {
     this.time += dt; this.dt = dt; this.vy = vy;
@@ -519,10 +547,18 @@ export class Goblin extends THREE.Group {
     const p = {}; for (const k in ground) p[k] = lerp(lerp(ground[k], jump[k], ARMS.has(k) ? this.arms01 : this.air), SQUAT[k], this.duck);
     if (!airborne && this.arms01 > .12 && this.run < .5) p.fist = 0;
     if (own) { // his own jump is played as one long movement: wind-up, flight by the vertical speed, landing by the clock
-      this.landed += dt; this.wind = this.gather ? this.wind + dt : 0; const up = airborne, after = !up && this.landed < .62;
-      const n = this.gather ? 14 + 42 * clamp(this.wind / WINDUP) : up ? 58 + 113 * (this.leapt ? airtime(vy * 8.7 / this.leapt) : Math.max(.8, airtime(vy))) : 172 + this.landed * 88;
+      const up = airborne, start = this.gather ? !this.wind : up && !this.aloft && !this.leapt; this.landed += dt; this.wind = this.gather ? this.wind + dt : 0;
+      if (this.leapAt === undefined) {
+        if (start) { this.choose(); this.clip = 1; this.since = 0; Object.assign(this.from ||= {}, this.shown || ground); } if (this.gather || up) this.fast = this.bound;
+        else { if (this.aloft && this.bound && this.run > .5) this.phase = (FOOTFALLS[0] + (this.flip ? .5 : 0) + .004) % 1; if (this.run < .5) this.fast += (0 - this.fast) * ease(16); } // runs on from the foot he lands on
+      }
+      const after = !up && this.landed < .58, w = clamp(this.wind / (this.bound ? WINDUP[1] : WINDUP[0])), a = this.leapt ? airtime(vy * 8.7 / this.leapt) : Math.max(this.bound ? .5 : .8, airtime(vy));
       const to = this.gather || up ? 1 : after ? 1 - this.run : 0; this.clip += (to - this.clip) * ease(to > this.clip ? 38 : after ? 20 : 9);
-      if (this.gather || up || after) this.at = n; if (this.leapAt !== undefined) { this.at = this.leapAt; this.clip = 1; } const q = leapPose(this.at || 226, idlePose(this.time)); this.knee = q.knee * this.clip; for (const k in p) p[k] = lerp(ground[k], q.pose[k], this.clip);
+      if (this.gather || up || after) { this.at = this.gather ? 10 + 47 * w ** .85 : up ? FLOAT(a)[0] : 214 + this.landed * 76; if (this.gather || up) this.reach = this.gather ? 85 + 20 * w : OVER(a)[0]; } if (this.leapAt !== undefined) { this.at = this.reach = this.leapAt; this.clip = 1; }
+      const idle = idlePose(this.time), q = leapPose(this.at || 258, idle), b = this.fast > .01 ? boundPose(this.reach || 234, idle, this.flip) : q, f = this.fast; this.knee = lerp(q.knee, b.knee, f) * this.clip; this.aloft = up;
+      for (const k in p) p[k] = lerp(ground[k], lerp(q.pose[k], b.pose[k], f), this.clip);
+      this.since = (this.since ?? 9) + dt; const h = 1 - smooth(0, .11, this.since); if (h > 0 && this.from) for (const k in p) p[k] = lerp(p[k], this.from[k], h); // glides into the jump from whatever he was doing
+      Object.assign(this.shown ||= {}, p);
     }
     const dip = this.dip; if (own) this.dip *= 1 - this.clip; p.bob -= .13 * this.dip; p.headPitch += 9 * this.dip; p.pitch += 5 * this.dip; p.hat -= 9 * this.dip; p.earUp -= 10 * this.dip;
     this.dip = dip; this.low = own ? this.clip * (airborne ? 0 : 1) : 0;
@@ -553,7 +589,7 @@ export class Goblin extends THREE.Group {
     this.hips.updateMatrix(); C.m.copy(this.hips.matrix); C.m.elements[12] += this.body.position.x; C.m.elements[13] += this.body.position.y; C.m.elements[14] += this.body.position.z; C.m.invert();
     const dt = Math.min(.05, this.dt || 0), sink = dt ? Math.exp(-dt * 11) : 0, air = this.air || 0, run = (this.run || 0) * (1 - air), hem = -.249 * this.figure.skirt, T = this.time || 0;
     const want = air * clamp(-(this.vy || 0) / 7, -.25, 1) * .085 + run * .012; C.speed += ((want - C.lift) * 210 - C.speed * 13) * dt; C.lift += C.speed * dt; this.dt = 0;
-    const legs = this.legs.map((L) => { const a = L.leg.position.clone().applyMatrix4(C.m), d = new THREE.Vector3(0, -1, 0).applyQuaternion(L.leg.quaternion).transformDirection(C.m); return { a, d }; }), R = this.shape.legR * this.figure.leg, len = knee + .06, most = this.figure.knee ? .12 + .2 * (this.knee || 0) : .055; // short legs swing out so flat that the cloth would become a spike
+    const legs = this.legs.map((L) => { const a = L.leg.position.clone().applyMatrix4(C.m), d = new THREE.Vector3(0, -1, 0).applyQuaternion(L.leg.quaternion).transformDirection(C.m); return { a, d }; }), R = this.shape.legR * this.figure.leg, wide = (this.fast || 0) * (this.clip || 0), len = knee + .06, most = this.figure.knee ? .12 + .2 * (this.knee || 0) + .13 * wide : .055; // short legs swing out so flat that the cloth would become a spike
     for (let j = 0; j < p.count / W; j++) {
       const y = P[j * W * 3 + 1]; if (y > -.03) continue; const inner = j > 33, r = R + (inner ? .016 : .040), fade = smooth(-.03, -.12, y);
       for (let i = 0; i < W; i++) {
@@ -565,7 +601,7 @@ export class Goblin extends THREE.Group {
         t[i] = Math.min(far, most) * fade; const w = j * W + i; if (C.was[w] * sink > t[i]) t[i] = C.was[w] * sink;
       }
       for (let q = 0; q < 2; q++) { for (let i = 0; i < W * 2; i++) { const a = i % 64, b = (i + 1) % 64; t[b] = Math.max(t[b], t[a] * .86); } for (let i = W * 2; i > 0; i--) { const a = i % 64, b = (i + 63) % 64; t[b] = Math.max(t[b], t[a] * .86); } } t[64] = t[0]; C.was.set(t, j * W);
-      for (let i = 0; i < W; i++) { const k = (j * W + i) * 3, l = Math.hypot(P[k], P[k + 2]) || 1, ex = P[k] / l, ez = P[k + 2] / l, s = (t[(i + 1) % 64] - t[(i + 63) % 64]) * 3.2; p.array[k] = P[k] + ex * t[i]; p.array[k + 2] = P[k + 2] + ez * t[i]; n.array[k] = N[k] - ez * s; n.array[k + 2] = N[k + 2] + ex * s; }
+      for (let i = 0; i < W; i++) { const k = (j * W + i) * 3, l = Math.hypot(P[k], P[k + 2]) || 1, ex = P[k] / l, ez = P[k + 2] / l, s = (t[(i + 1) % 64] - t[(i + 63) % 64]) * 3.2; p.array[k] = P[k] + ex * t[i]; p.array[k + 2] = P[k + 2] + ez * t[i]; if (wide > .01) { const q = Math.max(0, -.03 - P[k + 1]), o = Math.min(t[i], q * .97); p.array[k + 1] = P[k + 1] + (q - sqrt(q * q - o * o)) * wide; } else p.array[k + 1] = P[k + 1]; n.array[k] = N[k] - ez * s; n.array[k + 2] = N[k + 2] + ex * s; }
     }
     p.needsUpdate = n.needsUpdate = true;
   }
@@ -618,7 +654,7 @@ export class Goblin extends THREE.Group {
     for (const [i, L] of this.legs.entries()) {
       const [x, z, pitch, lift] = i ? [p.lx, p.lz, p.lp, p.ll] : [p.rx, p.rz, p.rp, p.rl];
       const up = lift;
-      L.leg.position.set(L.s * (lerp(.15, x, .35) + F.hip) + swing[0] + p.sway * .8, .70 + p.bob + F.rise - low, p.hipZ + z * F.gait * .12);
+      L.leg.position.set(L.s * (lerp(.15, x, .35) + F.hip) + swing[0] + p.sway * .8, .70 + p.bob + F.rise - low - .10 * (this.fast || 0) * (this.clip || 0), p.hipZ + z * F.gait * .12);
       L.foot.scale.set(G.bootW, G.bootH, G.bootL);
       const place = (deg) => { // boot at this pitch, leg down into it
         L.foot.position.set(L.s * (x + F.stance), ankleY(deg, up, G), z * F.gait - .02); L.foot.rotation.set(-deg * D, L.s * p.toe * D, 0, 'YXZ');
