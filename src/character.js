@@ -219,7 +219,7 @@ function idlePose(t) {
     bob: .006 * b, hipPitch: 0, hipYaw: 0, pitch: .4 + .5 * b, yaw: s * .8, roll: 0,
     headPitch: Q.headPitch + 1.1 * b, headYaw: s * 1.6, headRoll: .5 * s, hat: 1.2 * sin(t * 2.1 - .8), hatSide: s * 1.2,
     earUp: Q.earUp + 1.8 * b, earTip: Q.earTip + 2 * sin(t * 2.1 - .6), earFwd: Q.earFwd,
-    aRs: -2 + b, aRo: Q.armOut + .8 * b, aRe: Q.armBend, aRi: Q.armIn, aLs: -2 + b, aLo: Q.armOut + .8 * b, aLe: Q.armBend, aLi: Q.armIn, fist: 0, wrist: Q.wrist,
+    aRs: -2 + b, aRo: Q.armOut + .8 * b, aRe: Q.armBend, aRi: Q.armIn, aLs: -2 + b, aLo: Q.armOut + .8 * b, aLe: Q.armBend, aLi: Q.armIn, fist: 0, wrist: Q.wrist, twist: 0,
     rx: Q.feet, rz: 0, rp: 0, rl: 0, lx: Q.feet, lz: 0, lp: 0, ll: 0, toe: Q.toe, hipZ: -.01, sway: 0, lean: Q.lean,
   };
 }
@@ -232,7 +232,7 @@ function runPose(ph) {
     bob: R.bob0 + R.bob * c2, hipPitch: R.hipPitch, hipYaw: R.hipYaw * c, pitch: R.pitch + R.pitch2 * c2, yaw: R.yaw * c, roll: R.roll * c,
     headPitch: R.headPitch + R.headNod * c2, headYaw: R.headYaw * h, headRoll: R.headRoll * h, hat: R.hatLift + R.hatNod * w(2, R.hatLag), hatSide: R.hatSway * w(1, R.swayLag),
     earUp: R.earUp + R.earFlap * ear, earTip: R.tip + R.tipFlap * tip, earFwd: R.earFwd + R.earFwdFlap * ear,
-    aRs, aRo, aRe, aRi, aLs, aLo, aLe, aLi, fist: 1, wrist: 0,
+    aRs, aRo, aRe, aRi, aLs, aLo, aLe, aLi, fist: 1, wrist: 0, twist: 0,
     rx: R.feet, rz: r[0] * R.stride + R.legZ, rp: r[1], rl: Math.max(0, r[2]), lx: R.feet, lz: l[0] * R.stride + R.legZ, lp: l[1], ll: Math.max(0, l[2]), toe: R.toe, hipZ: R.hipZ, sway: R.sway * w(1, R.swayBody), lean: R.lean,
   };
 }
@@ -241,12 +241,12 @@ function runPose(ph) {
 const both = (s, o, e, n) => ({ aRs: s, aRo: o, aRe: e, aRi: n, aLs: s, aLo: o, aLe: e, aLi: n });
 const SQUAT = {
   bob: -.15, hipPitch: 6, hipYaw: 0, pitch: 7, yaw: 0, roll: 0, headPitch: -8, headYaw: 0, headRoll: 0, hat: -5, hatSide: 0,
-  earUp: 40, earTip: 4, earFwd: 12, ...both(4, 54, 44, -98), fist: 1, wrist: 0,
+  earUp: 40, earTip: 4, earFwd: 12, ...both(4, 54, 44, -98), fist: 1, wrist: 0, twist: 0,
   rx: Q.feet, rz: 0, rp: 0, rl: 0, lx: Q.feet, lz: 0, lp: 0, ll: 0, toe: Q.toe, hipZ: -.03, sway: 0, lean: 0,
 };
 const RISE = {
   bob: .05, hipPitch: 4, hipYaw: 0, pitch: -3, yaw: 0, roll: 0, headPitch: -20, headYaw: 0, headRoll: 0, hat: 12, hatSide: 0,
-  earUp: 36, earTip: 20, earFwd: 8, ...both(-8, 38, 14, -8), fist: 0, wrist: -10,
+  earUp: 36, earTip: 20, earFwd: 8, ...both(-8, 38, 14, -8), fist: 0, wrist: -10, twist: 0,
   rx: .125, rz: -.02, rp: -34, rl: 0, lx: .125, lz: -.09, lp: -46, ll: .03, toe: 2, hipZ: 0, sway: 0, lean: 0,
 };
 const TOP = {
@@ -259,8 +259,23 @@ const FALL = {
 };
 const mix = (a, b, w) => { const o = {}; for (const k in a) o[k] = lerp(a[k], b[k], w); return o; };
 const jumpPose = (vy) => vy > 2.5 ? mix(TOP, RISE, smooth(2.5, 6.5, vy)) : mix(FALL, TOP, smooth(-3, 2.5, vy));
-const ARMS = new Set(['aRs', 'aRo', 'aRe', 'aRi', 'aLs', 'aLo', 'aLe', 'aLi', 'wrist']);
-const SPIN_SECONDS = .68;
+const ARMS = new Set(['aRs', 'aRo', 'aRe', 'aRi', 'aLs', 'aLo', 'aLe', 'aLi', 'wrist', 'twist']);
+
+// The victory: three happy little hops with both palms in the air
+const CHEER = {
+  ...RISE, hipPitch: 0, pitch: -2, headPitch: -20, hat: 6, earUp: 48, earTip: 8, earFwd: 12, ...both(6, 78, 24, 74), wrist: 0, twist: 112,
+  rx: .205, rz: .03, rp: -12, rl: .02, lx: .205, lz: .03, lp: -12, ll: .02, toe: 15,
+};
+const HOPS = [[.28, .80], [1.02, 1.60], [1.98, 2.56]], HOP_HEIGHT = .34, CHEER_SECONDS = 3.1;
+function cheerPose(t, idle) {
+  let up = 0, down = 0, y = 0;
+  HOPS.forEach(([a, b], i) => {
+    const f = clamp((t - a) / (b - a)); y += 4 * f * (1 - f) * HOP_HEIGHT;
+    up = Math.max(up, smooth(a - .04, a + .2, t) * (1 - smooth(b - .16, b + .08, t)));
+    down = Math.max(down, smooth(a - .26, a - .08, t) * (1 - smooth(a - .04, a + .06, t)) * (i ? 1 : .5), smooth(b - .02, b + .08, t) * (1 - smooth(b + .14, b + .42, t)) * .85);
+  });
+  return [mix(mix(idle, SQUAT, down), CHEER, up), y];
+}
 
 /** Loose end of the scarf with fringes. It only comes out while he is in the air. */
 const TAIL = .66, TAIL_AT = [.05, .03, -.32];
@@ -347,20 +362,18 @@ export class Goblin extends THREE.Group {
     // Bind in a neutral position
     this.neutral(); this.updateMatrixWorld(true);
     for (const [o, bones] of this.skins) o.bind(new THREE.Skeleton(bones));
-    this.phase = 0; this.time = 0; this.run = 0; this.air = 0; this.arms01 = 0; this.duck = 0; this.dip = 0; this.dipTo = 0; this.spin = 1; this.out = 0; this.gather = false; this.apply(idlePose(0));
+    this.phase = 0; this.time = 0; this.run = 0; this.air = 0; this.arms01 = 0; this.duck = 0; this.dip = 0; this.dipTo = 0; this.out = 0; this.gather = false; this.party = -1; this.hop = 0; this.apply(idlePose(0));
   }
 
   neutral() { this.traverse((o) => { if (o.isBone) o.rotation.set(0, 0, 0); }); this.body.position.set(0, 0, 0); }
   setTextured(on) { this.mats.setTextured(on); this.eyes.visible = on; }
 
-  /** Take-off: starts the pirouette. */
-  leap() { this.spin = 0; this.gather = false; }
+  leap() { this.gather = false; }
+  /** Starts the victory hops. */
+  cheer() { this.party = 0; this.gather = false; }
   /** Touch-down: knees give way according to the impact (0..1). */
   land(k) { this.dipTo = k; }
-  still() { this.gather = false; this.spin = 1; this.air = this.arms01 = this.duck = this.dip = this.dipTo = this.out = 0; }
-  /** Extra turn about the vertical axis, on top of the heading. */
-  get turn() { const s = this.spin; return s >= 1 ? 0 : -TAU * (1 - pow(1 - s, 1.7)) * smooth(0, .12, s); }
-
+  still() { this.gather = false; this.party = -1; this.hop = 0; this.air = this.arms01 = this.duck = this.dip = this.dipTo = this.out = 0; }
   /** speed: ratio of full running speed (0..1) */
   update(dt, speed, airborne = false, vy = 0) {
     this.time += dt;
@@ -373,20 +386,24 @@ export class Goblin extends THREE.Group {
     this.arms01 = airborne ? this.air : this.arms01 * Math.exp(-dt * lerp(6.5, 14, this.run));
     this.duck += ((this.gather ? 1 : 0) - this.duck) * ease(this.gather ? 60 : 13);
     this.dip += (this.dipTo - this.dip) * ease(40); this.dipTo *= Math.exp(-dt * 9); if (airborne) this.dipTo = 0;
-    this.spin = Math.min(1, this.spin + dt / SPIN_SECONDS * (airborne ? 1 : 2));
     this.out += ((airborne ? 1 : 0) - this.out) * ease(airborne ? 9 : 12);
     const ground = mix(idlePose(this.time), runPose(this.phase), this.run), jump = this.jump ||= {}; Object.assign(jump, jumpPose(vy)); if (!airborne) Object.assign(jump, FALL);
     const p = {}; for (const k in ground) p[k] = lerp(lerp(ground[k], jump[k], ARMS.has(k) ? this.arms01 : this.air), SQUAT[k], this.duck);
     if (!airborne && this.arms01 > .12 && this.run < .5) p.fist = 0;
     p.bob -= .13 * this.dip; p.headPitch += 9 * this.dip; p.pitch += 5 * this.dip; p.hat -= 9 * this.dip; p.earUp -= 10 * this.dip;
+    this.hop = 0; this.touched = false;
+    if (this.party >= 0) {
+      const t0 = this.party, t = this.party += dt, [q, y] = cheerPose(t, idlePose(this.time)), w = smooth(0, .2, t);
+      for (const k in p) p[k] = lerp(p[k], q[k], w); this.hop = y; this.touched = HOPS.some(([, b]) => t0 < b && t >= b); if (t > CHEER_SECONDS) this.party = -1;
+    }
     this.apply(p);
 
-    // Scarf end: trails behind, lifts as he falls, swings out in the turn
+    // Scarf end: trails behind, lifts as he falls
     const on = this.tailMesh.visible = this.out > .03;
     if (on) {
-      const k = this.out, up = lerp(108, 28, smooth(-7, 7, vy)), whirl = this.spin < 1 ? 1 - this.spin : 0, t = this.time * 13;
+      const k = this.out, up = lerp(108, 28, smooth(-7, 7, vy)), t = this.time * 13;
       this.tail[0].scale.setScalar(Math.max(.02, k));
-      this.tail.forEach((b, i) => b.rotation.set((i ? up * .10 + 13 * sin(t - i * 1.1) : up + 6 * sin(t)) * D, 0, (whirl * (i ? 16 : 24) + 7 * sin(t * .7 - i)) * D));
+      this.tail.forEach((b, i) => b.rotation.set((i ? up * .10 + 13 * sin(t - i * 1.1) : up + 6 * sin(t)) * D, 0, 7 * sin(t * .7 - i) * D));
     }
   }
   pose(phase) { return phase < 0 ? idlePose(0) : runPose(phase); }
@@ -407,7 +424,7 @@ export class Goblin extends THREE.Group {
     for (const [i, A] of this.arms.entries()) {
       const [s, o, e, n] = i ? [p.aLs, p.aLo, p.aLe, p.aLi] : [p.aRs, p.aRo, p.aRe, p.aRi];
       A.a.rotation.set(-s * D, 0, o * D, 'XYZ');
-      A.b.rotation.set(-e * D, 0, n * D, 'ZXY');
+      A.b.rotation.set(-e * D, p.twist * D, n * D, 'ZXY');
       A.h.rotation.set(0, 0, p.wrist * D);
       A.fist.visible = p.fist > .45; A.open.visible = !A.fist.visible;
     }

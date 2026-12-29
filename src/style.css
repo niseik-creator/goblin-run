@@ -27,3 +27,5 @@ header { position: absolute; top: calc(12px + var(--t)); left: calc(14px + var(-
 #jump { position: absolute; right: calc(30px + var(--r)); bottom: calc(54px + var(--b)); width: 88px; height: 88px; border-radius: 50%; background: var(--glass); border: 2px solid var(--line); display: grid; place-items: center; touch-action: none; }
 #jump.on { background: rgba(255,255,255,.38); }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+/* Leaves his face free during the victory hops */
+.won #toast { top: 58%; }

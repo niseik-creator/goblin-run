@@ -28,14 +28,14 @@ const LOOK = {
 };
 const controls = makeControls(), audio = makeAudio(), magic = makeMagic(scene);
 const pos = new THREE.Vector3(), vel = new THREE.Vector3(), camAt = new THREE.Vector3(), desired = new THREE.Vector3();
-let mode = 'studio', world = worlds.studio, heading = 0, grounded = true, coyote = 0, buffer = 0, carrier = null, clock = 0, time = 0, playing = false, got = 0, won = false, stun = 0, squat = 0, frozen = false;
+let mode = 'studio', world = worlds.studio, heading = 0, grounded = true, coyote = 0, buffer = 0, carrier = null, clock = 0, time = 0, playing = false, got = 0, won = false, stun = 0, squat = 0, near = 0, finish = 0, frozen = false;
 
 function toast(s, ms = 2200) { $('toast').textContent = s; $('toast').classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('on'), ms); }
 const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 function hud() { $('gems').textContent = `◆ ${got}/${worlds.course.gems.length}`; $('clock').textContent = fmt(clock); }
 
 function respawn(at = world.spawn) { pos.copy(at); vel.set(0, 0, 0); grounded = true; carrier = null; squat = 0; goblin.still(); }
-function restart() { clock = 0; got = 0; won = playing = false; for (const g of worlds.course.gems) { g.taken = false; g.mesh.visible = true; } safe.copy(world.spawn); hud(); }
+function restart() { clock = 0; got = 0; won = playing = false; document.body.classList.remove('won'); for (const g of worlds.course.gems) { g.taken = false; g.mesh.visible = true; } safe.copy(world.spawn); hud(); }
 const JUMP = 8.7, SQUAT_TIME = .06; // he gathers for a moment first, too short to feel like a delay
 // Soft contact shadow straight below him while jumping: shows where he lands
 const spot = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
@@ -71,15 +71,22 @@ function over(s, x, z, pad = 0) {
   return Math.abs(dx * c - dz * n) < s.hx + pad && Math.abs(dx * n + dz * c) < s.hz + pad;
 }
 
+/** After the finish he steps out in front of the portal and turns to the camera. */
+function face(dt) {
+  const q = world.portal, k = 1 - Math.exp(-dt * 7); vel.x = (q.x + .22 - pos.x) * 5; vel.z = (q.z + .85 - pos.z) * 5;
+  let d = controls.yaw - heading; d = Math.atan2(Math.sin(d), Math.cos(d)); heading += d * k;
+}
+
 function step(dt) {
   world.update(dt, time);
   const inp = controls.read(), yaw = controls.yaw; stun = Math.max(0, stun - dt);
   if (inp.jump) { buffer = .2; inp.jump = false; }
-  let mag = stun ? 0 : Math.min(1, Math.hypot(inp.x, inp.y));
+  if (won) { buffer = 0; face(dt); }
+  let mag = stun || won ? 0 : Math.min(1, Math.hypot(inp.x, inp.y));
   if (mag && mode === 'course' && !won) playing = true;
   if (playing) clock += dt;
   const dx = (inp.x * Math.cos(yaw) - inp.y * Math.sin(yaw)), dz = (-inp.x * Math.sin(yaw) - inp.y * Math.cos(yaw));
-  if (!stun) {
+  if (!stun && !won) {
     const k = 1 - Math.exp(-dt * (grounded ? 13 : 9));
     const top = RUN_SPEED * (mode === 'course' ? 1.2 : 1); // a touch quicker on the course, so that jumps carry
     vel.x += (dx * top - vel.x) * k; vel.z += (dz * top - vel.z) * k;
@@ -120,16 +127,17 @@ function step(dt) {
   if (pos.y < -9) { respawn(safe); audio.play('fall'); toast('Ups! Prøv igen', 1200); }
   const q = world.portal;
   if (!won && Math.hypot(pos.x - q.x, pos.z - q.z) < 1 && Math.abs(pos.y - q.y) < 1.5) {
-    won = true; playing = false; audio.play('win'); const n = world.gems.length;
+    won = true; document.body.classList.add('won'); playing = false; squat = 0; goblin.cheer(); audio.play('win'); const n = world.gems.length;
     toast(got === n ? `Perfekt! Alle ${n} krystaller på ${fmt(clock)}` : `I mål på ${fmt(clock)} med ${got}/${n} krystaller`, 4500);
-    setTimeout(() => { if (mode === 'course' && won) { respawn(world.spawn); restart(); heading = Math.PI; } }, 2600);
+    clearTimeout(finish); finish = setTimeout(() => { if (mode === 'course' && won) { respawn(world.spawn); restart(); heading = Math.PI; } }, 3700);
   }
   hud();
 }
 
 function frameCamera(dt, snap) {
   const portrait = camera.aspect < 1, C = mode === 'studio' ? { d: 7.9, h: 3.75, look: .86 } : { d: 9.8, h: 5.0, look: .9 };
-  const far = portrait ? 1.06 : 1, k = snap ? 1 : 1 - Math.exp(-dt * 5.5);
+  near += ((won ? 1 : 0) - near) * (snap ? 1 : 1 - Math.exp(-dt * 3.5));
+  const far = (portrait ? 1.06 : 1) * (1 - .34 * near), k = snap ? 1 : 1 - Math.exp(-dt * 5.5);
   desired.copy(pos); if (!grounded && mode === 'course') desired.y = Math.max(-3, pos.y);
   camAt.lerp(desired, k);
   const yaw = controls.yaw;
@@ -141,14 +149,15 @@ function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h
 addEventListener('resize', resize); resize(); setMode(location.hash === '#bane' ? 'course' : 'studio'); if (location.hash !== '#bane') toast('Styr med joysticket', 2600);
 
 function show(dt, snap) {
-  goblin.position.copy(pos); goblin.rotation.y = heading + (frozen ? 0 : goblin.turn);
+  goblin.position.copy(pos); goblin.rotation.y = heading;
   if (!frozen) {
-    const speed = Math.hypot(vel.x, vel.z) / RUN_SPEED, a = goblin.phase; goblin.update(dt, speed, !grounded, vel.y);
+    const speed = Math.hypot(vel.x, vel.z) / RUN_SPEED, a = goblin.phase; goblin.update(dt, won ? 0 : speed, !grounded, vel.y);
+    goblin.position.y += goblin.hop; if (goblin.touched) audio.play('land', carrier?.snd, .35);
     // The boots touch down at these two points of the run cycle
     const b = goblin.phase + (goblin.phase < a ? 1 : 0);
-    if (grounded && speed > .15) for (const f of FOOTFALLS) if ((f > a && f <= b) || (f + 1 > a && f + 1 <= b)) audio.play('step', carrier?.snd, Math.min(1, speed));
+    if (grounded && !won && speed > .15) for (const f of FOOTFALLS) if ((f > a && f <= b) || (f + 1 > a && f + 1 <= b)) audio.play('step', carrier?.snd, Math.min(1, speed));
   }
-  const gap = pos.y - under; spot.visible = !grounded && under > -50 && gap > .02;
+  const gap = pos.y + goblin.hop - under; spot.visible = (!grounded || goblin.hop > 0) && under > -50 && gap > .02;
   if (spot.visible) { const k = Math.min(1, gap / 3); spot.position.set(pos.x, under + .03, pos.z); spot.scale.setScalar(1.75 - .55 * k); spot.material.uniforms.a.value = Math.min(1, gap / .35) * (.72 - .3 * k); }
   magic.update(dt, view.height); frameCamera(dt, snap); renderer.render(scene, camera);
 }
