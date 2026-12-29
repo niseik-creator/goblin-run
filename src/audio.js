@@ -16,7 +16,7 @@ const E = 60 / BPM / 2, LOOP = 40 * 8 * E, SWING = .12;   // 40 bars; every othe
 export function makeAudio() {
   let ctx = null, master, sfx, music, nature, nextBird = 0, foot = 0, streak = 0, lastGem = 0;
   let muted = true; // every visit begins in silence
-  const get = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => null), file = get(themeUrl), extra = [get(discoUrl), get(magicUrl), get(stepsUrl), get(berriesUrl), get(ballsUrl)];
+  const get = (url) => fetch(url, { priority: 'low' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => null), file = get(themeUrl), extra = [get(discoUrl), get(magicUrl), get(stepsUrl), get(berriesUrl), get(ballsUrl)];
   let tune = null, flourish = null, keys = null, drums = null, slime = null, disco = null, begun = 0, at = -1, lastJump = 0, wish = 0, lead = 74;
 
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };

@@ -9,7 +9,7 @@ export function makeTrail(scene) {
   const prints = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4,
     vertexShader: `uniform float t;uniform vec4 soft[${SOFT}];attribute vec4 put,edge;attribute vec3 born;attribute vec2 fall;varying vec2 u;varying float a,s,rim;
-      void main(){a=(t-born.x)/${LIFE}.;s=born.y;u=(uv*2.-1.)*vec2(1.,-1.);float c=cos(put.w),n=sin(put.w);vec3 p=position;p=vec3(p.x*c+p.z*n,p.y,p.z*c-p.x*n)+put.xyz;
+      void main(){a=(t-born.x)/${LIFE}.;if(a>=1.){u=vec2(0.);s=rim=0.;gl_Position=vec4(2.,2.,2.,1.);return;}s=born.y;u=(uv*2.-1.)*vec2(1.,-1.);float c=cos(put.w),n=sin(put.w);vec3 p=position;p=vec3(p.x*c+p.z*n,p.y,p.z*c-p.x*n)+put.xyz;
         // On a jelly friend a print bends over its round shape, follows it when it is squashed, and ends at its rim: [x, ground, z, height]
         rim=1.;for(int i=0;i<${SOFT};i++){vec4 j=soft[i];if(distance(put.xz,j.xz)<.68&&put.y-j.y>.15&&put.y-j.y<.6){float r=length(p.xz-j.xz)*sqrt(j.w)/.525;rim=1.-smoothstep(.86,.98,r);p.y=j.y+.022+.32*j.w*pow(max(0.,1.-pow(r,6.)),.35);}}
         if(born.z>0.)rim*=1.-smoothstep(0.,.45,t-born.z); // another print has taken its place
@@ -39,11 +39,12 @@ export function makeTrail(scene) {
     fragmentShader: `varying float a,soft;void main(){vec2 c=abs(gl_PointCoord*2.-1.);float d=length(c),s=max(0.,1.-(c.x+c.y)*.9-6.*c.x*c.y);float m=mix(max(pow(max(0.,1.-d),2.2),s*s*1.6),pow(max(0.,1.-d*d),2.),soft);
       gl_FragColor=vec4(mix(vec3(1.,.36,.74),vec3(1.,.93,.98),m*(1.-.6*soft)),min(1.,a*m*1.25));}`,
   }));
-  prints.frustumCulled = dust.frustumCulled = false; prints.renderOrder = 1; dust.renderOrder = 3; scene.add(prints, dust); let next = 0;
+  prints.frustumCulled = dust.frustumCulled = false; prints.renderOrder = 1; dust.renderOrder = 3; scene.add(prints, dust); let next = 0, held = false, till = -1; // until then something of the last print can be seen
+  prints.visible = dust.visible = false;
   return {
     /** `on`: what he stands on, if the print may hang over its edge. */
     step(x, y, z, yaw, side, on = null) {
-      const i = next++ % N, t = uniforms.t.value; put.setXYZW(i, x, y + .045, z, yaw); born.setXYZ(i, t, side, 0); if (on) edge.setXYZW(i, on.x, on.z, on.r || on.hx, on.r ? 0 : on.hz); fall.setXY(i, on?.yaw || 0, on ? Math.min(on.h, 1.2) : 0); edge.needsUpdate = fall.needsUpdate = true; put.needsUpdate = born.needsUpdate = true;
+      const i = next++ % N, t = uniforms.t.value; till = t + LIFE + 1.5; put.setXYZW(i, x, y + .045, z, yaw); born.setXYZ(i, t, side, 0); if (on) edge.setXYZW(i, on.x, on.z, on.r || on.hx, on.r ? 0 : on.hz); fall.setXY(i, on?.yaw || 0, on ? Math.min(on.h, 1.2) : 0); edge.needsUpdate = fall.needsUpdate = true; put.needsUpdate = born.needsUpdate = true;
       for (let k = i * DUST; k < (i + 1) * DUST; k++) { at.setXYZ(k, x, y, z); time.setX(k, t); } at.needsUpdate = time.needsUpdate = true;
     },
     /** Older prints this close make room for new ones: they would run together into a blot. */
@@ -51,8 +52,10 @@ export function makeTrail(scene) {
     /** The prints to be seen now: [x, z, side] */
     get list() { const l = []; for (let i = 0; i < N; i++) if (uniforms.t.value - born.getX(i) < LIFE && !(born.getZ(i) > 0)) l.push([put.getX(i), put.getZ(i), born.getY(i)]); return l; },
     /** Round things that prints lie down on. */
-    mould(list) { uniforms.soft.value.forEach((v, i) => { const j = list?.[i]; if (j) v.set(j.x, j.ground, j.z, j.body.scale.y); else v.set(999, 0, 0, 1); }); },
-    update(dt, height) { uniforms.t.value += dt; uniforms.px.value = height / 2; },
-    clear() { for (let i = 0; i < N; i++) born.setX(i, -99); time.array.fill(-99); born.needsUpdate = time.needsUpdate = true; },
+    mould(list) { const l = uniforms.soft.value; for (let i = 0; i < SOFT; i++) { const j = list?.[i]; if (j) l[i].set(j.x, j.ground, j.z, j.body.scale.y); else l[i].set(999, 0, 0, 1); } },
+    update(dt, height) { uniforms.t.value += dt; uniforms.px.value = height / 2; prints.visible = dust.visible = held || uniforms.t.value < till; },
+    /** Shown once behind the start screen, so that the shaders are ready for the first step. */
+    warm(on) { held = on; },
+    clear() { till = -1; for (let i = 0; i < N; i++) born.setX(i, -99); time.array.fill(-99); born.needsUpdate = time.needsUpdate = true; },
   };
 }

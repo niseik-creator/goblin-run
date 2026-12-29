@@ -3,7 +3,8 @@ import * as THREE from 'three';
 
 export function makeGlow(renderer) {
   // The scene is drawn with the same encoding as on screen, so nothing changes colour by passing through here
-  const scene = new THREE.WebGLRenderTarget(4, 4, { samples: 4 }); scene.isXRRenderTarget = true; scene.texture.colorSpace = THREE.SRGBColorSpace; scene.texture.internalFormat = 'RGBA8';
+  // Nobody reads its depth, so it is not copied along with the colours
+  const scene = new THREE.WebGLRenderTarget(4, 4, { samples: 4, resolveDepthBuffer: false }); scene.isXRRenderTarget = true; scene.texture.colorSpace = THREE.SRGBColorSpace; scene.texture.internalFormat = 'RGBA8';
   const a = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }), b = a.clone(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const pass = (uniforms, body) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `varying vec2 u;${body}` });
   const bright = pass({ s: { value: scene.texture }, p: { value: new THREE.Vector2() } }, `uniform sampler2D s;uniform vec2 p;void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec3 q=texture2D(s,u+p*(vec2(mod(float(i),2.),floor(float(i)*.5))*2.-1.)).rgb;float m=max(q.r,max(q.g,q.b));c+=q*smoothstep(.72,1.,m);}gl_FragColor=vec4(c*.25,1.);}`);

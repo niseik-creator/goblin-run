@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { surface, chainSkin, sculpt, smin, ellipsoid, capsule, curve, lerp, clamp, smooth } from './geo.js';
 
 const { sin, cos, PI, abs, sign, pow, sqrt, hypot, max, min, floor } = Math, TAU = PI * 2;
-const seq = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
+export const seq = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 const memo = {}, once = (k, f) => (memo[k] ||= f());
 
 // ---------------------------------------------------------------- shapes
@@ -67,8 +67,8 @@ export function shells(g, layers, long) {
 
 /** Large pointed ears with a round lobe below; hollow in front. The fourth number of `rest` darkens the hollow. */
 const EAR = curve([[0, .062], [.10, .104], [.24, .140], [.40, .150], [.56, .132], [.72, .094], [.86, .050], [.95, .021], [1, .003]]);
-export function ear(L) {
-  const g = chainSkin(surface(40, 40, (u, v) => {
+export function ear(L, nu = 40, nv = 40) {
+  const g = chainSkin(surface(nu, nv, (u, v) => {
     const th = u * TAU, w = EAR(v)[0], c = cos(th), s = sin(th), t = lerp(.085, .032, v) * sqrt(min(1, (1 - v) / .06 + .02)); let z = s * t;
     if (s > 0) z -= (.085 * smooth(0, .2, v) * smooth(1, .5, v)) * pow(max(0, 1 - pow(abs(c - .02) / .80, 2.2)), 1.1) * s;
     return [c * w * .98 + .050 * sin(pow(v, .8) * PI) - .02 * v, v * L, z + .05 * c * c * (w / .15) - .03 * v * v];
@@ -112,9 +112,9 @@ export const pompom = () => once('pom', () => {
 
 // ---------------------------------------------------------------- textures
 
-const canvas = (w, h, draw, srgb, repeat = [1, 1]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw?.(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+export const canvas = (w, h, draw, srgb, repeat = [1, 1]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw?.(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
 /** Lays strands of yarn over each other, the highest on top, on a tile. Each: x, y, angle, half length, half width, colour, height, tilt. Red is the height, green the colour, blue light and shadow. */
-function weave(w, h, strands, { fibre = 1, low = .30, groove = () => 1 } = {}) {
+export function weave(w, h, strands, { fibre = 1, low = .30, groove = () => 1 } = {}) {
   const Z = new Float32Array(w * h), C = new Float32Array(w * h), B = new Float32Array(w * h), r = seq(31), hair = Float32Array.from({ length: 256 }, () => r());
   const fine = (x) => { const i = floor(x), f = x - i; return lerp(hair[i & 255], hair[(i + 1) & 255], f * f * (3 - 2 * f)); };
   strands.forEach(([X, Y, a, L, W, c, up, tilt], n) => {
@@ -128,14 +128,14 @@ function weave(w, h, strands, { fibre = 1, low = .30, groove = () => 1 } = {}) {
   return (g) => { const o = g.createImageData(w, h), d = o.data; for (let k = 0; k < Z.length; k++) { const q = groove(k % w / w, floor(k / w) / h); d[k * 4] = 255 * clamp(Z[k] * q); d[k * 4 + 1] = 255 * C[k]; d[k * 4 + 2] = 255 * clamp((B[k] || low * .5) * q * .84); d[k * 4 + 3] = 255; } g.putImageData(o, 0, 0); };
 }
 /** Fine stocking stitch: four columns side by side, every stitch a V of two loops. */
-const stitch = () => { const n = 256, c = n / 4, h = n / 6, r = seq(8), S = []; for (let y = 5; y >= 0; y--) for (let x = 0; x < 4; x++) for (const s of [-1, 1]) S.push([(x + .5 + s * .235) * c, (y + .5) * h, PI / 2 + s * (-.42 + (r() - .5) * .1), h * .98, c * .235,   .5, .10, .36]); return weave(n, n, S, { fibre: 1, low: .32, groove: (x) => lerp(.42, 1, pow(abs(sin(x * 4 * PI)), .6)) }); };
+export const stitch = () => { const n = 256, c = n / 4, h = n / 6, r = seq(8), S = []; for (let y = 5; y >= 0; y--) for (let x = 0; x < 4; x++) for (const s of [-1, 1]) S.push([(x + .5 + s * .235) * c, (y + .5) * h, PI / 2 + s * (-.42 + (r() - .5) * .1), h * .98, c * .235,   .5, .10, .36]); return weave(n, n, S, { fibre: 1, low: .32, groove: (x) => lerp(.42, 1, pow(abs(sin(x * 4 * PI)), .6)) }); };
 /** The rolled edge: narrow ribs up and down with deep grooves between them, and the stitches just visible on them. */
 const ribs = () => { const w = 256, H = 512, c = w / 4, h = H / 16, r = seq(6), S = []; for (let y = 15; y >= 0; y--) for (let x = 0; x < 4; x++) for (const s of [-1, 1]) S.push([(x + .5 + s * .21) * c, (y + .5) * h, PI / 2 + s * (-.75 + (r() - .5) * .3), h * 1.15, c * .23,   .5, .22, .34]); return weave(w, H, S, { fibre: 1, low: .50, groove: (x) => { const k = abs(((x * 4) % 1) - .5) * 2; return lerp(1, .30, smooth(.60, .98, k)) * (1 - .15 * k * k); } }); };
 /** The braid of the scarf: seven rows of thick strands that dive under each other, none quite like the next; the violet comes and goes along the yarn. */
 const braid = () => { const w = 1024, H = 560, rows = 8, n = 19, c = w / n, R = H / rows, r = seq(9), S = []; for (let y = 0; y < rows; y++) for (let x = 0; x < n; x++) for (const s of [-1, 1]) { const q = .44 + .20 * sin(x * .8 + y * 1.9 + s * .5) + .14 * sin(x * .27 - y * 2.3 + 1) + (r() - .5) * .62; S.push([(x + .5 + y * .41 + (r() - .5) * .40) * c, (y + .5 + s * .245 + (r() - .5) * .16) * R, s * (-.62 + (r() - .5) * .40), c * (1.06 + (r() - .5) * .34), R * (.262 + (r() - .5) * .07), clamp(q, .05, .95), .04 + r() * .14, .24]); } return weave(w, H, S, { low: .26 }); };
-const grain = (g, w, h, n, a, r, s = 2) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${r() > .5 ? '255,255,255' : '0,0,0'},${a * r()})`; g.fillRect(r() * w, r() * h, s, s); } };
+export const grain = (g, w, h, n, a, r, s = 2) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${r() > .5 ? '255,255,255' : '0,0,0'},${a * r()})`; g.fillRect(r() * w, r() * h, s, s); } };
 /** The same grain on every outfit, drawn once. */
-const fluff = (g, w, h) => { const c = once('fluff', () => { const q = document.createElement('canvas'); q.width = q.height = 1024; grain(q.getContext('2d'), 1024, 1024, 11000, .07, seq(17)); return q; }); for (let x = 0; x < w; x += 1024) g.drawImage(c, x, 0); };
+export const fluff = (g, w, h) => { const c = once('fluff', () => { const q = document.createElement('canvas'); q.width = q.height = 1024; grain(q.getContext('2d'), 1024, 1024, 11000, .07, seq(17)); return q; }); for (let x = 0; x < w; x += 1024) g.drawImage(c, x, 0); };
 /** The boot from the side: heel left, toe right. Seams, stitches, soft wear. */
 const HX = (w) => (z) => (z + .28) / .72 * w, HY = (h) => (y) => (1 - (y + .36) / .45) * h, CAP = (y) => .118 + (y + .2) * .28, HEEL = (y) => -.135 + .01 * sin(y * 9);
 function hide(g, w, h) {
@@ -164,15 +164,15 @@ const DOTS = (() => {
   const all = [...front, ...back], r = seq(21); for (let n = 0; n < 6000; n++) { const a = r() * TAU, Y = lerp(-.24, .30, r()); if (abs(Y + .02) > .055 && all.every(([b, q]) => { const d = abs(((a - b + PI) % TAU + TAU) % TAU - PI) * GIRTH((Y + q) / 2)[0]; return hypot(d, Y - q) > .125; })) all.push([a, Y, .026 + .011 * r(), floor(r() * 7)]); } return all;
 })();
 /** A round piece of felt with ragged edges, and its hairs. */
-const patch = (g, r, sx, sy, colour, q) => { g.save(); g.scale(sx, sy); g.fillStyle = 'rgba(0,30,20,.28)'; g.beginPath(); g.arc(0, r * .05, r * 1.06, 0, 7); g.fill(); g.fillStyle = colour; g.beginPath(); for (let i = 0; i <= 96; i++) { const a = i / 96 * TAU, k = r * (1 + .008 * sin(a * 3 + r * 90)); g.lineTo(cos(a) * k, sin(a) * k); } g.fill(); g.restore(); };
-const fuzz = (g, r, sx, sy, q, n = 120) => { g.save(); g.scale(sx, sy); g.lineWidth = r * .036; for (let i = 0; i < n; i++) { const a = q() * TAU, d = sqrt(q()) * r * .96, t = q() * TAU, l = r * .10; g.strokeStyle = q() > .5 ? 'rgba(255,255,255,.18)' : 'rgba(90,0,50,.10)'; g.beginPath(); g.moveTo(cos(a) * d, sin(a) * d); g.lineTo(cos(a) * d + cos(t) * l, sin(a) * d + sin(t) * l); g.stroke(); } g.restore(); };
+export const patch = (g, r, sx, sy, colour, q) => { g.save(); g.scale(sx, sy); g.fillStyle = 'rgba(0,30,20,.28)'; g.beginPath(); g.arc(0, r * .05, r * 1.06, 0, 7); g.fill(); g.fillStyle = colour; g.beginPath(); for (let i = 0; i <= 96; i++) { const a = i / 96 * TAU, k = r * (1 + .008 * sin(a * 3 + r * 90)); g.lineTo(cos(a) * k, sin(a) * k); } g.fill(); g.restore(); };
+export const fuzz = (g, r, sx, sy, q, n = 120) => { g.save(); g.scale(sx, sy); g.lineWidth = r * .036; for (let i = 0; i < n; i++) { const a = q() * TAU, d = sqrt(q()) * r * .96, t = q() * TAU, l = r * .10; g.strokeStyle = q() > .5 ? 'rgba(255,255,255,.18)' : 'rgba(90,0,50,.10)'; g.beginPath(); g.moveTo(cos(a) * d, sin(a) * d); g.lineTo(cos(a) * d + cos(t) * l, sin(a) * d + sin(t) * l); g.stroke(); } g.restore(); };
 function swirl(g, r, sx, sy, dark, light, q, turn) {
   patch(g, r, sx, sy, dark, q); g.save(); g.scale(sx, sy); g.rotate(q() * 6); g.fillStyle = light; g.strokeStyle = mix(light, dark, .45); g.lineWidth = r * .03; const n = 5, twist = 3.0 * turn, edge = r * .945, at = (p, k) => { const a = k / n * TAU + twist * pow(1 - p, 1.15); g.lineTo(cos(a) * p * edge, sin(a) * p * edge); };
   for (let k = 0; k < n; k++) { g.beginPath(); for (let i = 0; i <= 26; i++) at(i / 26, k); for (let i = 1; i < 8; i++) at(1, k + .54 * i / 8); for (let i = 26; i >= 0; i--) at(i / 26, k + .54); g.closePath(); g.fill(); g.stroke(); }
   g.restore(); fuzz(g, r, sx, sy, q, 170);
 }
-const mix = (a, b, k) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
-const shift = (c, h, s, l) => '#' + new THREE.Color(c).offsetHSL(h, s, l).getHexString();
+export const mix = (a, b, k) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
+export const shift = (c, h, s, l) => '#' + new THREE.Color(c).offsetHSL(h, s, l).getHexString();
 const far = (a, b) => { const p = new THREE.Color(a), q = new THREE.Color(b); return hypot(p.r - q.r, p.g - q.g, p.b - q.b); };
 /** The colour of the swirls: whichever stands out best from both the cream in them and the hat. */
 const candy = (o) => o.sweet || [o.scarf, o.gold, o.belt, '#d8407c'].reduce((a, c) => { const v = min(far(c, '#fbe3e6'), far(c, o.hat)); return v > a[1] + .05 ? [c, v] : a; }, ['', 0])[0];
@@ -195,9 +195,9 @@ export function dress(T, o) {
 // ---------------------------------------------------------------- materials
 
 /** The sheet is lit harder than the game: more of the sun and less of the sky on his materials, the global lights stay as they are. */
-const contrast = (s, sun, sky) => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.directDiffuse*=${sun.toFixed(2)};reflectedLight.indirectDiffuse*=${sky.toFixed(2)};`); };
+export const contrast = (s, sun, sky) => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.directDiffuse*=${sun.toFixed(2)};reflectedLight.indirectDiffuse*=${sky.toFixed(2)};`); };
 /** Wool: the stitches are darker in their gaps, felt lies smooth on top, and fine hairs catch light at the outline. `fur`: the see-through layers of fuzz. */
-function wool(m, { low = .5, hairs = .3, id = '', uniforms, vert = '', head = '', vertex = '', color = '', fur = 0, own = 0 }) {
+export function wool(m, { low = .5, hairs = .3, id = '', uniforms, vert = '', head = '', vertex = '', color = '', fur = 0, own = 0 }) {
   m.customProgramCacheKey = () => `wool${low}${hairs}${id}${fur}`; if (fur) { m.transparent = true; m.depthWrite = false; }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms); contrast(s, 1.28, .70);
@@ -209,14 +209,15 @@ function wool(m, { low = .5, hairs = .3, id = '', uniforms, vert = '', head = ''
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n{float f=1.-max(0.,dot(normalize(vNormal),normalize(vViewPosition)));totalEmissiveRadiance+=diffuseColor.rgb*${own.toFixed(2)}+(diffuseColor.rgb*.8+.05)*pow(f,2.2)*${hairs.toFixed(2)};${id === 'scarf' ? 'totalEmissiveRadiance+=vec3(1.,.42,.12)*vGlow*.30;' : ''}}`);
   }; return m;
 }
-function skinOf(color) {
-  const m = new THREE.MeshStandardMaterial({ color, roughness: .72 }); m.customProgramCacheKey = () => 'freckles';
+/** `spot`: colour of the freckles. `many`: bigger and closer together. `own`: more to paint, with the place in `p` and the freckles in `a`; needs an `id`. */
+export function skinOf(color, { id = '', spot = 'vec3(.40,.085,.045)', own = '', many = 0 } = {}) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: .72 }); m.customProgramCacheKey = () => 'freckles' + id;
   m.onBeforeCompile = (s) => {
     contrast(s, 1.12, .84); s.vertexShader = 'attribute vec4 rest;varying vec4 vRest;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest=rest;');
     s.fragmentShader = `varying vec4 vRest;vec3 h33(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
       float speck(vec3 p,float s,float n,float r){vec3 q=p/s,c=floor(q),h=h33(c+7.),k=h33(c+91.);float w=max(fwidth(q.x),max(fwidth(q.y),fwidth(q.z)));r*=.5+k.x;return step(h.x,n)*(1.-smoothstep(r-.02-w,r+.02+w,length(q-c-.5-(k-.5)*.45)))*(1.-smoothstep(.25,.6,w));}\n` + s.fragmentShader
-      .replace('#include <color_fragment>', `#include <color_fragment>\n{vec3 p=vRest.xyz;float a=max(speck(p,.050,.55,.105)*.92,max(speck(p+3.3,.032,.55,.11)*.75,speck(p+8.1,.022,.40,.12)*.5));
-        diffuseColor.rgb*=1.+.07*sin(p.x*23.+2.*sin(p.y*17.))*sin(p.y*19.+p.z*21.);diffuseColor.rgb*=mix(vec3(1.),vec3(.84,.66,.60),max(0.,vRest.w));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.40,.085,.045),a);}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n{vec3 p=vRest.xyz;float a=${many ? `max(speck(p*vec3(1.,.8,1.),.046,.80,.15)*.9,max(speck(p*vec3(.8,1.,1.)+3.3,.030,.80,.15)*.8,speck(p+8.1,.019,.65,.15)*.6))` : 'max(speck(p,.050,.55,.105)*.92,max(speck(p+3.3,.032,.55,.11)*.75,speck(p+8.1,.022,.40,.12)*.5))'};
+        diffuseColor.rgb*=1.+.07*sin(p.x*23.+2.*sin(p.y*17.))*sin(p.y*19.+p.z*21.);diffuseColor.rgb*=mix(vec3(1.),vec3(.84,.66,.60),max(0.,vRest.w));${own}diffuseColor.rgb=mix(diffuseColor.rgb,${spot},a);}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float f=1.-max(0.,dot(normalize(vNormal),normalize(vViewPosition)));totalEmissiveRadiance+=vec3(.42,.13,.07)*pow(f,2.2)*.38+diffuseColor.rgb*.10+vec3(1.,.40,.10)*max(0.,-vRest.w)*.34;}'); // light that comes through the skin at the edges
   }; return m;
 }

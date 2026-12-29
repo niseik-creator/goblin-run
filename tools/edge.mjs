@@ -25,4 +25,4 @@ const run = async (id) => {
     return { stops, wobbles, jerks, switches, starts, worst: +worst.toFixed(1), bad };
   }); await c.close(); return { id, ...r, ok: !errors && !r.jerks && !r.starts && r.wobbles > 10 };
 };
-const all = await Promise.all(['gnist', 'stilk', 'bolle', 'flora'].map(run)); for (const r of all) console.log('kant', JSON.stringify(r)); await Promise.race([b.close(), new Promise((r) => setTimeout(r, 3000))]); process.exit(all.every((r) => r.ok) ? 0 : 1);
+const all = await Promise.all(['bolle', 'stilk', 'flora'].map(run)); for (const r of all) console.log('kant', JSON.stringify(r)); await Promise.race([b.close(), new Promise((r) => setTimeout(r, 3000))]); process.exit(all.every((r) => r.ok) ? 0 : 1);

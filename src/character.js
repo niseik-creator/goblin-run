@@ -5,6 +5,7 @@ import { makeTextures, makeClothes, dress, FIRST } from './textures.js';
 import FIG from './figure.json';
 import { FIGURES } from './figures.js';
 import * as BOLLE from './bolle.js';
+import * as FLORA from './flora.js';
 
 // Measurements of body and motion, fitted against the reference material by tools/fit.mjs
 let G = FIG.shape, F = FIGURES[0]; // measurements of the figure being built
@@ -15,6 +16,7 @@ export { FIG, FIGURES };
  * The goblin wizard, measured from the reference recording (400 px = 1 unit, about 2.36 units tall).
  * It faces +Z, so its own right side is -X.
  */
+const OWN = { bolle: BOLLE, flora: FLORA }; // shapes and materials of their own
 const TAU = Math.PI * 2, D = Math.PI / 180;
 const { sin, cos, PI, sqrt, pow, abs, sign } = Math;
 
@@ -138,9 +140,8 @@ function sleeveGeometry() {
 }
 
 const UP = () => F.arm.upper, FORE = () => F.arm.fore;
-const EARS = { elf: [[0, .05], [.15, .075], [.35, .085], [.6, .06], [.85, .025], [1, .003]] };
 function earGeometry() {
-  const L = G.earL, W = curve(EARS[F.ears] || FIG.ear);
+  const L = G.earL, W = curve(FIG.ear);
   return chainSkin(surface(36, 36, (u, v) => {
     const th = u * TAU, w = W(v)[0], c = cos(th), s = sin(th), t = lerp(G.earT, .030, v) * sqrt(Math.min(1, (1 - v) / .05 + .02));
     let z = s * t;
@@ -205,8 +206,6 @@ function armGeometry(kind) {
   return chainSkin(g, (x, y) => smooth(-UP() + .09, -UP() - .09, y) + smooth(-w + .075, -w - .055, y));
 }
 
-/** Pale gills under the mushroom cap, from the head out to the rim. */
-const gillGeometry = () => { const [y0, , r1] = HAT(0); return surface(144, 10, (u, v) => { const th = u * TAU, r = lerp(.26, r1 + .012, v), rib = (u * 144 % 2 < 1 ? .012 : -.012) * sin(v * PI); return [sin(th) * r, y0 + .035 + .10 * (1 - v) + rib - .035 * v * v, cos(th) * r]; }); };
 const noseGeometry = () => surface(24, 24, (u, v) => { const th = u * TAU, r = (.058 - .026 * v + .016 * Math.exp(-(((v - .9) / .12) ** 2))) * sqrt(Math.max(0, 1 - pow(v, 9))) + 1e-4; return [sin(th) * r, .03 - .10 * v * v + cos(th) * r, .27 + .40 * v]; });
 /** A long leg with a knee, from the hip down along -Y; `a` and `b` are the lengths of thigh and shin. The last bit is inside the boot and turns with it. */
 const longLeg = (a, b, top, low) => chainSkin(surface(20, 50, (u, v) => { const th = u * TAU, y = v * (a + b + .13), knee = Math.exp(-(((y - a) / .075) ** 2)), calf = Math.exp(-(((y - a - b * .36) / .13) ** 2)), r = lerp(top, low, Math.min(1, y / (a + b))) + .010 * knee, z = cos(th) * r; return [sin(th) * r, -y, z + (z > 0 ? .010 * knee : -.014 * calf)]; }), (x, y) => smooth(-a + .15, -a - .15, y) + smooth(-a - b + .045, -a - b - .045, y));
@@ -396,6 +395,8 @@ const PROUD = {
   rx: .27, lx: .27, toe: 24,
 };
 const NONE = [], FISTS = [1, 1];
+/** Shadows of everything with bones. three's own material would change program each time a plain thing comes in between. */
+const BONED = new THREE.MeshDepthMaterial(), REACH = new THREE.Sphere(new THREE.Vector3(), 2.6);
 const CHEER = {
   seconds: 4.9, cues: [[1.04, 'lift'], [2.42, 'land'], [2.95, 'pose']],
   frame(t) {
@@ -436,12 +437,12 @@ export class Goblin extends THREE.Group {
   /** `figure`: one of FIGURES */
   constructor(figure = FIGURES[0]) {
     super(); F = this.figure = figure; G = this.shape = { ...FIG.shape, ...F.shape };
-    const B = F.own ? BOLLE : null, M = this.mats = B ? B.materials(F) : materials(F.skin), skin = (g, k) => (B && !g.attributes.rest ? B.rest(g, k) : g);
+    const B = F.own ? OWN[F.id] : null, M = this.mats = B ? B.materials(F) : materials(F.skin), skin = (g, k) => (B && !g.attributes.rest ? B.rest(g, k) : g);
     const node = (parent, x = 0, y = 0, z = 0) => { const o = new THREE.Bone(); o.position.set(x, y, z); parent.add(o); return o; };
     const mesh = (geo, mat, parent, cast = true) => { const o = new THREE.Mesh(geo, mat); o.castShadow = cast; o.receiveShadow = true; parent.add(o); return o; };
     this.skins = [];
     const skinned = (geo, mat, parent, bones) => {
-      const o = new THREE.SkinnedMesh(geo, mat); o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
+      const o = new THREE.SkinnedMesh(geo, mat); o.castShadow = o.receiveShadow = true; o.customDepthMaterial = BONED; o.boundingSphere = REACH; // wide enough for any pose, so nobody is drawn (or gets his bones sent) far outside the picture
       parent.add(o); this.skins.push([o, bones]); return o;
     };
     const body = this.body = node(this);
@@ -452,50 +453,58 @@ export class Goblin extends THREE.Group {
     // geometry in the hips' space; the skirt follows the hips and the shirt the chest
     this.shirt = skinned(chainSkin(inv(B ? B.shirt() : tunicGeometry()), (x, y) => smooth(-.1, .14, y)), M.cloth, hips, [hips, chest]);
     skinned(chainSkin(inv(B ? B.belt() : beltGeometry()), () => .42), M.leather, hips, [hips, chest]);
+    this.unseen = 0; this.shirt.onBeforeRender = this.shirt.onBeforeShadow = () => { this.unseen = 0; };
     this.scarf = node(chest, 0, .4 + F.up, 0);
-    mesh(B ? B.scarf(G) : arcUV(scarfGeometry(), 96).translate(0, -1.215, 0), M.scarf, this.scarf); const fuzz = (g, n, long, mat, parent) => mesh(B.shells(g, n, long), mat, parent, false); if (B) fuzz(B.scarf(G, 72, 20), 2, .009, M.scarfFur, this.scarf);
+    mesh(B ? B.scarf(G) : arcUV(scarfGeometry(), 96).translate(0, -1.215, 0), M.scarf, this.scarf); const fuzz = (g, n, long, mat, parent) => mesh(B.shells(g, n, long), mat, parent, false); if (B) fuzz(B.scarf(G, 72, B.head ? 12 : 20), 2, .009, M.scarfFur, this.scarf);
 
     // head, hat and ears
     const head = this.head = node(chest, 0, G.headY + F.up, 0);
     const skull = new THREE.SphereGeometry(.335, 48, 32), sp = skull.attributes.position;
     for (let i = 0; i < sp.count; i++) if (sp.getY(i) < 0) sp.setY(i, sp.getY(i) * .5); // flat below, hidden by the scarf
-    mesh(skull.translate(0, .03, 0).scale(B ? 1.06 : 1, 1, 1), M.face, head);
+    if (B?.head) mesh(B.head(), M.face, head); else mesh(skull.translate(0, .03, 0).scale(B ? 1.06 : 1, 1, 1), M.face, head);
     this.eyes = new THREE.Group(); head.add(this.eyes); this.eyes.visible = false;
-    const E = F.eyes; for (const s of [-1, 1]) { const e = mesh(B ? B.eye(E.k) : new THREE.SphereGeometry(.036, 16, 12).scale(E.k[0], E.k[1], .5), M.eye, this.eyes, false); e.position.set(s * E.x, E.y, .318); e.rotation.y = s * .33; e.receiveShadow = false; }
-    if (F.nose) mesh(noseGeometry(), M.skin, head); if (B) mesh(B.nose(), M.skin, head);
+    const E = F.eyes; for (const s of [-1, 1]) { const e = mesh(B ? B.eye(E.k) : new THREE.SphereGeometry(.036, 16, 12).scale(E.k[0], E.k[1], .5), M.eye, this.eyes, false); e.position.set(s * E.x, E.y, .318); e.rotation.y = s * .33; e.receiveShadow = false; if (B?.eyeAt) { const q = B.eyeAt(E, s); e.position.set(...q.at); e.rotation.set(...q.turn); } }
+    if (F.nose) mesh(noseGeometry(), M.skin, head); if (B?.nose) mesh(B.nose(), M.skin, head);
     // Laughing eyes for the party: two little arches
-    this.smile = new THREE.Group(); head.add(this.smile); this.smile.visible = false; const glad = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    for (const s of [-1, 1]) { const e = mesh(new THREE.TorusGeometry(.052, .0135, 8, 16, PI * .86).rotateZ(PI * .07).scale(1, .85, 1), glad, this.smile, false); e.position.set(s * .108, .0, .318); e.rotation.set(-.05, s * .33, -s * .12); e.receiveShadow = false; }
+    this.smile = new THREE.Group(); head.add(this.smile); this.smile.visible = false; const glad = M.glad || new THREE.MeshBasicMaterial({ color: 0xffffff });
+    for (const s of [-1, 1]) { const e = mesh(new THREE.TorusGeometry(.052, .0135, 8, 16, PI * .86).rotateZ(PI * .07).scale(1, .85, 1), glad, this.smile, false); e.position.set(s * .108, .0, .318); e.rotation.set(-.05, s * .33, -s * .12); e.receiveShadow = false; if (B?.eyeAt) { const q = B.eyeAt(E, s, .012); e.position.set(...q.at); e.position.y -= .012; e.rotation.set(q.turn[0], q.turn[1], -s * .12); e.scale.setScalar(.92); } }
     if (F.cap === 'wizard') { mesh(arcUV(brimGeometry(), 72), M.brim, head); mesh(bandGeometry(), M.leather, head); }
-    if (F.cap === 'mushroom') mesh(gillGeometry(), new THREE.MeshStandardMaterial({ color: 0xffe9d2, roughness: .9, side: THREE.DoubleSide, emissive: 0xffc9b0, emissiveIntensity: .16 }), head);
-    if (B) { mesh(B.brim(), M.brim, head); fuzz(B.brim(72, 9), 2, .008, M.brimFur, head); }
-    const joints = [0, .36, .58, .78].map((s) => HAT(s)); let prev = head, pp = [0, 0];
+    if (B) { mesh(B.brim(), M.brim, head); fuzz(B.brim(72, B.head ? 8 : 9), 2, .008, M.brimFur, head); }
+    const joints = B?.joints || [0, .36, .58, .78].map((s) => HAT(s)); let prev = head, pp = [0, 0];
     this.hat = joints.map(([y, z]) => { prev = node(prev, 0, y - pp[0], z - pp[1]); pp = [y, z]; return prev; });
-    const crown = (hg) => { const uv = hg.attributes.uv; return chainSkin(hg, (x, y, z, i) => { const s = uv.getY(i) / .94; return B ? smooth(.14, .56, s) + smooth(.36, .80, s) + smooth(.56, 1, s) : F.cap === 'mushroom' ? 0 : smooth(.2, .45, s) + smooth(.45, .66, s) + smooth(.66, .9, s); }); };
+    if (B?.crown) { // her own round hat: only its top gives a little, and the pompom nods
+      const soft = (g) => { const uv = g.attributes.uv; return chainSkin(g, (x, y, z, i) => B.give(uv.getY(i))); };
+      skinned(soft(B.crown()), M.hat, head, this.hat); skinned(B.shells(soft(B.crown(40, 14)), 2, .007), M.hatFur, head, this.hat).castShadow = false;
+      mesh(B.pompom(), M.pom, this.hat[3]).position.set(...B.pomAt); fuzz(B.pompom(false), 3, .026, M.pomFur, this.hat[3]).position.set(...B.pomAt);
+    } else {
+    const crown = (hg) => { const uv = hg.attributes.uv; return chainSkin(hg, (x, y, z, i) => { const s = uv.getY(i) / .94; return B ? smooth(.14, .56, s) + smooth(.36, .80, s) + smooth(.56, 1, s) : smooth(.2, .45, s) + smooth(.45, .66, s) + smooth(.66, .9, s); }); };
     skinned(crown(B ? hatGeometry(48, 44) : hatGeometry()), M.hat, head, this.hat); if (B) skinned(B.shells(crown(hatGeometry(36, 22)), 2, .007), M.hatFur, head, this.hat).castShadow = false;
     if (B) { const [y, z] = HAT(1), [y3, z3] = HAT(.78); const at = [B.lean(1)[0] - .02, y - y3 + .085, z - z3 - .01]; mesh(B.pompom(), M.pom, this.hat[3]).position.set(...at); fuzz(B.pompom(), 2, .016, M.pomFur, this.hat[3]).position.set(...at); }
+    }
+    if (B?.hair) { this.mane = new B.Mane(head, node); skinned(B.hair(), M.hair, head, this.mane.bones); }
+    if (B?.buckle) skinned(chainSkin(inv(B.buckle()), () => .42), M.buckle, hips, [hips, chest]);
 
     this.ears = [-1, 1].map((s) => {
-      const root = new THREE.Group(); root.position.set(s * G.earX, G.earY, 0); root.scale.x = s; head.add(root);
-      const a = node(root), b = node(a, 0, G.earL * .44, 0);
-      skinned(B ? B.ear(G.earL) : earGeometry(), M.skin, a, [a, b]); return { a, b, s };
+      const root = new THREE.Group(); root.position.set(s * G.earX, G.earY, G.earZ || 0); root.scale.x = s; head.add(root);
+      const a = node(root), b = node(a, ...(B?.earTip?.() || [0, G.earL * .44, 0]));
+      skinned(B ? B.ear(G.earL) : earGeometry(), M.ear || M.skin, a, [a, b]); return { a, b, s };
     });
 
     // arms
-    const handG = (k, n) => once(k + F.id, () => skin(armGeometry(n))), openG = handG('open', 0), fistG = handG('fist', 1), pointG = handG('point', 2), pairG = handG('pair', 3), sleeveG = sleeveGeometry(); if (B) { const uv = sleeveG.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * .36, .42 + .30 * uv.getY(i)); }
+    const handG = (k, n) => once(k + F.id, () => skin(armGeometry(n))), openG = handG('open', 0), fistG = handG('fist', 1), pointG = handG('point', 2), pairG = handG('pair', 3), sleeveG = B?.sleeve ? B.sleeve() : sleeveGeometry(); if (B && !B.sleeve) { const uv = sleeveG.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * .36, .42 + .30 * uv.getY(i)); }
     this.arms = [-1, 1].map((s) => {
       const root = new THREE.Group(); root.position.set(s * G.shX, G.shY + F.up, 0); root.scale.x = s; chest.add(root);
       const a = node(root), b = node(a, 0, -UP(), 0), h = node(b, 0, -FORE(), 0);
-      mesh(sleeveG, M.cloth, a);
+      mesh(sleeveG, M.sleeve || M.cloth, a);
       return { a, b, h, open: skinned(openG, M.skin, a, [a, b, h]), fist: skinned(fistG, M.skin, a, [a, b, h]), point: skinned(pointG, M.skin, a, [a, b, h]), pair: skinned(pairG, M.skin, a, [a, b, h]), s };
     });
 
     // legs
-    const legG = skin(new THREE.CylinderGeometry(G.legR * F.leg, .088 * F.leg, 1, 24, 1).translate(0, -.5, 0), .36), bootG = B ? B.boot() : once('boot', bootGeometry), soleG = B ? B.sole() : soleGeometry(), cuffG = B ? B.cuff() : cuffGeometry();
+    const legG = skin(new THREE.CylinderGeometry(G.legR * F.leg, .088 * F.leg, 1, 24, 1).translate(0, -.5, 0), .36), bootG = B ? B.boot() : once('boot', bootGeometry), soleG = B ? B.sole() : soleGeometry(), cuffG = B ? B.cuff?.() : cuffGeometry();
     this.legs = [-1, 1].map((s) => {
       const foot = new THREE.Group(); this.add(foot); let leg, shin, ankle;
       if (F.knee) { leg = node(this); shin = node(leg, 0, -F.knee[0], 0); ankle = node(shin, 0, -F.knee[1], 0); skinned(longLeg(...F.knee, G.legR * F.leg, .088 * F.leg), M.skin, leg, [leg, shin, ankle]); } else leg = mesh(legG, M.skin, this);
-      mesh(bootG, M.boot, foot); mesh(cuffG, M.boot, foot); mesh(soleG, M.sole, foot);
+      mesh(bootG, M.boot, foot); if (cuffG) mesh(cuffG, M.boot, foot); if (B?.bootFur) mesh(B.bootFur(), M.bootFur, foot, false); mesh(soleG, M.sole, foot);
       return { leg, shin, ankle, foot, s };
     });
 
@@ -528,8 +537,8 @@ export class Goblin extends THREE.Group {
   /** Touch-down: knees give way according to the impact (0..1). */
   land(k) { this.dipTo = k; if (this.leapt || k > .6) this.landed = 0; this.leapt = 0; }
   /** How far his hat reaches to the side. */
-  get wide() { return this.figure.cap === 'mushroom' ? .70 : this.figure.cap === 'cone' ? .46 : this.shape.brimR; }
-  still() { this.since = 9; this.fast = this.bound = 0; this.aloft = this.flip = false; this.clip = this.wind = this.knee = this.leapt = 0; this.landed = 9; this.gather = false; this.party = -1; this.fore = this.swing = null; this.edge = this.tip = this.lean = this.over = this.slide = 0; this.whoa = false; this.hands = null; this.turn = this.hop = this.ease = 0; this.happy(false); this.air = this.arms01 = this.duck = this.dip = this.dipTo = 0; }
+  get wide() { return this.figure.wide || (this.figure.cap === 'cone' ? .46 : this.shape.brimR); }
+  still() { if (this.mane) this.mane.fresh = true; this.since = 9; this.fast = this.bound = 0; this.aloft = this.flip = false; this.clip = this.wind = this.knee = this.leapt = 0; this.landed = 9; this.gather = false; this.party = -1; this.fore = this.swing = null; this.edge = this.tip = this.lean = this.over = this.slide = 0; this.whoa = false; this.hands = null; this.turn = this.hop = this.ease = 0; this.happy(false); this.air = this.arms01 = this.duck = this.dip = this.dipTo = 0; }
   /** speed: ratio of full running speed (0..1) */
   update(dt, speed, airborne = false, vy = 0) {
     this.time += dt; this.dt = dt; this.vy = vy;
@@ -590,23 +599,23 @@ export class Goblin extends THREE.Group {
    * every point moves straight out from the middle until it is outside the thigh; its neighbours follow, so that the cloth stays smooth.
    * It is pushed at once but sinks back slowly, ripples while running and lifts when falling. */
   drape(knee) {
-    const g = this.shirt.geometry, p = g.attributes.position, n = g.attributes.normal, W = 65, C = this._cloth ||= { p: p.array.slice(), n: n.array.slice(), out: new Float32Array(W), was: new Float32Array(p.count), lift: 0, speed: 0, m: new THREE.Matrix4(), a: new THREE.Vector3(), d: new THREE.Vector3() }, P = C.p, N = C.n, t = C.out;
+    const g = this.shirt.geometry, p = g.attributes.position, n = g.attributes.normal, W = 65, C = this._cloth ||= { p: p.array.slice(), n: n.array.slice(), out: new Float32Array(W), was: new Float32Array(p.count), lift: 0, speed: 0, m: new THREE.Matrix4(), legs: this.legs.map(() => ({ a: new THREE.Vector3(), d: new THREE.Vector3() })), r: Float64Array.from({ length: p.count }, (_, i) => Math.hypot(p.array[i * 3], p.array[i * 3 + 2]) || 1) }, P = C.p, N = C.n, t = C.out, was = C.was;
     this.hips.updateMatrix(); C.m.copy(this.hips.matrix); C.m.elements[12] += this.body.position.x; C.m.elements[13] += this.body.position.y; C.m.elements[14] += this.body.position.z; C.m.invert();
     const dt = Math.min(.05, this.dt || 0), sink = dt ? Math.exp(-dt * 11) : 0, air = this.air || 0, run = (this.run || 0) * (1 - air), hem = -.249 * this.figure.skirt, T = this.time || 0;
     const want = air * clamp(-(this.vy || 0) / 7, -.25, 1) * .085 + run * .012; C.speed += ((want - C.lift) * 210 - C.speed * 13) * dt; C.lift += C.speed * dt; this.dt = 0;
-    const legs = this.legs.map((L) => { const a = L.leg.position.clone().applyMatrix4(C.m), d = new THREE.Vector3(0, -1, 0).applyQuaternion(L.leg.quaternion).transformDirection(C.m); return { a, d }; }), R = this.shape.legR * this.figure.leg, wide = (this.fast || 0) * (this.clip || 0), len = knee + .06, most = this.figure.knee ? .12 + .2 * (this.knee || 0) + .13 * wide : .055; // short legs swing out so flat that the cloth would become a spike
+    const legs = C.legs; this.legs.forEach((L, i) => { legs[i].a.copy(L.leg.position).applyMatrix4(C.m); legs[i].d.set(0, -1, 0).applyQuaternion(L.leg.quaternion).transformDirection(C.m); }); const R = this.shape.legR * this.figure.leg, wide = (this.fast || 0) * (this.clip || 0), len = knee + .06, most = this.figure.knee ? .12 + .2 * (this.knee || 0) + .13 * wide : this.figure.give || .055; // short legs swing out so flat that the cloth would become a spike
     for (let j = 0; j < p.count / W; j++) {
       const y = P[j * W * 3 + 1]; if (y > -.03) continue; const inner = j > 33, r = R + (inner ? .016 : .040), fade = smooth(-.03, -.12, y);
       for (let i = 0; i < W; i++) {
-        const k = (j * W + i) * 3, x = P[k], z = P[k + 2], l = Math.hypot(x, z) || 1, ex = x / l, ez = z / l, deep = clamp((y + .02) / (hem + .02)), th = i / 64 * TAU; let far = deep * deep * (C.lift + run * .016 * sin(th * 3 + T * 17) + .003 * sin(th * 2 + T * 2.1));
+        const k = (j * W + i) * 3, x = P[k], z = P[k + 2], l = C.r[j * W + i], ex = x / l, ez = z / l, deep = clamp((y + .02) / (hem + .02)), th = i / 64 * TAU; let far = deep * deep * (C.lift + run * .016 * sin(th * 3 + T * 17) + .003 * sin(th * 2 + T * 2.1));
         for (const { a, d } of legs) { // where does the line from the middle through this point leave the thigh?
           const ox = x - a.x, oy = P[k + 1] - a.y, oz = z - a.z, od = ox * d.x + oy * d.y + oz * d.z, ed = ex * d.x + ez * d.z, A = 1 - ed * ed, B = ox * ex + oz * ez - od * ed, Q = ox * ox + oy * oy + oz * oz - od * od - r * r, D = B * B - A * Q;
           if (D <= 0 || A < .02) continue; const e = (-B + sqrt(D)) / A, h = od + e * ed; if (e > far && h > 0) far = e * smooth(len + .10, len, h);
         }
-        t[i] = Math.min(far, most) * fade; const w = j * W + i; if (C.was[w] * sink > t[i]) t[i] = C.was[w] * sink;
+        t[i] = Math.min(far, most) * fade; const w = j * W + i; if (was[w] * sink > t[i]) t[i] = was[w] * sink;
       }
-      for (let q = 0; q < 2; q++) { for (let i = 0; i < W * 2; i++) { const a = i % 64, b = (i + 1) % 64; t[b] = Math.max(t[b], t[a] * .86); } for (let i = W * 2; i > 0; i--) { const a = i % 64, b = (i + 63) % 64; t[b] = Math.max(t[b], t[a] * .86); } } t[64] = t[0]; C.was.set(t, j * W);
-      for (let i = 0; i < W; i++) { const k = (j * W + i) * 3, l = Math.hypot(P[k], P[k + 2]) || 1, ex = P[k] / l, ez = P[k + 2] / l, s = (t[(i + 1) % 64] - t[(i + 63) % 64]) * 3.2; p.array[k] = P[k] + ex * t[i]; p.array[k + 2] = P[k + 2] + ez * t[i]; if (wide > .01) { const q = Math.max(0, -.03 - P[k + 1]), o = Math.min(t[i], q * .97); p.array[k + 1] = P[k + 1] + (q - sqrt(q * q - o * o)) * wide; } else p.array[k + 1] = P[k + 1]; n.array[k] = N[k] - ez * s; n.array[k + 2] = N[k + 2] + ex * s; }
+      for (let q = 0; q < 2; q++) { for (let i = 0; i < W * 2; i++) { const a = i % 64, b = (i + 1) % 64; const v = t[a] * .86; if (v > t[b]) t[b] = v; } for (let i = W * 2; i > 0; i--) { const a = i % 64, b = (i + 63) % 64, v = t[a] * .86; if (v > t[b]) t[b] = v; } } t[64] = t[0]; was.set(t, j * W);
+      for (let i = 0; i < W; i++) { const k = (j * W + i) * 3, l = C.r[j * W + i], ex = P[k] / l, ez = P[k + 2] / l, s = (t[(i + 1) % 64] - t[(i + 63) % 64]) * 3.2; p.array[k] = P[k] + ex * t[i]; p.array[k + 2] = P[k + 2] + ez * t[i]; if (wide > .01) { const q = Math.max(0, -.03 - P[k + 1]), o = Math.min(t[i], q * .97); p.array[k + 1] = P[k + 1] + (q - sqrt(q * q - o * o)) * wide; } else p.array[k + 1] = P[k + 1]; n.array[k] = N[k] - ez * s; n.array[k + 2] = N[k + 2] + ex * s; }
     }
     p.needsUpdate = n.needsUpdate = true;
   }
@@ -636,8 +645,8 @@ export class Goblin extends THREE.Group {
     const low = 0; this.body.position.set(p.sway, p.bob + F.rise - low, p.lean); // up on his toes while running
     const swing = this.swing || [0, 0, 0]; rot(this.hips, p.hipPitch, p.hipYaw + swing[1], swing[2]); this.hips.position.x = swing[0];
     rot(this.chest, p.pitch, p.yaw, p.roll);
-    rot(this.scarf, p.headPitch * .5, p.headYaw * .5, p.headRoll * .35);
-    rot(this.head, p.headPitch, p.headYaw, p.headRoll);
+    rot(this.scarf, (p.headPitch + (F.nod || 0)) * .5, p.headYaw * .5, p.headRoll * .35);
+    rot(this.head, p.headPitch + (F.nod || 0), p.headYaw, p.headRoll);
     // Breathing: the chest swells, everything attached to it keeps its size and is only carried along
     const bx = 1 + .035 * p.breath, by = 1 + .016 * p.breath, bz = 1 + .055 * p.breath;
     this.chest.scale.set(bx, by, bz); this.head.scale.set(F.head / bx, F.head / by, F.head / bz); this.scarf.scale.set(F.scarf / bx, 1 / by, F.scarf / bz);
@@ -649,7 +658,7 @@ export class Goblin extends THREE.Group {
     }
     for (const [i, A] of this.arms.entries()) {
       const [s, o, e, n] = i ? [p.aLs, p.aLo, p.aLe, p.aLi] : [p.aRs, p.aRo, p.aRe, p.aRi];
-      const w = (p.wrist + (this.fore ? this.fore[i + 2] : 0)) * D, tw = (p.twist + (this.fore ? this.fore[i] : 0)) * D, out = o + F.splay * clamp(1 - o / 90);
+      const w = (p.wrist + (F.wrist || 0) + (this.fore ? this.fore[i + 2] : 0)) * D, tw = (p.twist + (this.fore ? this.fore[i] : 0)) * D, out = o + F.splay * clamp(1 - o / 90);
       // k: how far the arm is taken down and folded in
       const put = (k) => { A.a.rotation.set(-lerp(s, Math.min(s, 20), k) * D, 0, lerp(out, Math.min(out, 48), k) * D, 'XYZ'); A.b.rotation.set(-lerp(e, Math.min(e, 30), k) * D, tw, lerp(n, clamp(n, -60, 45), k) * D, 'ZXY'); A.h.rotation.set(0, 0, w); };
       put(0); if (F.roof && this.bumps(A)) { let lo = 0, hi = 1; for (let q = 0; q < 7; q++) { const m = (lo + hi) / 2; put(m); if (this.bumps(A)) lo = m; else hi = m; } put(hi); }
@@ -669,6 +678,6 @@ export class Goblin extends THREE.Group {
       };
       const shin = place(pitch); if (L.shin) { const d = pitch - shin, m = clamp(d, -50, 32 + 50 * (this.low || 0)); if (m !== d) place(shin + lerp(d, m, .85)); this.tread(L); } // an ankle only turns so far, but in a squat the boots stay flat
     }
-    if (this.shirt.skeleton) this.drape(F.knee ? F.knee[0] : .34);
+    if (this.shirt.skeleton && this.unseen++ < 4) { this.mane?.step(this, this.dt || 0); this.drape(F.knee ? F.knee[0] : .34); } else if (this.mane && !this.mane.fresh) { this.mane.fresh = true; this.mane.step(this, 0); this.mane.fresh = true; } // the hair first: drape uses up the time. Out of view it is laid to rest once, and begins from there
   }
 }

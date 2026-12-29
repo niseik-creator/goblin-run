@@ -1,5 +1,5 @@
 """Renders src/assets/berries.mp3: the rhythms of the berries in the grey world, two bars each, at the tempo and with the swing of the music.
-The patterns stand in src/berries.json: [sixteenth, sound, note, volume]. Drums and wood are the sampled instruments of tools/music.py; drops, pops and
+The patterns stand in src/berries.json: [sixteenth, sound, note, volume]; `soft` turns a whole rhythm down. Drums and wood are the sampled instruments of tools/music.py; drops, pops and
 rattles are made here. After the eight rhythms come three long, soft tones, which swell while the magic flies up to the hat.
 Usage: python tools/berries.py <sample-cache-dir>   (needs numpy and ffmpeg)"""
 import json, os, subprocess, sys, urllib.request
@@ -40,7 +40,7 @@ for b in berries:
         mix[k:k + len(x)] += x * v
     dry = mix.copy()
     for ms, g in ((23, .18), (47, .14), (83, .11), (139, .08), (211, .05)): k = int(ms * SR / 1000); mix[k:] += dry[:-k] * g
-    loop = mix[:size].copy(); tail = mix[size:]; loop[:len(tail)] += tail; loop *= .075 / np.sqrt((loop ** 2).mean()); loop = np.tanh(loop * 1.1) / 1.1
+    loop = mix[:size].copy(); tail = mix[size:]; loop[:len(tail)] += tail; loop *= .075 * b.get('soft', 1) / np.sqrt((loop ** 2).mean()); loop = np.tanh(loop * 1.1) / 1.1
     pad = int(PAD * SR); parts.append(np.concatenate([loop[-pad:], loop, loop[:pad]]))
 for m in (62, 69, 76):  # 2.8 s each: swells for a second, then lets go
     n = int(2.8 * SR); T = np.arange(n) / SR; tone = np.zeros(n)

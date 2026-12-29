@@ -65,9 +65,11 @@ const spot = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
   vertexShader: 'varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader: 'uniform float a;varying vec2 u;void main(){float d=1.-smoothstep(0.,1.,length(u));gl_FragColor=vec4(.05,.04,.1,a*d*d*(3.-2.*d));}',
 }));
-spot.renderOrder = 1; spot.visible = false; scene.add(spot); let under = -Infinity;
+spot.renderOrder = 1; spot.visible = false; scene.add(spot); let warming = false; let under = -Infinity;
 const safe = new THREE.Vector3();
 let loading = null; const loader = makeLoader(), pictures = warm();
+/** Things that only show now and then are drawn once in advance, so that the first jump does not wait for them. */
+const prime = (on) => { warming = on; magic.warm(on); trail.warm(on); };
 /** Builds the course behind the loading screen, step by step, and draws everything once so that nothing stutters later. */
 async function loadCourse() {
   const frame = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r, 0); }); });
@@ -78,7 +80,7 @@ async function loadCourse() {
     worlds.course = q.value; await frame(); enter('course');
     // Everything into view once: shaders are compiled and geometry and textures sent to the graphics chip
     const seen = []; world.group.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; seen.push(o); } });
-    show(0, true); for (const o of seen) o.frustumCulled = true; await frame(); choose(); await frame(); await frame(); await loader.finish();
+    prime(true); show(0, true); prime(false); for (const o of seen) o.frustumCulled = true; await frame(); choose(); await frame(); await frame(); await loader.finish();
   } catch (e) { console.error(e); worlds.course = null; enter('studio'); toast('Banen kunne ikke åbnes. Prøv igen.', 4000); loader.fail(); return; }
   last = performance.now(); acc = 0; loader.close(); setTimeout(worlds.course.slim, 1500);
   toast('Saml krystallerne og find portalen!', 2600); intro();
@@ -315,7 +317,7 @@ function show(dt, snap, part = 1) {
     const b = goblin.phase + (goblin.phase < a ? 1 : 0);
     if (grounded && !won && disco < 0 && speed > .15) for (const f of FOOTFALLS) if ((f > a && f <= b) || (f + 1 > a && f + 1 <= b)) { audio.play('step', carrier?.snd, Math.min(1, speed), carrier?.tune); footprint(); }
   }
-  const gap = at.y + goblin.hop - under; spot.visible = (!grounded || goblin.hop > 0) && under > -50 && gap > .02;
+  const gap = at.y + goblin.hop - under; spot.visible = warming || (!grounded || goblin.hop > 0) && under > -50 && gap > .02;
   if (spot.visible) { const k = Math.min(1, gap / 3); spot.position.set(at.x, under + .03, at.z); spot.scale.setScalar(1.75 - .55 * k); spot.material.uniforms.a.value = Math.min(1, gap / .35) * (.72 - .3 * k); }
   if (fresh < 1) cast.pop(goblin, fresh += dt);
   if (mode === 'studio' && !frozen) { cast.update(dt, at, view.height); world.balls.show(dt, time, at); world.berries.update(dt, time, audio.beats, goblin.hat[0], goblin.wide, view.height); }
@@ -331,12 +333,13 @@ function choose() {
   for (;;) { draw(); const ms = [draw(), draw(), draw()].sort((x, y) => x - y)[1]; if (ms < 11.5 || quality === LEVELS.length - 1) return; level(quality + 1); }
 }
 // Too slow while playing? One level down. If that does not help, the browser itself holds the pace back (battery saver): then back up again
-let sum = 0, count = 0, was = 0, fixed = false;
+// In the grey world, which is lighter, only when it has been slow twice in a row
+let sum = 0, count = 0, was = 0, fixed = false, slow = 0;
 function adapt(dt) {
-  if (fixed || document.hidden || mode !== 'course' || dt > .09) { sum = count = 0; return; }
+  if (fixed || document.hidden || dt > .09) { sum = count = 0; return; }
   sum += dt; if (++count < 50) return; const ms = sum / count * 1000; sum = count = 0;
   if (was && ms > was * .93 && ms > 18.5) { level(from); fixed = true; return; }
-  was = 0; if (ms > 18.5 && quality < LEVELS.length - 1) { was = ms; from = quality; level(quality + 1); }
+  was = 0; slow = ms > 18.5 ? slow + 1 : 0; if (slow > (mode === 'studio' ? 1 : 0) && quality < LEVELS.length - 1) { slow = 0; was = ms; from = quality; level(quality + 1); }
 }
 let from = 0;
 function loop(now) {
@@ -351,7 +354,7 @@ async function boot() {
   if (location.hash === '#bane') { setMode('course'); away(); renderer.setAnimationLoop(loop); return; }
   try {
     await frame(); while (cast.next()) await frame(); await Promise.race([world.berries.film.ready, new Promise((r) => setTimeout(r, 2500))]);
-    const seen = []; scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; seen.push(o); } }); world.berries.warm(true); world.balls.warm(true); show(0, true); world.berries.warm(false); world.balls.warm(false); for (const o of seen) o.frustumCulled = true; await frame(); show(0, true); await frame();
+    const seen = []; scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; seen.push(o); } }); world.berries.warm(true); world.balls.warm(true); prime(true); show(0, true); world.berries.warm(false); world.balls.warm(false); prime(false); for (const o of seen) o.frustumCulled = true; await frame(); show(0, true); await frame();
   } catch (e) { console.error(e); }
   last = performance.now(); acc = 0; renderer.setAnimationLoop(loop); away(); toast('Styr med joysticket', 2600);
 }

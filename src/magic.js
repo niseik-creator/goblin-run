@@ -104,9 +104,11 @@ function twinkles() {
 
 export function makeMagic(scene) {
   const bands = [ribbon(), ribbon()], stars = twinkles(); let band = 0; for (const b of bands) scene.add(b.m); scene.add(stars.m);
-  const pool = Array.from({ length: 6 }, burst); let next = 0;
+  const pool = Array.from({ length: 6 }, burst); let next = 0, held = false;
   for (const b of pool) scene.add(b.group);
   return {
+    /** Draws one of each kind behind the start screen, so that nothing has to be prepared at the first jump. They are finished: nothing can be seen of them. */
+    warm(on) { held = on; for (const o of [...bands.map((b) => b.m), ...pool.map((b) => b.group)]) o.visible = on; },
     /** kind: 'spark' (take-off) or 'smoke' (landing) */
     fire(kind, x, y, z, power = 1, gold = 0) {
       const b = pool[next++ % pool.length]; b.life = LIFE[kind]; b.group.position.set(x, y, z); b.group.rotation.y = Math.random() * 6.28;
@@ -117,7 +119,7 @@ export function makeMagic(scene) {
       const b = bands[band++ % 2], u = b.uniforms; b.life = life; b.m.position.set(x, y, z); b.m.rotation.y = yaw; u.t.value = 0; u.turns.value = turns; u.high.value = high; u.wide.value = wide; u.power.value = power; b.m.visible = true;
     },
     star(x, y, z, size = .5, life = .8, wait = 0) { const i = stars.next++ % STARS; stars.at.setXYZ(i, x, y, z); stars.life.setXYZ(i, stars.uniforms.t.value + wait, life, size); stars.at.needsUpdate = stars.life.needsUpdate = true; },
-    update(dt, height) { stars.uniforms.t.value += dt; stars.uniforms.px.value = height / 2; for (const b of bands) if (b.m.visible && (b.uniforms.t.value += dt / b.life) >= 1) b.m.visible = false; for (const b of pool) if (b.group.visible) { b.uniforms.px.value = height / 2; if ((b.uniforms.t.value += dt / b.life) >= 1) b.group.visible = false; } },
+    update(dt, height) { stars.uniforms.t.value += dt; stars.uniforms.px.value = height / 2; if (held) return; for (const b of bands) if (b.m.visible && (b.uniforms.t.value += dt / b.life) >= 1) b.m.visible = false; for (const b of pool) if (b.group.visible) { b.uniforms.px.value = height / 2; if ((b.uniforms.t.value += dt / b.life) >= 1) b.group.visible = false; } },
     clear() { stars.life.array.fill(-99); stars.life.needsUpdate = true; for (const b of bands) b.m.visible = false; for (const b of pool) b.group.visible = false; },
   };
 }

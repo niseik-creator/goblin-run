@@ -18,9 +18,11 @@ export function makeFilm() {
     ghost: new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }),
     ready: new Promise((ok) => { if (v.readyState >= 2) ok(); else for (const e of ['loadeddata', 'error']) v.addEventListener(e, ok, { once: true }); }),
     berry(i) {
-      const m = new THREE.Mesh(card, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { map: { value: map }, at: { value: new THREE.Vector2(i % 4 / 4, i < 4 ? .75 : .5) }, lean: { value: 0 } },
+      const m = new THREE.Mesh(card, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { map: { value: map }, at: { value: new THREE.Vector2(i % 4 / 4, i < 4 ? .75 : .5) }, lean: { value: 0 }, zest: { value: i === 1 ? 1 : 0 } },
         vertexShader: 'uniform float lean;varying vec2 u;void main(){u=uv;float s=length(modelMatrix[0].xyz),a=sin(lean),b=cos(lean);vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=mat2(b,a,-a,b)*position.xy*s;gl_Position=projectionMatrix*p;}',
-        fragmentShader: 'uniform sampler2D map;uniform vec2 at;varying vec2 u;void main(){vec2 q=at+clamp(u,.006,.994)*.25;float a=smoothstep(.03,.97,texture2D(map,q-vec2(0.,.5)).g);if(a<.01)discard;gl_FragColor=vec4(texture2D(map,q).rgb,a);}' }));
+        // `zest`: the orange one is a dull brown in the film; its fruit is made bright orange, light and shade stay, the leaves too
+        fragmentShader: `uniform sampler2D map;uniform vec2 at;uniform float zest;varying vec2 u;void main(){vec2 q=at+clamp(u,.006,.994)*.25;float a=smoothstep(.03,.97,texture2D(map,q-vec2(0.,.5)).g);if(a<.01)discard;vec3 c=texture2D(map,q).rgb;float k=c.r/.80,w=smoothstep(.42,.60,c.b);
+          vec3 o=mix(vec3(1.,.43,.015)*pow(k,1.15),vec3(1.,.86,.66),w);gl_FragColor=vec4(mix(c,min(o,1.),zest*smoothstep(.02,.12,c.r-c.g)),a);}` }));
       m.renderOrder = 2.5; m.visible = false; return m;
     },
     /** Every frame in the grey world: keeps it running. Is there a picture? */

@@ -5,7 +5,7 @@ const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.
 const p = await b.newPage(); p.on('console', (m) => /error|warn/.test(m.type()) && console.log(m.type(), m.text())); p.on('pageerror', (e) => console.log('ERR', e.message));
 p.on('requestfailed', (r) => console.log('FAILED', r.url()));
 await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-await p.goto(url + '?debug'); await p.waitForFunction('window.__g');
+await p.goto(url + '?debug'); await p.evaluate(() => localStorage.setItem('goblin-figure', 'flora')); await p.reload(); await p.waitForFunction('window.__g'); // Bolle has no button for clothes
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), snap = (n) => p.screenshot({ path: `${out}/${n}.png` }), st = () => p.evaluate(() => ({ ...__g.state(), x: __g.pos.x, z: __g.pos.z }));
 await wait(600); await snap('m1');
 const t = await p.touchscreen.touchStart(92, 744); await t.move(135, 720); await wait(700); console.log('joystick', await st()); await snap('m2'); await t.end();

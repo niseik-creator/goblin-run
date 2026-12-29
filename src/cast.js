@@ -4,9 +4,9 @@ import { FIGURES } from './character.js';
 
 const STRIPS = import.meta.glob('./assets/who/*_sway.webp', { eager: true, query: '?url', import: 'default' });
 const KEY = 'goblin-figure', store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
-const COLOUR = { gnist: 0xa86bff, stilk: 0x8fe860, bolle: 0xffa050, flora: 0xff7fc4 }, TALL = { gnist: 2.62, stilk: 3.62, bolle: 2.76, flora: 2.52 };
+const COLOUR = { stilk: 0x8fe860, bolle: 0xffa050, flora: 0xff7fc4 }, TALL = { stilk: 3.62, bolle: 2.76, flora: 2.52 };
 // Side by side in the far right corner, turned towards the camera: nearer to it they would stand in the way of the player
-const SPOTS = [[6.2, -9.6], [8.3, -9.6], [10.4, -9.6]], TOUCH = .85, CLEAR = 1.5;
+const SPOTS = [[7.2, -9.6], [9.5, -9.6]], TOUCH = .85, CLEAR = 1.5;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), swing = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /** Holds the left arm out and waves from the elbow, clear of the hat. */
 export const WAVE = { seconds: 1.7, cues: [], frame: (t, idle) => ({ pose: { ...idle, aLs: 14, aLo: 74 + 3 * Math.sin(t * 13), aLe: 10, aLi: 44 + 18 * Math.sin(t * 13), roll: 3, headRoll: -5, wrist: 0, fist: 0, earUp: idle.earUp + 8 }, hands: [0, 0], y: 0, turn: 0 }) };

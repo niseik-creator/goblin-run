@@ -14,7 +14,7 @@ for (const q of r.slice(0, 8)) check(`berry ${q.i}: taken on foot, ${q.things.jo
 { const f = await p.evaluate(async () => { const g = __g, B = g.worlds.studio.berries, v = B.film.video, wait = (ms) => new Promise((r) => setTimeout(r, ms)); while (g.loading || g.state().mode !== 'course') await wait(100); await wait(300); const rest = v.paused; g.setMode('studio'); await wait(900); const a = v.currentTime; await wait(700); return { rest, runs: v.currentTime !== a && !v.paused, size: v.videoWidth + 'x' + v.videoHeight, seen: B.list.filter((b) => b.there).every((b) => b.picture.visible) }; });
   check('the film of the berries runs in the grey world and rests on the course', f.rest && f.runs && f.seen && f.size === '1024x1216', JSON.stringify(f)); }
 // The magic, in quick time, for every figure
-for (const id of ['gnist', 'stilk', 'bolle', 'flora']) {
+for (const id of ['bolle', 'stilk', 'flora']) {
   await p.evaluate((i) => localStorage.setItem('goblin-figure', i), id); await p.goto('about:blank'); await p.goto(url); await p.waitForFunction('window.__g', { timeout: 20000 });
   const q = await p.evaluate(() => { const g = window.g = __g, B = g.worlds.studio.berries, G = g.controls; g.stop(); let x = 0; G.read = () => { G.x = x; G.y = 0; G.jump = false; return G; }; const run = window.run = (n) => { for (let i = 0; i < n; i++) g.tick(1); }; for (const k of [1, 3]) { const b = B.list[k]; g.pos.set(b.x, 0, b.z); g.vel.set(0, 0, 0); run(k === 1 ? 60 : 30); } g.heading = .5; return { taken: B.list.filter((b) => !b.there).map((b) => b.i).join() }; });
   if (out) await p.screenshot({ path: `${out}/b_${id}0.png` }); await p.evaluate(() => { run(240); }); if (out) await p.screenshot({ path: `${out}/b_${id}1.png` });

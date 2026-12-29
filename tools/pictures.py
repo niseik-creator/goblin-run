@@ -27,7 +27,6 @@ for i in ids:
         if b[0] < 2 or b[1] < 2 or b[2] > W - 2 or b[3] > H - 1: print('WARNING: cut off', i, k, b, (W, H))
         strip.paste(f.resize((w, h), 3), (w * k, 0))
     save(strip, f'{WHO}/{i}_sway.webp', 78)
-    if i == 'gnist': b = F[0].getbbox(); print('gnist height in units', (b[3] - b[1]) / 200)
 if ALL: # longest side in pixels
     for n, k in dict(island=900, pink=360, mint=360, blue=300, orange=260, pop=260, pop2=260, fluff=300, house=460, gem=120, ring=860, swirl=480).items():
         im = Image.open(f'{out}/{n}.png'); im = im.crop(im.getbbox()); q = k / max(im.size); save(im.resize((round(im.width * q), round(im.height * q)), 3), f'{LOAD}/{n}.webp', 82)
