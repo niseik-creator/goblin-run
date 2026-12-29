@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { surface, arcUV, curve, chainSkin, sculpt, smin, ellipsoid, capsule, clamp, lerp, smooth } from './geo.js';
 import { makeTextures } from './textures.js';
 import FIG from './figure.json';
@@ -277,22 +276,6 @@ function cheerPose(t, idle) {
   return [mix(mix(idle, SQUAT, down), CHEER, up), y];
 }
 
-/** Loose end of the scarf with fringes. It only comes out while he is in the air. */
-const TAIL = .66, TAIL_AT = [.05, .03, -.32];
-function tailGeometry() {
-  const strip = (x0, x1, y0, y1, w0, w1, d) => {
-    const g = surface(16, 12, (u, v) => {
-      const a = u * TAU, t = v, cap = sqrt(Math.max(0, 1 - pow(abs(2 * v - 1), 10))), ca = cos(a), sa = sin(a);
-      return [lerp(x0, x1, t) + sign(ca) * pow(abs(ca), .6) * lerp(w0, w1, t) * cap, -lerp(y0, y1, t), sign(sa) * pow(abs(sa), .8) * d * cap];
-    });
-    const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 2.1, p.getY(i) / .8);
-    return g;
-  };
-  const parts = [strip(0, 0, -.03, TAIL * .8, .075, .135, .03)];
-  for (let i = -2; i <= 2; i++) parts.push(strip(i * .052, i * .066, TAIL * .74, TAIL * (1 + .05 * cos(i * 2.3)), .027, .011, .02));
-  return chainSkin(mergeGeometries(parts), (x, y) => clamp(-y / TAIL * 4, 0, 3)).translate(...TAIL_AT);
-}
-
 // ---------------------------------------------------------------- rig
 
 export class Goblin extends THREE.Group {
@@ -316,10 +299,6 @@ export class Goblin extends THREE.Group {
     skinned(chainSkin(inv(beltGeometry()), () => .42), M.leather, hips, [hips, chest]);
     this.scarf = node(chest, 0, .4, 0);
     mesh(arcUV(scarfGeometry(), 96).translate(0, -1.215, 0), M.scarf, this.scarf);
-
-    this.tail = []; let link = this.scarf;
-    for (let i = 0; i < 4; i++) this.tail.push(link = i ? node(link, 0, -TAIL / 4, 0) : node(link, ...TAIL_AT));
-    this.tailMesh = skinned(tailGeometry(), M.scarf, this.scarf, this.tail); this.tailMesh.visible = false;
 
     // head, hat and ears
     const head = this.head = node(chest, 0, G.headY, 0);
@@ -362,7 +341,7 @@ export class Goblin extends THREE.Group {
     // Bind in a neutral position
     this.neutral(); this.updateMatrixWorld(true);
     for (const [o, bones] of this.skins) o.bind(new THREE.Skeleton(bones));
-    this.phase = 0; this.time = 0; this.run = 0; this.air = 0; this.arms01 = 0; this.duck = 0; this.dip = 0; this.dipTo = 0; this.out = 0; this.gather = false; this.party = -1; this.hop = 0; this.apply(idlePose(0));
+    this.phase = 0; this.time = 0; this.run = 0; this.air = 0; this.arms01 = 0; this.duck = 0; this.dip = 0; this.dipTo = 0; this.gather = false; this.party = -1; this.hop = 0; this.apply(idlePose(0));
   }
 
   neutral() { this.traverse((o) => { if (o.isBone) o.rotation.set(0, 0, 0); }); this.body.position.set(0, 0, 0); }
@@ -373,7 +352,7 @@ export class Goblin extends THREE.Group {
   cheer() { this.party = 0; this.gather = false; }
   /** Touch-down: knees give way according to the impact (0..1). */
   land(k) { this.dipTo = k; }
-  still() { this.gather = false; this.party = -1; this.hop = 0; this.air = this.arms01 = this.duck = this.dip = this.dipTo = this.out = 0; }
+  still() { this.gather = false; this.party = -1; this.hop = 0; this.air = this.arms01 = this.duck = this.dip = this.dipTo = 0; }
   /** speed: ratio of full running speed (0..1) */
   update(dt, speed, airborne = false, vy = 0) {
     this.time += dt;
@@ -386,7 +365,6 @@ export class Goblin extends THREE.Group {
     this.arms01 = airborne ? this.air : this.arms01 * Math.exp(-dt * lerp(6.5, 14, this.run));
     this.duck += ((this.gather ? 1 : 0) - this.duck) * ease(this.gather ? 60 : 13);
     this.dip += (this.dipTo - this.dip) * ease(40); this.dipTo *= Math.exp(-dt * 9); if (airborne) this.dipTo = 0;
-    this.out += ((airborne ? 1 : 0) - this.out) * ease(airborne ? 9 : 12);
     const ground = mix(idlePose(this.time), runPose(this.phase), this.run), jump = this.jump ||= {}; Object.assign(jump, jumpPose(vy)); if (!airborne) Object.assign(jump, FALL);
     const p = {}; for (const k in ground) p[k] = lerp(lerp(ground[k], jump[k], ARMS.has(k) ? this.arms01 : this.air), SQUAT[k], this.duck);
     if (!airborne && this.arms01 > .12 && this.run < .5) p.fist = 0;
@@ -397,14 +375,6 @@ export class Goblin extends THREE.Group {
       for (const k in p) p[k] = lerp(p[k], q[k], w); this.hop = y; this.touched = HOPS.some(([, b]) => t0 < b && t >= b); if (t > CHEER_SECONDS) this.party = -1;
     }
     this.apply(p);
-
-    // Scarf end: trails behind, lifts as he falls
-    const on = this.tailMesh.visible = this.out > .03;
-    if (on) {
-      const k = this.out, up = lerp(108, 28, smooth(-7, 7, vy)), t = this.time * 13;
-      this.tail[0].scale.setScalar(Math.max(.02, k));
-      this.tail.forEach((b, i) => b.rotation.set((i ? up * .10 + 13 * sin(t - i * 1.1) : up + 6 * sin(t)) * D, 0, 7 * sin(t * .7 - i) * D));
-    }
   }
   pose(phase) { return phase < 0 ? idlePose(0) : runPose(phase); }
   freeze(phase) { this.phase = phase; this.apply(phase < 0 ? idlePose(0) : runPose(phase)); }
