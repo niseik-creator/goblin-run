@@ -1,5 +1,5 @@
 """Renders src/assets/disco.mp3 (8 bars of odd little fairy-tale disco for the dance floor) and src/assets/magic.mp3
-(three harp-and-bells flourishes for the jump). Same sampled instruments as tools/music.py; the drums are made here.
+(harp-and-bells flourishes for the jump, one per note). Same sampled instruments as tools/music.py; the drums are made here.
 Usage: python tools/party.py <sample-cache-dir>   (needs numpy and ffmpeg)"""
 import os, subprocess, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -69,13 +69,14 @@ for b, c in enumerate(['Dm', 'Bb', 'F', 'C', 'Dm', 'Bb', 'Gm', 'A']):
 L = 8 * BAR; end = L + .9; mix = render(notes, L, drums)[:int(end * SR)]; fade = int(.8 * SR); mix[-fade:] *= np.linspace(1, 0, fade)[:, None] ** 1.5
 mix = np.tanh(mix / np.abs(mix).max() * 1.5); mix *= .8 / np.abs(mix).max(); save(np.concatenate([np.zeros((int(.3 * SR), 2)), mix]), 'disco.mp3', '112k')
 
-# ---------------------------------------------------------------- jump magic: 3 flourishes, 1.6 s each
-SLOT = 1.6; notes = []
-for v, (run, bells) in enumerate([((65, 69, 72, 74, 77, 81, 84, 86), (89, 93, 96, 98)), ((62, 67, 69, 74, 77, 79, 84, 89), (91, 86, 96, 101)), ((69, 72, 74, 77, 81, 84, 86, 91), (93, 98, 89, 96))]):
-    t0 = v * SLOT + .02
-    for k, m in enumerate(run): add('orchestral_harp', m, t0 + k * .026, .7, .34 + .05 * k, -.5 + k / 7)
-    for k, m in enumerate(run[-3:]): add('music_box', m + 12, t0 + .17 + k * .05, .8, .30, .3 - .3 * k)
-    for k, m in enumerate(bells): add('glockenspiel', m, t0 + .24 + k * .085, .7, .26 - .045 * k, (-.7, .7, -.3, .5)[k])
-mix = render(notes, 3 * SLOT, room=((31, .22), (67, .2), (113, .18), (181, .15), (263, .12), (367, .08)))[:int(3 * SLOT * SR)]
-for v in range(3): a = int(v * SLOT * SR); n = int(SLOT * SR); f = int(.35 * SR); mix[a + n - f:a + n] *= np.linspace(1, 0, f)[:, None]
+# ---------------------------------------------------------------- jump magic: one flourish for every note a jump can have
+# Each starts on its own clear note and runs upwards from there, so that the jumps together play a melody (see src/audio.js)
+SLOT = 1.4; LEADS = [69, 70, 71, 72, 74, 76, 77, 79, 81, 82, 83, 84]; notes = []; penta = [m for m in range(60, 110) if m % 12 in (0, 2, 5, 7, 9)]
+for v, lead in enumerate(LEADS):
+    t0 = v * SLOT + .02; run = [m for m in penta if m > lead][:7]
+    add('orchestral_harp', lead, t0, 1.1, .95); add('music_box', lead, t0, 1.1, .62, .1); add('marimba', lead, t0, .8, .42, -.1); add('glockenspiel', lead + 12, t0, .8, .16, .2)
+    for k, m in enumerate(run): add('orchestral_harp', m, t0 + .05 + k * .028, .6, .20 + .025 * k, -.5 + k / 6)
+    for k, m in enumerate((lead + 12, run[4] + 12 if run[4] + 12 <= 100 else run[4], lead + 24 if lead <= 77 else lead + 12)): add('glockenspiel', m, t0 + .27 + k * .09, .6, .19 - .04 * k, (-.7, .7, -.3)[k])
+mix = render(notes, len(LEADS) * SLOT, room=((31, .20), (67, .17), (113, .14), (181, .11), (263, .08)))[:int(len(LEADS) * SLOT * SR)]
+for v in range(len(LEADS)): a = int(v * SLOT * SR); n = int(SLOT * SR); f = int(.35 * SR); mix[a + n - f:a + n] *= np.linspace(1, 0, f)[:len(mix[a + n - f:a + n]), None]
 save(mix * .8 / np.abs(mix).max(), 'magic.mp3', '96k')

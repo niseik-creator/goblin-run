@@ -11,7 +11,7 @@ export function makeAudio() {
   let ctx = null, master, sfx, music, nature, nextBird = 0, foot = 0, streak = 0, lastGem = 0;
   let muted = false; try { muted = localStorage.getItem(KEY) === '1'; } catch { /* storage blocked */ }
   const get = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => null), file = get(themeUrl), extra = [get(discoUrl), get(magicUrl)];
-  let tune = null, flourish = null, disco = null, turnNo = 0;
+  let tune = null, flourish = null, disco = null, begun = 0, at = -1, lastJump = 0, wish = 0, lead = 74;
 
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
   function build() {
@@ -23,7 +23,7 @@ export function makeAudio() {
       if (!buffer) return;
       const s = ctx.createBufferSource(); s.buffer = buffer; s.loop = true;
       // The file has .3 s of the loop repeated at both ends, so this window is seamless whatever the decoder pads
-      s.loopStart = .15; s.loopEnd = .15 + LOOP; s.connect(music); s.start(0, .34);
+      s.loopStart = .15; s.loopEnd = .15 + LOOP; s.connect(music); s.start(0, .34); begun = ctx.currentTime - .04;
     }).catch((e) => console.warn('music', e));
     // Where the sound really begins: decoders differ in how much silence they leave in front
     const ready = (data) => data && new Promise((ok, no) => ctx.decodeAudioData(data, ok, no)).then((buffer) => { const d = buffer.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < .02) i++; return { buffer, start: Math.max(0, i / buffer.sampleRate - .004) }; });
@@ -46,9 +46,18 @@ export function makeAudio() {
     nextBird = t + rand(6, 14);
   }
 
-  /** Harp and little bells running upwards, three versions in turn. */
-  function shimmer(vol = .5, rate = 1) {
-    if (!flourish) return; const s = ctx.createBufferSource(), g = gain(vol, sfx); s.buffer = flourish.buffer; s.playbackRate.value = rate; s.connect(g); s.start(0, flourish.start + 1.6 * (turnNo++ % 3), 1.55);
+  // Every jump plays the next note of a little tune made from the theme. The note bends to the chord the music is on, so it always fits
+  const LEADS = [69, 70, 71, 72, 74, 76, 77, 79, 81, 82, 83, 84], TUNE = [74, 69, 74, 77, 76, 74, 72, 76, 79, 76, 81, 79, 77, 76, 72, 74];
+  const TRIAD = { Dm: [2, 5, 9], C: [0, 4, 7], F: [5, 9, 0], Am: [9, 0, 4], Bb: [10, 2, 5], G: [7, 11, 2] }, VERSE = ['Dm', 'Am', 'C', 'G', 'Dm', 'F', 'Am', 'Dm'], REFRAIN = ['F', 'C', 'Dm', 'Am', 'Bb', 'F', 'C', 'Dm'], BARS = [...VERSE, ...VERSE, ...REFRAIN, ...VERSE, ...REFRAIN];
+  const chord = () => BARS[Math.floor(((ctx.currentTime + .05 - begun) % LOOP + LOOP) % LOOP / LOOP * 40) % 40];
+  function nextNote() {
+    const t = ctx.currentTime; at = t - lastJump > 9 ? 0 : (at + 1) % TUNE.length; lastJump = t; const goal = TUNE[at], up = goal - wish, fits = begun ? LEADS.filter((m) => TRIAD[chord()].includes(m % 12)) : LEADS;
+    // Nearest note of the chord, but never the same one twice in a row, and rather in the direction of the tune
+    const cost = (m) => Math.abs(m - goal) + (m === lead ? 5 : 0) + ((m - lead) * up < 0 ? 1.5 : 0); wish = goal; return lead = fits.reduce((a, m) => cost(m) < cost(a) ? m : a);
+  }
+  /** Harp and little bells running upwards from the note `m`. */
+  function shimmer(m, vol = .5) {
+    if (!flourish) return; const s = ctx.createBufferSource(), g = gain(vol, sfx); s.buffer = flourish.buffer; s.connect(g); s.start(0, flourish.start + 1.4 * LEADS.indexOf(m), 1.36);
   }
   const FX = {
     // Little pitter-patter: soft wooden taps, left and right foot differ
@@ -57,7 +66,7 @@ export function makeAudio() {
       note({ f0: base, f1: base * .55, dur: .055, vol: .16 + .1 * run, type: 'triangle', bright: 1800 });
     },
     // A soft lift underneath, the magic on top
-    jump() { note({ f0: 220, f1: 700, dur: .24, vol: .15, hold: .06, type: 'triangle', bright: 1600, attack: .012 }); shimmer(.62); },
+    jump() { const m = nextNote(); note({ f0: hz(m - 19), f1: hz(m), dur: .22, vol: .13, hold: .06, type: 'triangle', bright: 1600, attack: .012 }); shimmer(m, .72); },
     land(surface, hard = .5) { note({ f0: 190, f1: 70, dur: .11, vol: .25 + .2 * hard, type: 'triangle', bright: 900 }); },
     gem() {
       const t = ctx.currentTime; streak = t - lastGem < 2.5 ? Math.min(streak + 1, 7) : 0; lastGem = t; // quick pickups climb
@@ -65,7 +74,7 @@ export function makeAudio() {
       note({ t, f0: hz(m), dur: .08, hold: .05, vol: .13, bright: 5200 }); note({ t: t + .075, f0: hz(m + 7), dur: .42, hold: .06, vol: .14, bright: 5200 });
       note({ t: t + .075, f0: hz(m + 19), dur: .3, vol: .05, type: 'sine', bright: 12000 });
     },
-    bounce() { note({ f0: 150, f1: 900, dur: .3, hold: .12, vol: .24, type: 'triangle', bright: 3000 }); note({ f0: 300, f1: 1200, dur: .26, hold: .08, vol: .06 }); shimmer(.62); },
+    bounce() { note({ f0: 150, f1: 900, dur: .3, hold: .12, vol: .24, type: 'triangle', bright: 3000 }); note({ f0: 300, f1: 1200, dur: .26, hold: .08, vol: .06 }); shimmer(nextNote(), .72); },
     hit() { const t = ctx.currentTime; note({ t, f0: 330, f1: 140, dur: .13, vol: .2, bright: 1800 }); note({ t: t + .1, f0: 220, f1: 75, dur: .22, vol: .22, bright: 1500 }); },
     fall() { const t = ctx.currentTime; [74, 71, 67, 62, 57].forEach((m, i) => note({ t: t + i * .09, f0: hz(m), f1: hz(m) * .93, dur: .12, hold: .04, vol: .13, bright: 2200 })); },
     win() {
@@ -73,7 +82,7 @@ export function makeAudio() {
       run.forEach((m, i) => { note({ t: t + i * .1, f0: hz(m + 7), dur: .16, hold: .06, vol: .12, bright: 4000 }); note({ t: t + i * .1, f0: hz(m - 5), dur: .16, hold: .06, vol: .14, type: 'triangle' }); });
       [62, 74, 78, 81, 86].forEach((m) => note({ t: t + .72, f0: hz(m), dur: 1.1, hold: .35, vol: .07, bright: 4000 }));
     },
-    swirl() { shimmer(.6); setTimeout(() => ctx && shimmer(.5), 330); },
+    swirl() { shimmer(74, .6); setTimeout(() => ctx && shimmer(81, .5), 330); },
     glint() { const t = ctx.currentTime; [93, 98, 105].forEach((m, i) => note({ t: t + i * .05, f0: hz(m), dur: .5, vol: .06, type: 'sine', bright: 12000 })); },
     // A small, surprised "whoa"
     wobble() { const t = ctx.currentTime; note({ t, f0: 520, f1: 390, dur: .16, hold: .05, vol: .07, type: 'triangle', bright: 1800, attack: .02 }); note({ t: t + .17, f0: 390, f1: 560, dur: .2, hold: .06, vol: .07, type: 'triangle', bright: 1800, attack: .02 }); },
@@ -95,6 +104,8 @@ export function makeAudio() {
       if (on && tune) { const s = ctx.createBufferSource(), g = gain(.62, master); s.buffer = tune.buffer; s.connect(g); s.start(0, tune.start); disco = { s, g }; }
     },
     play(name, ...a) { if (ctx && ctx.state === 'running' && !muted) FX[name](...a); },
+    /** For tests: the note of the last jump and the chord of the music. */
+    get tune() { return { lead, chord: chord(), fits: TRIAD[chord()].includes(lead % 12) }; },
     get muted() { return muted; },
     setMuted(m) {
       muted = m; try { localStorage.setItem(KEY, m ? '1' : '0'); } catch { /* storage blocked */ }
