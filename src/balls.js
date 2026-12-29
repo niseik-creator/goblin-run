@@ -2,23 +2,24 @@
 // fade together like an echo, until it lies still and can be kicked again. The landings fall on the eighths of the music.
 import * as THREE from 'three';
 import * as K from './candy.js';
+import { ekko, skins, thin, LOOKS } from './ekko.js';
 import { BPM } from './audio.js';
 
 const R = .36, E = 60 / BPM / 2, HIGH = .62, FADE = .84, END = .085, FAST = 5.6, RINGS = 14;
 /** Where they live: one on the grey slab, one on each floor. The place on a floor is seen from its middle. */
 const ANIMALS = [
-  { kind: 'antenna', c: 0x9fb4ff, at: [1.5, -2.5] }, { kind: 'bear', c: 0xff8a4a, floor: 'wood', at: [-2.6, 1.1] }, { kind: 'sprout', c: 0xff86d8, floor: 'meadow', at: [-.6, 1.3] },
-  { kind: 'bunny', c: 0x5fd0f5, floor: 'wool', at: [-2.4, .9] }, { kind: 'horns', c: 0x7fe06a, floor: 'choc', at: [-2.4, 1.1] },
+  { kind: 'antenna', at: [1.5, -2.5] }, { kind: 'bear', floor: 'wood', at: [-2.6, 1.1] }, { kind: 'sprout', floor: 'meadow', at: [-.6, 1.3] },
+  { kind: 'bunny', floor: 'wool', at: [-2.4, .9] }, { kind: 'horns', floor: 'choc', at: [-2.4, 1.1] },
 ];
 const over = (s, x, z, pad) => { const dx = x - s.x, dz = z - s.z; if (s.r) return dx * dx + dz * dz < (s.r + pad) ** 2; const c = Math.cos(s.yaw), n = Math.sin(s.yaw); return Math.abs(dx * c - dz * n) < s.hx + pad && Math.abs(dx * n + dz * c) < s.hz + pad; };
 const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** `middle(floor)`: the middle of a floor. */
 export function makeBalls(parent, solids, [x0, x1, z0, z1], middle) {
-  const list = ANIMALS.map(({ kind, c, floor, at }, i) => {
-    const g = new THREE.Group(), roll = new THREE.Group(), m = floor ? middle(floor) : [0, 0], add = (geo) => { const o = new THREE.Mesh(K.settle(geo, 1), K.candy); roll.add(o); return o; };
-    const body = add(K.slime(c, kind)), mouth = add(K.mouth()); body.castShadow = body.receiveShadow = true; mouth.position.set(0, -.055, .338); mouth.rotation.x = .1; roll.position.y = R; g.add(roll); parent.add(g);
-    return { i, c: new THREE.Color(c), home: [m[0] + at[0], m[1] + at[1]], g, roll, mouth, x: 0, z: 0, y: 0, base: 0, dx: 0, dz: 1, a: 0, n: 0, left: 0, d: E, h: 0, flip: false, t: 9, hard: 0, cool: 0, yaw: 0, tune: floor || 'grey' };
+  const list = ANIMALS.map(({ kind, floor, at }, i) => {
+    const g = new THREE.Group(), roll = new THREE.Group(), m = floor ? middle(floor) : [0, 0], [solid, coat] = ekko(kind), [skin, fur] = skins(), add = (geo, m) => { const o = new THREE.Mesh(geo, m); roll.add(o); return o; };
+    const body = add(solid, skin), mouth = add(K.settle(K.mouth(), 1), K.candy); thin(add(coat, fur)).renderOrder = 1; body.castShadow = body.receiveShadow = true; mouth.position.set(0, -.030, .347); mouth.rotation.x = .2; roll.position.y = R; g.add(roll); parent.add(g);
+    return { i, c: new THREE.Color(LOOKS[kind].ring), home: [m[0] + at[0], m[1] + at[1]], g, roll, mouth, x: 0, z: 0, y: 0, base: 0, dx: 0, dz: 1, a: 0, n: 0, left: 0, d: E, h: 0, flip: false, t: 9, hard: 0, cool: 0, yaw: 0, tune: floor || 'grey' };
   });
   // The echo to be seen: a ring runs out over the ground from every landing, as strong as its note
   const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), rings = Array.from({ length: RINGS }, () => {
@@ -78,7 +79,7 @@ export function makeBalls(parent, solids, [x0, x1, z0, z1], middle) {
         // On the way it looks ahead and turns somersaults while it is fast; at rest it looks at him
         const near = Math.hypot(at.x - b.x, at.z - b.z) < 7, goal = b.a ? Math.atan2(b.dx, b.dz) : near ? Math.atan2(at.x - b.x, at.z - b.z) : b.yaw; b.yaw += turn(goal - b.yaw) * (1 - Math.exp(-dt * (b.a ? 16 : 4)));
         const e = s * s * (3 - 2 * s); b.roll.rotation.set(b.a && b.flip ? e * Math.PI * 2 : 0, b.yaw, 0, 'YXZ');
-        const sing = Math.max(0, 1 - b.t / .26) * Math.min(1, .35 + b.hard); b.mouth.visible = sing > .03; b.mouth.scale.set(.85 - .15 * sing, .2 + .8 * sing, .9);
+        const sing = Math.max(0, 1 - b.t / .26) * Math.min(1, .35 + b.hard); b.mouth.visible = sing > .03; b.mouth.scale.set(.72 - .12 * sing, .15 + .65 * sing, .8);
       }
       for (const o of rings) { o.t += dt; const k = o.t / .7; o.visible = k < 1; if (o.visible) o.material.uniforms.k.value = 1 - (1 - k) ** 2; }
     },

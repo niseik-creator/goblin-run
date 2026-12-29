@@ -285,25 +285,6 @@ export function jelly(c) {
   out.push(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([-1, -.5, 0, .5, 1].map((t) => new THREE.Vector3(t * .115, .125 + .05 * t * t, .528 - .03 * t * t))), 12, .013, 6), 0x3a1024, { rough: .6 })); // a smile while it is quiet
   return merge(out);
 }
-/** A slime ball animal around the origin, .36 in radius, looking towards +z. `kind`: what it has on its head. The mouth is apart, see mouth(). */
-export function slime(c, kind) {
-  const A = col(c), B = A.clone().multiplyScalar(.6), lite = A.clone().lerp(col(0xffffff), .5), R = .36, out = [], ball = (r, colour, at, o = {}, s = [1, 1, 1]) => out.push(part(new THREE.SphereGeometry(r, r > .1 ? 14 : 10, r > .1 ? 10 : 8).scale(...s), colour, { at, ...o }));
-  out.push(part(new THREE.SphereGeometry(R, 36, 26), (x, y, z, k) => k.copy(B).lerp(A, smooth(-.34, -.05, y)).lerp(lite, .55 * smooth(.10, .36, y)).lerp(lite, .55 * smooth(.30, .10, hypot(x, y + .15)) * step01(z)), { rough: .5, glitter: .25, glow: .07 }));
-  for (let i = 0; i < 11; i++) { const a = i * 2.4 + .4, h = -.12 + .4 * i / 11, q = sqrt(1 - h * h / (R * R)) * R; if (cos(a) < .35) ball(.022 + .012 * (i % 3), lite, [sin(a) * q * .985, h * .985, cos(a) * q * .985], { rough: .4 }); } // bubbles in the slime, not on the face
-  for (const s of [-1, 1]) {
-    ball(.098, 0xfffaf2, [s * .125, .085, .285], { rough: .5 }); ball(.056, 0x2a1626, [s * .118, .092, .345], { rough: .3 }); ball(.018, 0xffffff, [s * .118 + .02, .122, .388], { glow: .6 }); ball(.048, 0xff8fb0, [s * .222, -.03, .272], { rot: [0, s * .7, 0] }, [1, .6, .45]);
-    ball(.10, B, [s * .15, -.30, .09], { rough: .6 }, [1, .55, 1.25]); // little feet
-    if (kind === 'bear') { ball(.105, A, [s * .235, .275, 0], { rough: .55 }, [1, 1, .6]); ball(.062, lite, [s * .24, .28, .045], { rough: .7 }, [1, 1, .5]); }
-    if (kind === 'bunny') { ball(.085, A, [s * .125, .46, -.02], { rough: .55, rot: [0, 0, -s * .18] }, [.85, 2.1, .6]); ball(.05, 0xffc4dc, [s * .127, .465, .025], { rough: .7, rot: [0, 0, -s * .18] }, [.8, 2.4, .5]); }
-    if (kind === 'horns') out.push(part(new THREE.ConeGeometry(.062, .17, 12), 0xfff0d2, { rough: .6, at: [s * .175, .375, .02], rot: [0, 0, -s * .42] }));
-    if (kind === 'sprout') ball(.10, 0x62c24a, [s * .10, .50, 0], { rough: .7, rot: [0, 0, s * .5] }, [1.1, .28, .62]);
-  }
-  if (kind === 'sprout') out.push(part(new THREE.CylinderGeometry(.018, .026, .17, 8), 0x4da23a, { at: [0, .42, 0] }));
-  if (kind === 'antenna') { out.push(part(new THREE.CylinderGeometry(.014, .022, .2, 8), B, { at: [0, .44, 0] })); ball(.062, 0xffe27a, [0, .56, 0], { rough: .5, glow: .35 }); }
-  out.push(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([-1, -.5, 0, .5, 1].map((t) => new THREE.Vector3(t * .085, -.055 + .035 * t * t, .357 - .018 * t * t))), 12, .011, 6), 0x3a1024, { rough: .6 }));
-  return merge(out);
-}
-const step01 = (z) => smooth(.05, .25, z);
 export const mouth = () => merge([part(new THREE.SphereGeometry(.085, 14, 8).scale(1.25, 1, .35), 0x3a1024), part(new THREE.SphereGeometry(.05, 10, 6).scale(1.2, .7, .4), 0xff6f8f, { at: [0, -.035, .018] })]);
 export function macaron(r, c) {
   const half = [[0, .0], [r * .8, -.005], [r * .95, -.06], [r, -.17], [r * .98, -.24]], shell = (o) => part(lathe(half, 44), c, { rough: .7, fuzz: .15, ...o });
