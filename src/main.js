@@ -84,7 +84,7 @@ async function loadCourse() {
   toast('Saml krystallerne og find portalen!', 2600); intro();
 }
 function setMode(m) {
-  sum = count = 0; if (loading) return loading;
+  sum = count = 0; if (loading) return loading; audio.calm();
   if (m === 'course' && !worlds.course) return loading = loadCourse().finally(() => { loading = null; });
   enter(m); if (m === 'course') { toast('Saml krystallerne og find portalen!', 2600); intro(); }
 }
@@ -96,7 +96,7 @@ function enter(m) {
   if (L.slab) world.slab.color.set(L.slab);
   const c = sun.shadow.camera; c.left = c.bottom = -L.shadow; c.right = c.top = L.shadow; c.near = 1; c.far = 40; c.updateProjectionMatrix();
   $('m-studio').setAttribute('aria-pressed', m === 'studio'); $('m-course').setAttribute('aria-pressed', m === 'course'); $('hud').hidden = m !== 'course';
-  magic.clear(); trail.clear(); pair.at = -99; heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; respawn(); restart(); camAt.copy(pos);
+  magic.clear(); trail.clear(); audio.calm(); worlds.studio.berries.clear(); pair.at = -99; heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; respawn(); restart(); camAt.copy(pos);
   if (m === 'studio') setTimeout(fillCast, 250);
 }
 $('m-studio').onclick = () => { setMode('studio'); audio.play('click'); }; $('m-course').onclick = () => { if (!hushed && audio.muted) { audio.setMuted(false); showSound(); } setMode('course'); audio.play('click'); };
@@ -218,7 +218,11 @@ function step(dt) {
   for (const [i, j] of world.jellies.entries()) { // every one of them has its own voice
     if (!j.solid) continue;    const on = grounded && carrier === j.solid; if (on && !j.on) { j.t = 0; j.hard = flew ? 1 : .25; audio.play(...j.play, flew ? 1 : .5); if (flew) { navigator.vibrate?.(15); for (let k = 0; k < 5; k++) { const a = k * 1.257 + i; magic.star(j.x + Math.sin(a) * .62, j.solid.top + .15 + .1 * (k % 2), j.z + Math.cos(a) * .62, .42, .7, k * .03); } } } j.on = on;
   }
-  if (mode !== 'course') { cast.touch(pos, squat > 0); return; }
+  if (mode !== 'course') {
+    cast.touch(pos, squat > 0); const b = world.berries.touch(pos);
+    if (b) { audio.play('berry', b.i, world.berries.life); navigator.vibrate?.(18); magic.fire('spark', b.x, b.y - .9, b.z, .8); magic.wind(pos.x, pos.y, pos.z, { turns: 2.2, high: 2.2, wide: .75, life: 1.1, yaw: heading }); for (let k = 0; k < 6; k++) { const a = k * 1.047; magic.star(b.x + Math.sin(a) * .45, b.y + .25 * Math.cos(a * 2), b.z + Math.cos(a) * .45, .5, .7, k * .035); } }
+    return;
+  }
   for (const p of world.pads) if (vel.y <= 0 && Math.hypot(pos.x - p.x, pos.z - p.z) < p.r && pos.y < p.top) { vel.y = p.power; grounded = false; coyote = 0; p.t = 0; squat = 0; goblin.leap(p.power); magic.fire('spark', p.x, p.top, p.z); audio.play('bounce'); }
   for (const g of world.gems) if (!g.taken && Math.hypot(pos.x - g.x, pos.z - g.z) < .75 && Math.abs(pos.y + .85 - g.y) < 1.2) { g.taken = true; g.mesh.visible = false; got++; audio.play('gem'); navigator.vibrate?.(12); }
   const d = world.disco, away = Math.hypot(pos.x - d.x, pos.z - d.z);
@@ -312,7 +316,7 @@ function show(dt, snap, part = 1) {
   const gap = at.y + goblin.hop - under; spot.visible = (!grounded || goblin.hop > 0) && under > -50 && gap > .02;
   if (spot.visible) { const k = Math.min(1, gap / 3); spot.position.set(at.x, under + .03, at.z); spot.scale.setScalar(1.75 - .55 * k); spot.material.uniforms.a.value = Math.min(1, gap / .35) * (.72 - .3 * k); }
   if (fresh < 1) cast.pop(goblin, fresh += dt);
-  if (mode === 'studio' && !frozen) cast.update(dt, at, view.height);
+  if (mode === 'studio' && !frozen) { cast.update(dt, at, view.height); world.berries.update(dt, time, audio.beats, goblin.hat[0], goblin.wide, view.height); }
   if (world.focus) { world.focus.set(at.x, at.y + 1, at.z); world.U.tall.value = .35 + goblin.figure.rise * 2; world.px.value = view.height; } magic.update(dt, view.height); trail.mould(world.jellies); trail.update(dt, view.height); frameCamera(dt, snap);
   if (mode === 'course') { const L = LOOK.course, g = groove; sun.intensity = L.power * (1 - .18 * g); hemi.color.set(L.sky); if (g > .002) hemi.color.lerp(PINK, g * .5); }
   const q = LEVELS[quality]; world.prepare?.(camera, q.grass);

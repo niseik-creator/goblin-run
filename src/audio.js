@@ -2,6 +2,8 @@ import themeUrl from './assets/theme.mp3';
 import discoUrl from './assets/disco.mp3';
 import magicUrl from './assets/magic.mp3';
 import stepsUrl from './assets/steps.mp3';
+import RHYTHMS from './berries.json';
+import berriesUrl from './assets/berries.mp3';
 
 /** Music (a recording of sampled instruments, see tools/music.py), soft birdsong and classic platform-game effects. */
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -13,8 +15,8 @@ const E = 60 / BPM / 2, LOOP = 40 * 8 * E, SWING = .12;   // 40 bars; every othe
 export function makeAudio() {
   let ctx = null, master, sfx, music, nature, nextBird = 0, foot = 0, streak = 0, lastGem = 0;
   let muted = true; // every visit begins in silence
-  const get = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => null), file = get(themeUrl), extra = [get(discoUrl), get(magicUrl), get(stepsUrl)];
-  let tune = null, flourish = null, keys = null, disco = null, begun = 0, at = -1, lastJump = 0, wish = 0, lead = 74;
+  const get = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => null), file = get(themeUrl), extra = [get(discoUrl), get(magicUrl), get(stepsUrl), get(berriesUrl)];
+  let tune = null, flourish = null, keys = null, drums = null, disco = null, begun = 0, at = -1, lastJump = 0, wish = 0, lead = 74;
 
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
   function build() {
@@ -31,7 +33,7 @@ export function makeAudio() {
     }).catch((e) => console.warn('music', e));
     // Where the sound really begins: decoders differ in how much silence they leave in front
     const ready = (data) => data && new Promise((ok, no) => ctx.decodeAudioData(data, ok, no)).then((buffer) => { const d = buffer.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < .02) i++; return { buffer, start: Math.max(0, i / buffer.sampleRate - .004) }; });
-    extra[0].then(ready).then((q) => { tune = q; }).catch((e) => console.warn('disco', e)); extra[1].then(ready).then((q) => { flourish = q; }).catch((e) => console.warn('magic', e)); extra[2].then(ready).then((q) => { keys = q; }).catch((e) => console.warn('steps', e));
+    extra[0].then(ready).then((q) => { tune = q; }).catch((e) => console.warn('disco', e)); extra[1].then(ready).then((q) => { flourish = q; }).catch((e) => console.warn('magic', e)); extra[2].then(ready).then((q) => { keys = q; }).catch((e) => console.warn('steps', e)); extra[3].then(ready).then((q) => { drums = q; }).catch((e) => console.warn('berries', e));
   }
 
   /** A clean note. Square and triangle waves go through a low-pass, which keeps them round instead of harsh. */
@@ -70,7 +72,7 @@ export function makeAudio() {
     choc: { row: 4, vol: .66, line: '04034042 05246420 26062462 13164310 47457424 36536531 04274642 57421030' }, // bassoon: an old friend with big shoes
   };
   for (const k in TUNES) { const T = TUNES[k]; T.goals = [...T.line.replaceAll(' ', '')].map((c) => SCALE[parseInt(c, 12)]); T.at = -1; T.last = T.wish = 0; }
-  let sung = null, late = 0;
+  let sung = null, late = 0; const layers = new Set();
   /** Where the music is, counted in steps: whole numbers on the eighths as they are played, swing included. */
   const stride = (t) => { const e = (t - begun) / E, bar = Math.floor(e / 2) * 2, q = e - bar; return bar + (q < 1 + SWING ? q / (1 + SWING) : 1 + (q - 1 - SWING) / (1 - SWING)); };
   /** The moment for the sound of a step: his boot lands a hair early, and the sound waits for the beat. */
@@ -133,6 +135,16 @@ export function makeAudio() {
     (t, v) => { const m = tuned(67); [0, 2, 1, -1, -3].forEach((d, i) => voice(t + i * .125, .10, [[0, m + d + 4], [.10, m + d]], [[0, 420, 1900], [.1, 520, 1500]], .16 * v * (1 - i * .1), { type: 'square' })); }, // hi-hi-hi-hi
   ];
   const FX = {
+    /** A berry: a rising chord at once, and from the next bar line or half bar on its rhythm runs along with the music for `life` seconds. */
+    berry(i, life) {
+      const now = ctx.currentTime, c = begun ? TRIAD[chord()] : TRIAD.Dm, up = []; if (!drums || !keys) { shimmer(74, .6); return; }
+      // While the magic flies up to the hat: the instrument of the floor runs up the chord, over a long, soft tone
+      for (let m = 60; up.length < 9; m++) if (c.includes(m % 12)) up.push(m); const floor = RHYTHMS[i].floor, two = 16 * E; for (let k = 0; k < 7; k++) sing(floor, up[k + (i % 2)], now + .02 + k * .13, .34 + .05 * k);
+      [up[0], up[2], up[4]].forEach((m, k) => { const near = [62, 69, 76].reduce((a, q, j) => Math.abs(q - m) < Math.abs([62, 69, 76][a] - m) ? j : a, 0), s = ctx.createBufferSource(); s.buffer = drums.buffer; s.playbackRate.value = 2 ** ((m - [62, 69, 76][near]) / 12); s.connect(gain([.30, .24, .20][k], sfx)); s.start(now, drums.start + .154 + RHYTHMS.length * (two + .4) + near * 2.8, 2.78); });
+      const first = begun ? begun + Math.ceil((now + .5 - begun) / (4 * E)) * 4 * E : now + .7, into = begun ? (Math.round((first - begun) / E) % 16 + 16) % 16 * E : 0, start = drums.start + .154 + .2 + i * (two + .4), s = ctx.createBufferSource(), g = gain(0, sfx), end = now + life, vol = .62 / (1 + .3 * layers.size); // several at once share the room
+      s.buffer = drums.buffer; s.loop = true; s.loopStart = start; s.loopEnd = start + two; g.gain.setValueAtTime(0, first - .01); g.gain.linearRampToValueAtTime(vol, first + .003); g.gain.setValueAtTime(vol, end - 2.4); g.gain.linearRampToValueAtTime(0, end); // it melts away with its magic
+      s.connect(g); s.start(first, start + into); s.stop(end + .05); const layer = { s, g, i, into: into / E, first }; layers.add(layer); s.onended = () => layers.delete(layer);
+    },
     friend(name, i, v = 1) {
       if (!keys) return FX.silly(i, v); const chordal = begun ? TRIAD[chord()] : TRIAD.Dm, notes = []; for (let m = 62; notes.length < 8; m++) if (chordal.includes(m % 12)) notes.push(m);
       const t0 = onBeat(); FRIENDS[name][i]((n) => notes[n], (m, t, vol, bend, long) => sing(name, m, t0 + t, vol * v * 1.15, bend, long));
@@ -185,6 +197,10 @@ export function makeAudio() {
     play(name, ...a) { if (ctx && ctx.state === 'running' && !muted) FX[name](...a); },
     /** For tests: the note of the last jump and the chord of the music. */
     get tune() { return { lead, chord: chord(), fits: TRIAD[chord()].includes(lead % 12) }; },
+    /** Ends the rhythms of the berries. */
+    calm() { if (ctx) for (const { s, g } of layers) { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setTargetAtTime(0, ctx.currentTime, .08); s.stop(ctx.currentTime + .5); } layers.clear(); },
+    /** For tests: the rhythms running now. */
+    get layers() { return [...layers].map(({ i, into, first }) => ({ i, into, off: Math.abs(((first - begun) / E) - Math.round((first - begun) / E)) })); },
     /** For tests: the note of the last step on a musical floor. */
     get sung() { return sung; },
     /** The music counted in steps, a moment ahead, for his feet to follow; null while it is silent. */

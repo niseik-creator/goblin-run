@@ -532,6 +532,8 @@ export class Goblin extends THREE.Group {
   stopParty() { if (this.party >= 0) this.party = Math.max(this.party, this.act.seconds - .01); }
   /** Touch-down: knees give way according to the impact (0..1). */
   land(k) { this.dipTo = k; if (this.leapt || k > .6) this.landed = 0; this.leapt = 0; }
+  /** How far his hat reaches to the side. */
+  get wide() { return this.figure.cap === 'mushroom' ? .70 : this.figure.cap === 'beanie' ? .46 : this.shape.brimR; }
   still() { this.since = 9; this.fast = this.bound = 0; this.aloft = this.flip = false; this.clip = this.wind = this.knee = this.leapt = 0; this.landed = 9; this.gather = false; this.party = -1; this.fore = this.swing = null; this.edge = this.tip = this.lean = this.over = this.slide = 0; this.whoa = false; this.hands = null; this.turn = this.hop = this.ease = 0; this.happy(false); this.air = this.arms01 = this.duck = this.dip = this.dipTo = 0; }
   /** speed: ratio of full running speed (0..1) */
   update(dt, speed, airborne = false, vy = 0) {

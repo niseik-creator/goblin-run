@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import * as K from './candy.js';
 import { makeAura } from './magic.js';
 import { FLOORS, floor, levels } from './floors.js';
+import { makeBerries } from './berries.js';
 
 /** Colour of the haze at the horizon. */
 export const FOG = 0x9593d8;
@@ -54,7 +55,8 @@ export function makeStudio() {
     K.aside(() => f.friends.forEach((c, n) => { const j = friend(c, x + (n - 1) * 1.45, -.01, z - (n === 1 ? .9 : .35), (n - 1) * .2, g); j.play = ['friend', f.tune, n]; j.solid.tune = f.tune; solids.push(j.solid); jellies.push(j); })); // three in an arc, close enough to walk across
   });
   for (const q of solids) q.tune ||= 'grey';
-  return { group: g, slab: s.material, solids, jellies, bound: [-11.6, 12 + 2 * W - .4, -11.6, 11.6], spawn: new THREE.Vector3(0, 0, 0), update(dt, t) { wobble(jellies, dt, t); } };
+  let berries; K.aside(() => { berries = makeBerries(g, (name) => { const i = FLOORS.findIndex((f) => f.tune === name); return [12 + W * (i % 2 + .5), D * (Math.floor(i / 2) - .5)]; }); });
+  return { group: g, slab: s.material, solids, jellies, berries, bound: [-11.6, 12 + 2 * W - .4, -11.6, 11.6], spawn: new THREE.Vector3(0, 0, 0), update(dt, t) { wobble(jellies, dt, t); } };
 }
 
 /** Obstacle course through a candy valley. All islands double as colliders.
