@@ -317,8 +317,19 @@ const FALL = {
 const mix = (a, b, w) => { const o = {}; for (const k in a) o[k] = lerp(a[k], b[k], w); return o; };
 // Always the same jump, but never quite identical: a few degrees of difference, drawn anew at every take-off
 const VARY = { aRs: 8, aRo: 9, aRe: 7, aLs: 8, aLo: 9, aLe: 7, roll: 2, headRoll: 2, headYaw: 4 };
-const vary = (pose) => { const o = { ...pose }; for (const k in VARY) o[k] += VARY[k] * (Math.random() * 2 - 1); return o; };
-const jumpPose = (vy, { top, fall }) => vy > 2.5 ? mix(top, RISE, smooth(2.5, 6.5, vy)) : mix(fall, top, smooth(-3, 2.5, vy));
+const vary = (pose, much = 1) => { const o = { ...pose }; for (const k in VARY) o[k] += much * VARY[k] * (Math.random() * 2 - 1); return o; };
+// Stilk's own jump, from his video: a deep squat with the fists out to the sides, off with long straight legs, knees pulled up and
+// open hands beside the hat at the top, legs out again for a soft deep landing. `up` is how far the boots are pulled up.
+const HANG = { ...RISE, hipPitch: 0, pitch: 0, headPitch: -4, hat: 4, earUp: 44, earTip: 8, wrist: 0 };
+const TUCK = {
+  squat: { ...SQUAT, bob: -.27, hipZ: -.10, hipPitch: 8, pitch: 6, headPitch: 6, hat: -4, earUp: 48, ...both(6, 88, 8, 6), rx: .20, lx: .20 },
+  rise: { ...HANG, ...both(14, 34, 34, -8), rx: .15, lx: .15, rz: 0, lz: 0, rp: -24, lp: -24, rl: 0, ll: 0 },
+  top: { ...HANG, headPitch: -2, ...both(6, 94, 8, 62), twist: -70, rx: .13, lx: .13, rz: .02, lz: .02, rp: -44, lp: -44, rl: 0, ll: 0 },
+  fall: { ...HANG, hat: 14, earUp: 58, ...both(4, 94, 8, 54), twist: -70, rx: .17, lx: .17, rz: .02, lz: .02, rp: -14, lp: -14, rl: 0, ll: 0 },
+  up: [-.08, .34, -.08], dip: .27, vary: .35,
+};
+const JUMP = { squat: SQUAT, rise: RISE, top: TOP, fall: FALL, up: null, dip: .13, vary: 1 };
+const jumpPose = (vy, { rise: RISE, top, fall }) => vy > 2.5 ? mix(top, RISE, smooth(2.5, 6.5, vy)) : mix(fall, top, smooth(-3, 2.5, vy));
 const ARMS = new Set(['aRs', 'aRo', 'aRe', 'aRi', 'aLs', 'aLo', 'aLe', 'aLi', 'wrist', 'twist']);
 
 /** Out of balance at an edge: tips over it (dir 1: in front of him, -1: behind him), arms going up and down like a seesaw,
@@ -482,7 +493,7 @@ export class Goblin extends THREE.Group {
     // Bind in a neutral position
     this.neutral(); for (const L of this.legs) if (L.shin) L.leg.scale.y = 1; this.updateMatrixWorld(true);
     for (const [o, bones] of this.skins) o.bind(new THREE.Skeleton(bones));
-    this.style = { top: TOP, fall: FALL }; this.phase = 0; this.time = 0; this.run = 0; this.air = 0; this.arms01 = 0; this.duck = 0; this.dip = 0; this.dipTo = 0; this.gather = false; this.party = -1; this.act = null; this.cues = NONE; this.hands = null; this.hop = 0; this.turn = 0; this.apply(idlePose(0));
+    this.jumps = this.figure.tuck ? TUCK : JUMP; this.style = this.jumps; this.phase = 0; this.time = 0; this.run = 0; this.air = 0; this.arms01 = 0; this.duck = 0; this.dip = 0; this.dipTo = 0; this.gather = false; this.party = -1; this.act = null; this.cues = NONE; this.hands = null; this.hop = 0; this.turn = 0; this.apply(idlePose(0));
   }
 
   neutral() { this.traverse((o) => { if (o.isBone) o.rotation.set(0, 0, 0); }); this.body.position.set(0, 0, 0); }
@@ -492,7 +503,7 @@ export class Goblin extends THREE.Group {
 
   happy(on) { this.smile.visible = !!on; this.eyes.visible = !on && !!this.rich; }
   /** Take-off */
-  leap() { this.gather = false; this.style = { top: vary(TOP), fall: vary(FALL) }; }
+  leap() { this.gather = false; const J = this.jumps; this.style = { rise: J.rise, top: vary(J.top, J.vary), fall: vary(J.fall, J.vary) }; }
   /** Starts the victory hops. */
   cheer() { this.party = 0; this.act = CHEER; this.gather = false; return this.act.seconds; }
   /** Starts the disco dance, DANCE.seconds long. */
@@ -516,9 +527,10 @@ export class Goblin extends THREE.Group {
     this.dip += (this.dipTo - this.dip) * ease(40); this.dipTo *= Math.exp(-dt * 9); if (airborne) this.dipTo = 0;
     const ground = mix(idlePose(this.time), runPose(this.phase), this.run), jump = this.jump ||= {};
     Object.assign(jump, airborne ? jumpPose(vy, this.style) : this.style.fall);
-    const p = {}; for (const k in ground) p[k] = lerp(lerp(ground[k], jump[k], ARMS.has(k) ? this.arms01 : this.air), SQUAT[k], this.duck);
+    const p = {}; for (const k in ground) p[k] = lerp(lerp(ground[k], jump[k], ARMS.has(k) ? this.arms01 : this.air), this.jumps.squat[k], this.duck);
     if (!airborne && this.arms01 > .12 && this.run < .5) p.fist = 0;
-    p.bob -= .13 * this.dip; p.headPitch += 9 * this.dip; p.pitch += 5 * this.dip; p.hat -= 9 * this.dip; p.earUp -= 10 * this.dip;
+    p.bob -= this.jumps.dip * this.dip; p.headPitch += 9 * this.dip; p.pitch += 5 * this.dip; p.hat -= 9 * this.dip; p.earUp -= 10 * this.dip;
+    this.low = this.figure.tuck ? clamp(2 * Math.max(this.duck, this.dip)) * (1 - this.air) : 0; p.hipZ -= .09 * this.dip * (this.low > 0);
     // At an edge: the wobble fades in, and out again as soon as he steps back
     const near = airborne ? 0 : this.edge || 0; if (near && near !== this.rim) { if (abs(near) + abs(this.rim || 0) > 2) this.tip = 0; this.rimT = 0; this.side = near; } this.rim = near; if (near) this.side = near; this.rimT = (this.rimT || 0) + dt;
     this.tip = (this.tip || 0) + ((near ? 1 : 0) - (this.tip || 0)) * ease(near ? 9 : 6); this.tilt = (this.tilt || 0) + ((this.side || 1) - (this.tilt || 0)) * ease(8);
@@ -635,9 +647,9 @@ export class Goblin extends THREE.Group {
     for (const [i, L] of this.legs.entries()) {
       const [x, z, pitch, lift] = i ? [p.lx, p.lz, p.lp, p.ll] : [p.rx, p.rz, p.rp, p.rl];
       let up = lift;
-      if (F.knee) { // long legs: swing through high, reach forward stretched, and stretch out in the air with one knee a little bent at the top
-        const air = this.air || 0, vy = this.vy || 0, rise = smooth(1, 5, vy), fall = smooth(-1, -5, vy), g = (((this.phase || 0) + i * .5) * CYCLE - 9 + CYCLE * 2) % CYCLE / 14.5 / .74;
-        up = lerp(up + .17 * (this.run || 0) * (g < 1 ? sin(g * PI) ** 1.3 : 0), -.10 * rise - .05 * fall + (1 - rise - fall) * (i ? -.10 : .06), air);
+      if (F.knee) { // long legs: swing through high, reach forward stretched, and pull both knees up at the top of a jump
+        const air = this.air || 0, vy = this.vy || 0, rise = smooth(2, 6.5, vy), fall = smooth(-2, -6.5, vy), U = TUCK.up, g = (((this.phase || 0) + i * .5) * CYCLE - 9 + CYCLE * 2) % CYCLE / 14.5 / .74;
+        up = lerp(up + .17 * (this.run || 0) * (g < 1 ? sin(g * PI) ** 1.3 : 0), U[0] * rise + U[2] * fall + U[1] * (1 - rise - fall), air);
       }
       L.leg.position.set(L.s * (lerp(.15, x, .35) + F.hip) + swing[0] + p.sway * .8, .70 + p.bob + F.rise - low, p.hipZ + z * F.gait * .12);
       L.foot.scale.set(G.bootW, G.bootH, G.bootL);
@@ -647,7 +659,7 @@ export class Goblin extends THREE.Group {
         if (L.shin) return this.bend(L, v, F.knee);
         L.leg.scale.y = v.length(); L.leg.quaternion.setFromUnitVectors(q, v.normalize());
       };
-      const shin = place(pitch); if (L.shin) { const d = pitch - shin, m = clamp(d, -30, 24); if (m !== d) place(shin + lerp(d, m, .85)); this.tread(L); } // an ankle only turns so far
+      const shin = place(pitch); if (L.shin) { const d = pitch - shin, m = clamp(d, -30, 24 + 50 * (this.low || 0)); if (m !== d) place(shin + lerp(d, m, .85)); this.tread(L); } // an ankle only turns so far, but in a squat the boots stay flat
     }
     if (this.wings) this.fold();
     if (this.shirt.skeleton) this.drape(F.knee ? F.knee[0] : .34);

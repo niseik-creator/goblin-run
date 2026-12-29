@@ -1,16 +1,16 @@
 // The four figures. They share skeleton, movements and wardrobe; what differs is proportions, headgear, ears, nose and skin.
-// `roof` is the underside of a wide hat [height in the head, radius]: hands stay below it.
+// `tuck`: jumps with the knees pulled up. `roof` is the underside of a wide hat [height in the head, radius]: hands stay below it.
 // Lengths are added to the goblin's own measurements (figure.json), `girth` is [width, depth, forward] at a height of the shirt.
 import { curve } from './geo.js';
 const look = (hat, cloth, gold, scarf, boot, belt, hatPattern, clothPattern) => ({ hat, cloth, gold, scarf, boot, belt, hatPattern, clothPattern });
-const BASE = { rise: 0, up: 0, skirt: 1, girth: null, head: 1, scarf: 1, stance: 0, hip: 0, leg: 1, knee: null, gait: 1, splay: 0, arm: { upper: .2741, fore: .20, thick: 1, sleeve: [1, 1] }, hat: null, cap: 'wizard', roof: null, ears: 'long', droop: 0, nose: null, wings: false, eyes: { x: .1, y: .02, k: [1, 1.3], c: 0xffe36b }, skin: 0x2fc4f4, shape: {}, outfit: null };
+const BASE = { rise: 0, up: 0, skirt: 1, girth: null, head: 1, scarf: 1, stance: 0, hip: 0, leg: 1, knee: null, gait: 1, splay: 0, arm: { upper: .2741, fore: .20, thick: 1, sleeve: [1, 1] }, hat: null, cap: 'wizard', roof: null, tuck: false, ears: 'long', droop: 0, nose: null, wings: false, eyes: { x: .1, y: .02, k: [1, 1.3], c: 0xffe36b }, skin: 0x2fc4f4, shape: {}, outfit: null };
 const make = (o) => ({ ...BASE, ...o });
 
 export const FIGURES = [
   make({ id: 'gnist', name: 'Gnist', line: 'Troldmanden' }),
   make({
     id: 'stilk', name: 'Stilk', line: 'Høj og ranglet', rise: .44, up: .17, skirt: 1.1, girth: curve([[.5, .84, .84, 0], [.815, .72, .72, 0], [1.0, .78, .78, 0], [1.215, .92, .92, 0]]), head: .92, scarf: .92, hip: -.045, stance: -.03, leg: .7, knee: [.435, .41], gait: 1.22,
-    arm: { upper: .43, fore: .35, thick: .68, sleeve: [.84, 1.12] }, ears: 'long', droop: -42, nose: 'long', roof: [.08, .58], skin: 0x7fe05a, eyes: { x: .078, y: .045, k: [.95, 1.75], c: 0xfff0a0 },
+    arm: { upper: .43, fore: .35, thick: .68, sleeve: [.84, 1.12] }, ears: 'long', droop: -42, nose: 'long', roof: [.08, .58], tuck: true, skin: 0x7fe05a, eyes: { x: .078, y: .045, k: [.95, 1.75], c: 0xfff0a0 },
     hat: [[0, .3101, .005, .305], [.09, .45, -.005, .282], [.18, .60, -.02, .255], [.29, .80, -.03, .222], [.4, .98, -.02, .192], [.52, 1.15, -.05, .162], [.64, 1.27, -.15, .136], [.76, 1.28, -.29, .112], [.88, 1.19, -.40, .086], [1, 1.07, -.45, .055]],
     shape: { shX: .165, brimR: .54, brimFront: .10, brimSide: .15, earL: .66, earT: .09, bootW: .80, bootH: .95, bootL: 1.04, scarfHF: .15 },
     outfit: look('#ff8d22', '#f7622c', '#fff0b0', '#36b4ff', '#7c4428', '#8c4420', 'stripes', 'stripes'),
