@@ -66,7 +66,13 @@ export function levels({ tune }, material, w, d) {
 }
 /** The four floors in the order of the slab: far left, far right, near left, near right. `size`: metres one tile covers. */
 export const FLOORS = [{ tune: 'wood', snd: 'wood', friends: [0xff5a86, 0xffd93f, 0x45c8f0], paint: planks, size: 3.0 }, { tune: 'meadow', snd: 'grass', friends: [0xffa53d, 0xff86d8, 0x9a78f5], paint: meadow, size: 2.6 }, { tune: 'wool', snd: 'grass', friends: [0x45c8f0, 0xffd93f, 0x6fdc6a], paint: knitting, size: 3.0 }, { tune: 'choc', snd: 'stone', friends: [0xffa53d, 0x6fdc6a, 0xff86d8], paint: chocolate, size: 4.0 }];
-export function floor({ paint, size }, w, d) {
-  const c = document.createElement('canvas'); c.width = c.height = N; paint(c.getContext('2d')); const map = new THREE.CanvasTexture(c); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.repeat.set(w / size, d / size);
+const painted = new Map();
+/** Painted once; both worlds lay the same picture on their ground. `w`, `d`: how many metres one unit of uv stands for. */
+export function pattern({ tune, paint, size }, w = 1, d = 1) {
+  if (!painted.has(tune)) { const c = document.createElement('canvas'); c.width = c.height = N; paint(c.getContext('2d')); painted.set(tune, new THREE.CanvasTexture(c)); }
+  const map = painted.get(tune).clone(); map.needsUpdate = true; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.repeat.set(w / size, d / size); return map;
+}
+export function floor(f, w, d) {
+  const map = pattern(f, w, d);
   return new THREE.MeshStandardMaterial({ map, roughness: 1 });
 }

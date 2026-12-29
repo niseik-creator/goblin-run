@@ -5,6 +5,7 @@ import { makeAura } from './magic.js';
 import { FLOORS, floor, levels } from './floors.js';
 import { makeBerries } from './berries.js';
 import { makeBalls } from './balls.js';
+import { islands } from './islands.js';
 
 /** Colour of the haze at the horizon. */
 export const FOG = 0x9593d8;
@@ -63,7 +64,7 @@ export function makeStudio() {
 
 /** Obstacle course through a candy valley. All islands double as colliders.
  * Built in steps: yields how far it is (0-1) and returns the world, so that a loading screen can follow along. */
-export function* makeCourse() {
+export function* makeCourse(film) {
   yield 0; K.paintLawn(); yield .06;
   const group = new THREE.Group(), solids = [], blocks = [], gems = [], pads = [], jellies = [];
   const M = { gem: std(0xffc62e, { emissive: 0xe08a00, emissiveIntensity: .38, roughness: .6, flatShading: true }) };
@@ -83,7 +84,8 @@ export function* makeCourse() {
 
   // The gingerbread house stands on its own island beyond the grove, with a bridge, and jelly friends in an arc before the door
   const H = { x: 4.6, y: .6, z: -37.2, k: 1.35, yaw: -.62 }, WAY = [[2.0, -24.7], [3.75, -32.1]], JELLIES = [0xff5a86, 0xffa53d, 0xffd93f, 0x6fdc6a, 0x45c8f0, 0x9a78f5, 0xff86d8].map((c, i) => { const a = H.yaw + (-45 + i * 21.7) * Math.PI / 180; return { c, a, x: H.x + Math.sin(a) * 3.3, z: H.z + Math.cos(a) * 3.3 }; });
-  const lane = (x, z, d) => { const [[a, b], [c, e]] = WAY, u = c - a, v = e - b, t = Math.max(-.08, Math.min(1.1, ((x - a) * u + (z - b) * v) / (u * u + v * v))); return Math.hypot(x - a - u * t, z - b - v * t) < d; };
+  const WAYS = [WAY, [[3.6, 1.7], [5.6, 1.8]], [[18.1, -26.3], [18, -28.4]], [[-16.8, -18.4], [-14.8, -18.4]], [[-14.6, -36.9], [-12.6, -37.2]]]; // to the house, and to and from the musical islands
+  const lane = (x, z, d) => WAYS.some(([[a, b], [c, e]]) => { const u = c - a, v = e - b, t = Math.max(-.08, Math.min(1.1, ((x - a) * u + (z - b) * v) / (u * u + v * v))); return Math.hypot(x - a - u * t, z - b - v * t) < d; });
   /** Mows what has already grown, so that the rest of the valley stays as it was. */
   const mow = (list, cut) => { const m = new THREE.Matrix4(), O = new THREE.Matrix4().makeScale(0, 0, 0); for (const g of list) for (let i = 0; i < g.count; i++) { g.getMatrixAt(i, m); if (cut(m.elements[12], m.elements[14])) g.setMatrixAt(i, O); } return list; };
 
@@ -208,12 +210,18 @@ export function* makeCourse() {
     }); seed = was;
   }
   side(8.6, 10.5, -42, 2.9); put(caps.peach, 8.3, 10.5, -42.3, 3.4); put(caps.peach, 10.4, 10.5, -42.4, 2.2); put(caps.peach, 9.6, 10.5, -40.4, .8); put(K.ballTree(), 6.4, 10.5, -41.4, 1.7); put(K.mound(0x8a4fc0), 7.2, 10.4, -40.7, 1.15); side(15.2, 9.9, -42.6, 1.9); put(caps.blue, 15.8, 9.9, -43.4, 1.6);
-  side(-20, 8, -47, 4); put(caps.orange, -20.6, 8, -47.4, 4.6); put(pops[0], -17.9, 8, -45.6, 2.2, .3); side(-25, 7, -14, 3.4); put(caps.blue, -25, 7, -14, 4.4); side(30, 6.5, -16, 3.6); put(caps.pink, 30.4, 6.5, -16.4, 4.6); put(fluff[1], 28.4, 6.5, -14.6, 1.1);
+  side(-17, 10, -60, 4); put(caps.orange, -17.6, 10, -60.4, 4.6); put(pops[0], -14.9, 10, -58.6, 2.2, .3); side(-34, 9, -9, 3.4); put(caps.blue, -34, 9, -9, 4.4); side(30, 6.5, -16, 3.6); put(caps.pink, 30.4, 6.5, -16.4, 4.6); put(fluff[1], 28.4, 6.5, -14.6, 1.1);
   { // Rope bridge between the two islands in the sky
     const a = new THREE.Vector3(11.3, 10.55, -41.8), b = new THREE.Vector3(13.5, 9.95, -42.2), out = [], at = (t, o = 0) => a.clone().lerp(b, t).add(new THREE.Vector3(0, o - Math.sin(t * Math.PI) * .45, 0));
     for (let i = 0; i <= 9; i++) { const p = at(i / 9); out.push(K.part(new THREE.BoxGeometry(.28, .07, 1), 0x8d4a28, { at: p.toArray(), rot: [0, .32, 0] })); if (i % 3 === 0) for (const s of [-.5, .5]) out.push(K.part(new THREE.CylinderGeometry(.04, .04, .7, 6), 0x8d4a28, { at: [p.x + s * .31, p.y + .35, p.z + s * .95] })); }
     for (const s of [-.5, .5]) out.push(K.part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([0, .25, .5, .75, 1].map((t) => at(t, .66).add(new THREE.Vector3(s * .31, 0, s * .95)))), 16, .03, 5), 0xc98a5a)); put(K.merge(out), 0, 0, 0, 1, 0);
   }
+  // The four musical islands, a way round each side of the valley. They bring their own chance, so that everything else stays where it was
+  const places = { balls: {}, berries: [] }, was = seed; seed = 77; let more; K.aside(() => { more = islands({ group, solids, blocks, near, jellies, friend, gem, bridge, ...places }, { pops, fluff, choc, caps, small, blossoms }); });
+  for (let q = 0; ; q += .015) { let end; K.aside(() => { end = more.next().done; }); if (end) break; yield .52 + q; } seed = was;
+  // Berries on the old way too: by the first bridge, on a toadstool with another one as a step, before the gingerbread house, and on three of the islands
+  places.berries.push([2, -1.7, 0, -13.7], [3, 3.2, 1.7, -14.5], [6, 4.5, .6, -32.75], [1, 20.3, 1, -31.3], [5, 6.1, 2.4, -56.2], [4, -7.9, 4.9, -34.4]);
+  K.aside(() => { put(caps.orange, 2.5, -.02, -16.5, .82, 1); put(caps.lilac, 3.2, -.02, -14.5, 1.72, 2); }); solids.push({ x: 2.5, z: -16.5, r: .44, top: .79, h: .8, snd: 'grass' }, { x: 3.2, z: -14.5, r: .86, top: 1.68, h: 1.7, snd: 'grass' });
   yield .6; let done = 0;
   for (const [key, list] of areas) { yield .6 + .22 * done++ / areas.size; const m = add(K.merge(list), K.candy, 0, 0, 0); m.castShadow = key[0] !== 'f'; near.push(m); } // flowers throw no shadows
   yield .82;
@@ -225,8 +233,10 @@ export function* makeCourse() {
   [0xf0446e, 0xff9a2e, 0x8a5be0, 0x35c0a0].forEach((c, i) => group.add(K.herd(K.scatter(K.lively(K.lollipop(c, 3, 14)), 11, 3, 6.5)))); group.add(K.herd(K.scatter(fluffFar, 34, 2.2, 5.5, .1)), K.herd(K.scatter(chocFar, 16, 3.5, 9)), K.herd(K.scatter(K.tower(), 10, 2.5, 5)), K.herd(K.scatter(K.mound(0x7a5aa6), 14, 1.6, 4)), K.herd(K.scatter(K.mound(0xc4487a), 9, 1.5, 3.5)), K.herd(K.scatter(K.mound(0x3f9d98), 8, 1.8, 4))); blossoms.forEach((b) => group.add(K.herd(K.scatter(b, 26, 3, 7))));
 
   yield .97;
-  for (const m of near) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); m.userData = { box: m.geometry.boundingBox.clone().translate(m.position).expandByScalar(1.1), solid: m.material, fade: m.material === K.turf ? K.turfFade : K.candyFade }; m.updateMatrix(); m.matrixAutoUpdate = false; }
+  for (const m of near) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); m.userData = { box: m.geometry.boundingBox.clone().translate(m.position).expandByScalar(1.1), solid: m.material, fade: m.fade || (m.material === K.turf ? K.turfFade : K.candyFade) }; m.updateMatrix(); m.matrixAutoUpdate = false; }
   const line = new THREE.Ray(), hit = new THREE.Vector3();
+  /** How far off something stands, seen from above: what is further than this from him throws no shadow that one could see. */
+  const away = (b) => { const f = K.U.focus.value; return Math.hypot(Math.max(b.min.x - f.x, 0, f.x - b.max.x), Math.max(b.min.z - f.z, 0, f.z - b.max.z)); };
   // Simpler versions for the distance and for the shadows. They come one by one; until then, or without a worker, everything is drawn in full
   const slim = () => {
     let w; try { w = new Worker(new URL('./lod.js', import.meta.url), { type: 'module' }); } catch { return; } let i = 0;
@@ -235,17 +245,19 @@ export function* makeCourse() {
       const q = [p, n, c].map((a) => a && new Float32Array(a.array)), a = index.array.slice(); w.postMessage({ id: i, index: a, position: q[0], normal: q[1], color: q[2] }, [a, ...q].filter(Boolean).map((v) => v.buffer));
     };
     w.onerror = () => w.terminate();
-    w.onmessage = ({ data: { id, low } }) => {
-      const m = near[id], g = m.geometry, old = g.index, all = new old.array.constructor(old.count + low.length); all.set(old.array); all.set(low, old.count); g.setIndex(new THREE.BufferAttribute(all, 1));
-      const full = [0, old.count], less = [old.count, low.length]; m.userData.full = full; m.userData.less = less; g.setDrawRange(...full);
-      let was; m.onBeforeShadow = () => { was = g.drawRange.start; g.setDrawRange(...less); }; m.onAfterShadow = () => g.setDrawRange(...(was ? less : full)); i = id + 1; setTimeout(next, 30);
+    w.onmessage = ({ data: { id, fine, low, far } }) => {
+      const m = near[id], g = m.geometry, u = m.userData, all = new g.index.array.constructor(fine.length + low.length + far.length); let at = 0; [u.full, u.less, u.tiny] = [fine, low, far].map((q) => { all.set(q, at); at += q.length; return [at - q.length, q.length]; });
+      g.setIndex(new THREE.BufferAttribute(all, 1)); g.setDrawRange(...u.full);
+      let was; m.onBeforeShadow = () => { was = { ...g.drawRange }; g.setDrawRange(...(away(u.box) > 16 ? [0, 0] : u.less)); }; m.onAfterShadow = () => g.setDrawRange(was.start, was.count); i = id + 1; setTimeout(next, 30);
     }; next();
   };
+  let balls, berries; K.aside(() => { balls = makeBalls(group, solids, [-90, 90, -110, 50], null, places.balls); berries = makeBerries(group, null, places.berries, film); });
   const world = {
+    balls, berries,
     /** Before each picture: which things may dissolve in front of him, and what can be left out. */
     prepare(camera, share) {
       const f = K.U.focus.value, reach = line.origin.copy(camera.position).distanceTo(f); line.direction.copy(f).sub(camera.position).normalize();
-      for (const m of near) { const u = m.userData, on = u.box.containsPoint(camera.position) || (line.intersectBox(u.box, hit) && hit.distanceTo(camera.position) < reach); m.material = on ? u.fade : u.solid; if (u.less) m.geometry.setDrawRange(...(u.box.distanceToPoint(camera.position) > 5 + 10 * share ? u.less : u.full)); }
+      for (const m of near) { const u = m.userData, on = u.box.containsPoint(camera.position) || (line.intersectBox(u.box, hit) && hit.distanceTo(camera.position) < reach); m.material = on ? u.fade : u.solid; if (u.less) { const d = u.box.distanceToPoint(camera.position); m.geometry.setDrawRange(...(d > 26 ? u.tiny : d > 5 + 10 * share ? u.less : u.full)); } }
       K.economise(camera, share);
     },
     slim, near, U: K.U, disco, group, solids, blocks, gems, pads, jellies, focus: K.U.focus.value, px: K.U.px, floor: -4.4, spawn: new THREE.Vector3(0, 0, 15), portal: { x: -11.2, y: 4.9, z: -37.6 },
@@ -260,6 +272,7 @@ export function* makeCourse() {
       aura.visible = !disco.taken; aura.position.set(flyer.position.x, A.y + 1.5, flyer.position.z); aura.userData.px.value = K.U.px.value / 2;
       flyer.visible = !disco.taken; if (!disco.taken) { flyer.position.set(A.x + Math.sin(t * .9) * .35, A.y + 1.5 + Math.sin(t * 2.1) * .16, A.z + Math.cos(t * .7) * .25); flyer.rotation.set(Math.sin(t * 1.7) * .1, Math.sin(t * .6) * .6, Math.sin(t * 1.3) * .16); for (const w of wings) { const f = Math.sin(t * 15) * .5 + .25; w.rotation.set(0, w.userData.s > 0 ? f : Math.PI - f, 0); } }
       for (const d of dancers) { const q = Math.abs(Math.sin((b + d.i * .5) * Math.PI)), s = Math.sin(b * Math.PI + d.i * 1.3), idle = Math.sin(t * 1.6 + d.i) * .02; d.m.position.y = A.y - .02 + on * q * .32; const y = 1 + idle + on * (.16 * q - .12); d.m.scale.set(d.k / Math.sqrt(y), d.k * y, d.k / Math.sqrt(y)); d.m.rotation.set(0, on * s * .8, on * s * .22); }
+      for (const j of jellies) j.body.visible = Math.hypot(j.x - this.focus.x, j.z - this.focus.z) < 40;
       wobble(jellies, dt, t);
       for (const p of pads) { p.t += dt; const q = Math.exp(-p.t * 6) * Math.cos(p.t * 24); p.cap.scale.set(1.5 + q * .22, .64 - q * .26, 1.5 + q * .22); }
     },

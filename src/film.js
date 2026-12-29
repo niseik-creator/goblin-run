@@ -27,6 +27,8 @@ export function makeFilm() {
     },
     /** Every frame in the grey world: keeps it running. Is there a picture? */
     run() { wanted = true; if (v.paused && performance.now() > next) { next = performance.now() + 1000; play(); } return v.readyState >= 2 && v.videoWidth > 0; },
+    /** No berry near: it waits, and the last picture stays. */
+    still() { wanted = false; if (!v.paused) v.pause(); return v.readyState >= 2 && v.videoWidth > 0; },
     rest() { wanted = false; v.pause(); },
   };
 }

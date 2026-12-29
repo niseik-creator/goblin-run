@@ -39,7 +39,7 @@ export function lively(g) { const p = g.attributes.position, a = new Float32Arra
 export function settle(g, k) { const a = g.attributes.sway; if (a) { for (let i = 0; i < a.count; i++) a.array[i] *= k; } else g.setAttribute('sway', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); return g; }
 let patched = 0;
 /** `fade`: may dissolve in front of the player. Expensive on phones (no early depth test), so only used where needed. */
-function patch(m, { vertex = '', head = '', color = '', emissive = '', rough = '', dance = '' }, fade = false) {
+export function patch(m, { vertex = '', head = '', color = '', emissive = '', rough = '', dance = '' }, fade = false) {
   const id = `candy${patched++}`; m.customProgramCacheKey = () => id;
   m.onBeforeCompile = (s) => {
     s.uniforms.uTime = U.time; s.uniforms.uFocus = U.focus; s.uniforms.uTall = U.tall; s.uniforms.uParty = U.party; s.uniforms.uBeat = U.beat; s.uniforms.uLamps = U.lamps;
@@ -359,7 +359,7 @@ export function herd(m) {
 }
 export function grass(x, y, z, r, open = null) {
   const n = Math.round(PI * r * r * (z > -20 ? 36 : 22)), m = new THREE.InstancedMesh(tuft, wind, n), c = new THREE.Color();
-  for (let i = 0; i < n; i++) { const a = rnd() * TAU, q = sqrt(rnd()) * (r + .02); O.position.set(x + cos(a) * q, y - max(0, q - r + .16) * .4, z + sin(a) * q); O.rotation.set(0, rnd() * TAU, 0); O.scale.setScalar(open?.(O.position.x, O.position.z) ? 0 : .65 + rnd() * .65); O.updateMatrix(); m.setMatrixAt(i, O.matrix); const k = .86 + .24 * noise(O.position.x * .7, O.position.z * .7) * .6 + rnd() * .16; m.setColorAt(i, c.setRGB(k * 1.12, k * 1.28, k)); }
+  let k0 = 0; for (let i = 0; i < n; i++) { const a = rnd() * TAU, q = sqrt(rnd()) * (r + .02); O.position.set(x + cos(a) * q, y - max(0, q - r + .16) * .4, z + sin(a) * q); O.rotation.set(0, rnd() * TAU, 0); O.scale.setScalar(open?.(O.position.x, O.position.z) ? 0 : .65 + rnd() * .65); O.updateMatrix(); const k = .86 + .24 * noise(O.position.x * .7, O.position.z * .7) * .6 + rnd() * .16; if (O.scale.x) { m.setMatrixAt(k0, O.matrix); m.setColorAt(k0++, c.setRGB(k * 1.12, k * 1.28, k)); } } m.count = k0;
   m.receiveShadow = true; m.computeBoundingSphere(); return thin(m, x, z, r);
 }
 /** Longer grass: an arching tuft, and a lower plant with broad leaves. */
@@ -416,7 +416,7 @@ export function valley() {
   const o = new THREE.Mesh(g, m); o.receiveShadow = true; return o;
 }
 /** Rainbow stream on top of an island: a ribbon along the points [x, z], running over the edge of radius r. */
-const water = patch(new THREE.MeshStandardMaterial({ roughness: .22 }), {
+export const water = patch(new THREE.MeshStandardMaterial({ roughness: .22 }), {
   head: 'attribute vec2 st;varying vec2 vS;', vertex: 'vS=st;',
   color: `float q=vS.x+.05*sin(vS.y*2.3+uTime*.8)+.03*sin(vS.y*5.1-uTime);float u=clamp(q*.5+.5,0.,1.);vec3 rain=clamp(abs(mod((1.-u)*5.1+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.);
     rain=mix(rain,vec3(.95,.93,1.),.06)*(.85+.18*sin(q*26.+sin(vS.y*1.7+uTime*.5)*3.));float wet=1.-smoothstep(.80,.86,abs(vS.x));diffuseColor.rgb=mix(vec3(.055,.022,.022),rain,wet);`,
@@ -478,9 +478,10 @@ export function festive() {
         vec3 p=c.xyz+position*r*mix(.45+.4*q,1.,e);p.y-=q*q*1.8;v=vec4(k*1.05,(1.-q)*step(f,.55)*mix(.15,1.,e));gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
       fragmentShader: 'varying vec4 v;void main(){gl_FragColor=v;}' }))); }
   const cloud = (geo, mat, n, y0, y1, s0, s1) => { const m = new THREE.InstancedMesh(geo, mat, n); for (let i = 0; i < n; i++) { O.position.set(4 + (rnd() - .5) * 52, lerp(y0, y1, rnd()), -26 + (rnd() - .5) * 84); O.rotation.set(rnd() * 6, rnd() * 6, 0); O.scale.setScalar(lerp(s0, s1, rnd() ** 2)); O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.setColorAt(i, col([0xff6f8f, 0x4fd6a8, 0xffa24d, 0x6fb8ff, 0xb6e04f][i % 5])); } add(m); };
-  cloud(new THREE.SphereGeometry(1, 20, 14), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: U.time },
-    vertexShader: 'uniform float t;varying vec3 n,e;void main(){mat4 M=modelViewMatrix;vec3 c=instanceMatrix[3].xyz;float s=length(instanceMatrix[0].xyz);c.y+=mod(t*.35+c.x*3.,9.)-4.5;c.x+=sin(t*.5+c.z)*.5;vec4 p=M*vec4(c+position*s,1.);n=normalize(mat3(M)*position);e=normalize(-p.xyz);gl_Position=projectionMatrix*p;}',
-    fragmentShader: 'varying vec3 n,e;void main(){float f=1.-max(0.,dot(normalize(n),normalize(e)));vec3 r=.5+.5*cos(6.28*(f*1.3+n.y*.4+vec3(0.,.33,.67)));float h=smoothstep(.93,.98,dot(normalize(n),normalize(vec3(-.5,.6,.65))));gl_FragColor=vec4(mix(vec3(.85,.92,1.),r,.5)+h,pow(f,2.6)*.75+.05+h);}' }), 90, 1.2, 8, .07, .34);
+  // Bubbles: each a card facing the player with a ball drawn on it
+  cloud(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: U.time },
+    vertexShader: 'uniform float t;varying vec2 u;varying vec3 e;void main(){vec3 c=instanceMatrix[3].xyz;float s=length(instanceMatrix[0].xyz);c.y+=mod(t*.35+c.x*3.,9.)-4.5;c.x+=sin(t*.5+c.z)*.5;vec4 p=modelViewMatrix*vec4(c,1.);u=position.xy*1.04;p.xy+=u*s;e=-p.xyz;gl_Position=projectionMatrix*p;}',
+    fragmentShader: 'varying vec2 u;varying vec3 e;void main(){float d=dot(u,u);if(d>1.)discard;vec3 n=vec3(u,sqrt(1.-d));float f=1.-max(0.,dot(normalize(n),normalize(e)));vec3 r=.5+.5*cos(6.28*(f*1.3+n.y*.4+vec3(0.,.33,.67)));float h=smoothstep(.93,.98,dot(normalize(n),normalize(vec3(-.5,.6,.65))));gl_FragColor=vec4(mix(vec3(.85,.92,1.),r,.5)+h,pow(f,2.6)*.75+.05+h);}' }), 90, 1.2, 8, .07, .34);
   const star = (() => { const P = []; for (let i = 0; i < 5; i++) { const a = i * TAU / 5, b = a + TAU / 10, c = a - TAU / 10, tip = [cos(a), sin(a), 0], l = [cos(c) * .36, sin(c) * .36, 0], r = [cos(b) * .36, sin(b) * .36, 0]; for (const s of [.22, -.22]) P.push(0, 0, s, ...l, ...tip, 0, 0, s, ...tip, ...r); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return g; })();
   cloud(star, patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .7, emissive: 0x555066, emissiveIntensity: .6 }), { vertex: '{float a=uTime*.7+instanceMatrix[3].x;float c=cos(a),s=sin(a);transformed.xz=mat2(c,s,-s,c)*transformed.xz;transformed.y+=sin(uTime*.9+instanceMatrix[3].z)*1.2;}' }), 110, 2.5, 8.5, .11, .28);
   return group;

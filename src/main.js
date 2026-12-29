@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { Goblin, RUN_SPEED, RUN_CYCLE_SECONDS, STEP, FOOTFALLS, DANCE } from './character.js';
 import { makeStudio, makeCourse, FOG } from './world.js';
+import { over, topAt, slope, side, inward } from './ground.js';
+import { makeSight } from './sight.js';
 import { makeControls } from './controls.js';
 import { makeAudio, BPM } from './audio.js';
 import { makeMagic } from './magic.js';
@@ -54,7 +56,7 @@ const PINK = new THREE.Color(0xff9fd6);
 // The disco: taking the flying mushroom starts dance and music, running or jumping ends it
 let disco = -1, groove = 0, tick = 0;
 function startDisco() {
-  const d = world.disco; disco = 0; d.taken = true; squat = 0; goblin.gather = false; goblin.dance(); audio.play('gem'); audio.party(true); navigator.vibrate?.(20);
+  const d = world.disco; disco = 0; d.taken = true; squat = 0; goblin.gather = false; goblin.dance(); audio.play('gem'); audio.calm(); world.berries.hush(); audio.party(true); navigator.vibrate?.(20);
   magic.fire('spark', d.x, d.y, d.z, 1, 1); magic.fire('spark', d.x, d.y + 1, d.z, .7, 1); magic.wind(d.x, d.y, d.z, { turns: 2.5, high: 2.2, wide: .95, life: 1.4, power: 1 }); toast('Diskosvamp! Alting danser', 2600);
 }
 function stopDisco() { if (disco < 0) return; disco = -1; goblin.stopParty(); audio.party(false); worlds.course.disco.ready = 3; }
@@ -65,7 +67,7 @@ const spot = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
   vertexShader: 'varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader: 'uniform float a;varying vec2 u;void main(){float d=1.-smoothstep(0.,1.,length(u));gl_FragColor=vec4(.05,.04,.1,a*d*d*(3.-2.*d));}',
 }));
-spot.renderOrder = 1; spot.visible = false; scene.add(spot); let warming = false; let under = -Infinity;
+spot.renderOrder = 1; spot.visible = false; scene.add(spot); let warming = false; let under = -Infinity, below = null; const UP = new THREE.Vector3(0, 1, 0);
 const safe = new THREE.Vector3();
 let loading = null; const loader = makeLoader(), pictures = warm();
 /** Things that only show now and then are drawn once in advance, so that the first jump does not wait for them. */
@@ -75,12 +77,12 @@ async function loadCourse() {
   const frame = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r, 0); }); });
   await Promise.race([pictures, new Promise((r) => setTimeout(r, 250))]); await loader.open(); await frame();
   try {
-    const steps = makeCourse(); let q, t = performance.now();
+    const steps = makeCourse(worlds.studio.berries.film); let q, t = performance.now();
     while (!(q = steps.next()).done) if (performance.now() - t > 24) { loader.tell(); await frame(); t = performance.now(); }
     worlds.course = q.value; await frame(); enter('course');
     // Everything into view once: shaders are compiled and geometry and textures sent to the graphics chip
     const seen = []; world.group.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; seen.push(o); } });
-    prime(true); show(0, true); prime(false); for (const o of seen) o.frustumCulled = true; await frame(); choose(); await frame(); await frame(); await loader.finish();
+    world.berries.warm(true); world.balls.warm(true); prime(true); show(0, true); world.berries.warm(false); world.balls.warm(false); prime(false); for (const o of seen) o.frustumCulled = true; await frame(); choose(); await frame(); await frame(); await loader.finish();
   } catch (e) { console.error(e); worlds.course = null; enter('studio'); toast('Banen kunne ikke åbnes. Prøv igen.', 4000); loader.fail(); return; }
   last = performance.now(); acc = 0; loader.close(); setTimeout(worlds.course.slim, 1500);
   intro();
@@ -98,7 +100,7 @@ function enter(m) {
   if (L.slab) world.slab.color.set(L.slab);
   const c = sun.shadow.camera; c.left = c.bottom = -L.shadow; c.right = c.top = L.shadow; c.near = 1; c.far = 40; c.updateProjectionMatrix();
   $('m-studio').setAttribute('aria-pressed', m === 'studio'); $('m-course').setAttribute('aria-pressed', m === 'course'); $('hud').hidden = m !== 'course';
-  magic.clear(); trail.clear(); audio.calm(); worlds.studio.berries.clear(); worlds.studio.balls.home(); pair.at = -99; heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; respawn(); restart(); camAt.copy(pos);
+  magic.clear(); trail.clear(); audio.calm(); for (const w of Object.values(worlds)) { w?.berries.clear(); w?.balls.home(); } pair.at = -99; heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; respawn(); restart(); camAt.copy(pos);
   if (m === 'studio') setTimeout(fillCast, 250);
 }
 $('m-studio').onclick = () => { setMode('studio'); audio.play('click'); }; $('m-course').onclick = () => { if (!hushed && audio.muted) { audio.setMuted(false); showSound(); } setMode('course'); audio.play('click'); };
@@ -143,14 +145,6 @@ function fly() {
 }
 $('tex').onclick = () => { clearTimeout(tour); tour = 0; $('tex').classList.remove('hey'); wear(randomOutfit()); audio.play('sparkle'); if (grounded) magic.fire('spark', pos.x, pos.y, pos.z); };
 
-/** Is (x,z) on this platform? Boxes may be rotated. */
-function over(s, x, z, pad = 0) {
-  const dx = x - s.x, dz = z - s.z;
-  if (s.r) return dx * dx + dz * dz < (s.r + pad) ** 2;
-  const c = Math.cos(s.yaw), n = Math.sin(s.yaw);
-  return Math.abs(dx * c - dz * n) < s.hx + pad && Math.abs(dx * n + dz * c) < s.hz + pad;
-}
-
 /** After the finish he steps out in front of the portal and turns to the camera. */
 function face(dt, x = world.portal.x + .22, z = world.portal.z + .85) {
   const k = 1 - Math.exp(-dt * 7); vel.x = (x - pos.x) * 5; vel.z = (z - pos.z) * 5;
@@ -166,11 +160,13 @@ function poise(dt, still) {
   if (rest < .12) return 0; stand.on = carrier; stand.x = x; stand.z = z; stand.yaw = heading; stand.edge = brink(); goblin.brim = gapAt; return stand.edge;
 }
 function brink() {
-  const n = Math.sin(heading), c = Math.cos(heading), firm = (f, l) => world.solids.some((s) => Math.abs(s.top - pos.y) < .75 && over(s, pos.x + n * f + c * l, pos.z + c * f - n * l));
+  const n = Math.sin(heading), c = Math.cos(heading), firm = (f, l) => { const x = pos.x + n * f + c * l, z = pos.z + c * f - n * l; return world.solids.some((s) => over(s, x, z) && Math.abs(topAt(s, x, z) - pos.y) < .75); };
   for (let d = .05; d < .5; d += .08) { gapAt = d; if (!firm(d, 0)) return 1; if (!firm(-d, 0)) return -1; if (!firm(0, d)) return 2; if (!firm(0, -d)) return -2; } return 0;
 }
 /** A slime ball lands or is kicked: its note, and a star as bright as the note. */
-function rung(b) { audio.play('ball', b.tune, b.n, b.a, b.i); if (!b.n) { navigator.vibrate?.(12); magic.fire('spark', b.x, b.y, b.z, .6); } if (b.a > .2) magic.star(b.x, b.y + .75, b.z, .2 + .5 * b.a, .5); }
+function rung(b) { if (disco < 0) audio.play('ball', b.tune, b.n, b.a, b.i); if (!b.n) { navigator.vibrate?.(12); magic.fire('spark', b.x, b.y, b.z, .6); } if (b.a > .2) magic.star(b.x, b.y + .75, b.z, .2 + .5 * b.a, .5); }
+/** One that fell off the edge is home again, with a little magic. */
+function back(b) { if (Math.hypot(b.x - pos.x, b.z - pos.z) > 22) return; magic.wind(b.x, b.y, b.z, { turns: 1.6, high: 1.1, wide: .5, life: .8 }); magic.star(b.x, b.y + .6, b.z, .8, .7); audio.play('sparkle'); }
 function step(dt) {
   before.copy(pos); turned = heading; sunk0 = sunk; sunk *= Math.exp(-dt * 15);
   world.update(dt, time);
@@ -198,7 +194,7 @@ function step(dt) {
     if (b.hx) { const c = Math.cos(b.yaw), n = Math.sin(b.yaw), dx = nx - b.x, dz = nz - b.z, u = Math.max(-b.hx, Math.min(b.hx, dx * c - dz * n)), v = Math.max(-b.hz, Math.min(b.hz, dx * n + dz * c)); cx += u * c + v * n; cz += v * c - u * n; }
     const ex = nx - cx, ez = nz - cz, l = Math.hypot(ex, ez), r = b.r + .3; if (l < r && l > 1e-4) { nx = cx + ex / l * r; nz = cz + ez / l * r; }
   }
-  const wall = (x, z) => world.solids.some((s) => pos.y < s.top - (grounded ? .36 : .55) && pos.y + 1.7 > s.top - s.h && over(s, x, z, .22) );
+  const wall = (x, z) => world.solids.some((s) => { if (pos.y >= s.top - (grounded ? .36 : .55) || !over(s, x, z, .22)) return false; const top = topAt(s, x, z); return pos.y < top - (grounded ? .36 : .55) && pos.y + 1.7 > top - s.h; });
   if (wall(nx, nz) && !wall(pos.x, pos.z)) { if (!wall(nx, pos.z)) nz = pos.z; else if (!wall(pos.x, nz)) nx = pos.x; else { nx = pos.x; nz = pos.z; } }
   if (world.bound) { const [x0, x1, z0, z1] = world.bound; nx = Math.max(x0, Math.min(x1, nx)); nz = Math.max(z0, Math.min(z1, nz)); }
   pos.x = nx; pos.z = nz;
@@ -209,9 +205,11 @@ function step(dt) {
   vel.y -= (grounded ? 18 : Math.abs(vel.y) < 2.2 ? 12 : vel.y > 0 ? 19 : 23) * dt; // hangs a little at the top, comes down briskly
   const y0 = pos.y, flew = !grounded; pos.y += vel.y * dt;
   let floor = -Infinity, on = null;
-  for (const s of world.solids) if (s.top > floor && over(s, pos.x, pos.z, grounded ? .12 : .3) && s.top <= y0 + (grounded ? .36 : .55)) { floor = s.top; on = s; }
+  for (const s of world.solids) if (s.top > floor && over(s, pos.x, pos.z, grounded ? .12 : .3)) { const top = topAt(s, pos.x, pos.z); if (top > floor && top <= y0 + (grounded ? .36 : .55)) { floor = top; on = s; } }
+  // He came down with half a foot on the rim and stands still: it holds him, and he shuffles in
+  if (grounded && carrier && mag < .1 && !busy && vel.y <= 0 && on !== carrier && over(carrier, pos.x, pos.z, .3)) { const top = topAt(carrier, pos.x, pos.z); if (Math.abs(top - y0) < .1 && top > floor) { floor = top; on = carrier; const [u, v] = inward(on, pos.x, pos.z); pos.x += u * 1.2 * dt; pos.z += v * 1.2 * dt; } }
   const reach = grounded ? .36 : 0;
-  under = floor;
+  under = floor; below = on;
   if (vel.y <= 0 && pos.y <= floor + reach) { if (!grounded && vel.y < -2.5) audio.play('land', on.snd, Math.min(1, -vel.y / 14));
     if (!grounded && vel.y < -4) { const k = Math.min(1, -vel.y / 9); goblin.land(k); magic.fire('smoke', pos.x, floor, pos.z, k); }
     if (!flew && carrier && carrier !== on && Math.abs(floor - y0) < .4) sunk += y0 - floor; // a low step: the body follows softly
@@ -222,11 +220,11 @@ function step(dt) {
   for (const [i, j] of world.jellies.entries()) { // every one of them has its own voice
     if (!j.solid) continue;    const on = grounded && carrier === j.solid; if (on && !j.on) { j.t = 0; j.hard = flew ? 1 : .25; audio.play(...j.play, flew ? 1 : .5); if (flew) { navigator.vibrate?.(15); for (let k = 0; k < 5; k++) { const a = k * 1.257 + i; magic.star(j.x + Math.sin(a) * .62, j.solid.top + .15 + .1 * (k % 2), j.z + Math.cos(a) * .62, .42, .7, k * .03); } } } j.on = on;
   }
-  if (mode !== 'course') {
-    world.balls.step(dt, pos, vel, cast.spots, audio.hop, rung); cast.touch(pos, squat > 0); const b = world.berries.touch(pos);
+  {
+    world.balls.step(dt, pos, vel, mode === 'studio' ? cast.spots : [], audio.hop, rung, back); if (mode === 'studio') cast.touch(pos, squat > 0); const b = disco < 0 && !won && world.berries.touch(pos);
     if (b) { audio.play('berry', b.i); const L = audio.beats === null ? null : audio.layers.filter((q) => q.i === b.i).at(-1); if (L) world.berries.begin(b, L.beat); navigator.vibrate?.(18); magic.fire('spark', b.x, b.y - .9, b.z, .8); magic.wind(pos.x, pos.y, pos.z, { turns: 2.2, high: 2.2, wide: .75, life: 1.1, yaw: heading }); for (let k = 0; k < 6; k++) { const a = k * 1.047; magic.star(b.x + Math.sin(a) * .45, b.y + .25 * Math.cos(a * 2), b.z + Math.cos(a) * .45, .5, .7, k * .035); } }
-    return;
   }
+  if (mode !== 'course') return;
   for (const p of world.pads) if (vel.y <= 0 && Math.hypot(pos.x - p.x, pos.z - p.z) < p.r && pos.y < p.top) { vel.y = p.power; grounded = false; coyote = 0; p.t = 0; squat = 0; goblin.leap(p.power); magic.fire('spark', p.x, p.top, p.z); audio.play('bounce'); }
   for (const g of world.gems) if (!g.taken && Math.hypot(pos.x - g.x, pos.z - g.z) < .75 && Math.abs(pos.y + .85 - g.y) < 1.2) { g.taken = true; g.mesh.visible = false; got++; audio.play('gem'); navigator.vibrate?.(12); }
   const d = world.disco, away = Math.hypot(pos.x - d.x, pos.z - d.z);
@@ -253,6 +251,7 @@ function step(dt) {
   hud();
 }
 
+const sight = makeSight();
 function frameCamera(dt, snap) {
   const portrait = camera.aspect < 1, home = mode === 'studio' ? 1 - Math.min(1, Math.max(0, (Math.hypot(at.x, at.z) - 2.5) / 4)) : 0, C = mode === 'studio' ? { d: 7.9, h: 3.75, look: portrait ? .86 : .86 + .5 * home } : { d: 9.5, h: 2.45, look: 1.45 };
   near += ((won ? 1 : disco >= 0 ? .62 : 0) - near) * (snap ? 1 : 1 - Math.exp(-dt * 3.5));
@@ -261,6 +260,7 @@ function frameCamera(dt, snap) {
   camAt.lerp(desired, k);
   const yaw = controls.yaw;
   camera.position.set(camAt.x + Math.sin(yaw) * C.d * far, camAt.y + C.h * far, camAt.z + Math.cos(yaw) * C.d * far);
+  if (mode === 'course') camera.position.y += sight.rise(world, camera.position.x, camera.position.y, camera.position.z, at, dt, snap);
   camera.lookAt(camAt.x, camAt.y + C.look, camAt.z);
   sun.target.position.copy(at); sun.position.set(at.x + 8, at.y + 9.6, at.z + 5.6);
 }
@@ -287,11 +287,12 @@ function setOff(dt) {
   trail.clean(at.x, at.z, .72);
   for (const leg of goblin.legs) { leg.foot.getWorldPosition(sole); way.set(0, 0, 1).transformDirection(leg.foot.matrixWorld); print(sole, Math.atan2(way.x, way.z), leg.s, on, y); }
 }
-function print(p, yaw, side, on, y) {
+function print(p, yaw, foot, on, y) {
   const n = Math.sin(yaw), c = Math.cos(yaw), X = p.x + n * .06, Z = p.z + c * .06; let rim = on; // where the ground goes on at the same height, the print stays flat
-  if (rim) for (let i = 0; i < 12 && rim; i++) { const a = i * .5236, u = X + Math.sin(a) * .5, v = Z + Math.cos(a) * .5; if (!over(rim, u, v) && world.solids.some((s) => s !== rim && Math.abs(s.top - rim.top) < .06 && over(s, u, v, .05))) rim = null; }
+  if (rim) for (let i = 0; i < 12 && rim; i++) { const a = i * .5236, u = X + Math.sin(a) * .5, v = Z + Math.cos(a) * .5; if (!over(rim, u, v) && world.solids.some((s) => s !== rim && Math.abs(topAt(s, u, v) - topAt(rim, u, v)) < .06 && over(s, u, v, .05))) rim = null; }
+  if (rim?.edge) rim = rim.edge(X, Z) < .8 ? side(rim, X, Z) : null;
   if (world.jellies?.some((j) => Math.hypot(j.x - X, j.z - Z) < .68 && y - j.ground > .15 && y - j.ground < .6)) rim = null; // these are round all over
-  trail.step(X, y, Z, yaw, side, rim);
+  trail.step(X, y, Z, yaw, foot, rim, slope(on, X, Z));
 }
 /** Magic and sound at certain moments of the victory and the dance */
 function cue(c) {
@@ -318,9 +319,9 @@ function show(dt, snap, part = 1) {
     if (grounded && !won && disco < 0 && speed > .15) for (const f of FOOTFALLS) if ((f > a && f <= b) || (f + 1 > a && f + 1 <= b)) { audio.play('step', carrier?.snd, Math.min(1, speed), carrier?.tune); footprint(); }
   }
   const gap = at.y + goblin.hop - under; spot.visible = warming || (!grounded || goblin.hop > 0) && under > -50 && gap > .02;
-  if (spot.visible) { const k = Math.min(1, gap / 3); spot.position.set(at.x, under + .03, at.z); spot.scale.setScalar(1.75 - .55 * k); spot.material.uniforms.a.value = Math.min(1, gap / .35) * (.72 - .3 * k); }
+  if (spot.visible) { const k = Math.min(1, gap / 3); spot.position.set(at.x, under + .03, at.z); spot.scale.setScalar(1.75 - .55 * k); const [sx, sz] = slope(below, at.x, at.z); spot.quaternion.setFromUnitVectors(UP, way.set(-sx, 1, -sz).normalize()); spot.material.uniforms.a.value = Math.min(1, gap / .35) * (.72 - .3 * k); }
   if (fresh < 1) cast.pop(goblin, fresh += dt);
-  if (mode === 'studio' && !frozen) { cast.update(dt, at, view.height); world.balls.show(dt, time, at); world.berries.update(dt, time, audio.beats, goblin.hat[0], goblin.wide, view.height); }
+  if (!frozen) { if (mode === 'studio') cast.update(dt, at, view.height); world.balls.show(dt, time, at); world.berries.update(dt, time, audio.beats, goblin.hat[0], goblin.wide, view.height, at); }
   if (world.focus) { world.focus.set(at.x, at.y + 1, at.z); world.U.tall.value = .35 + goblin.figure.rise * 2; world.px.value = view.height; } magic.update(dt, view.height); trail.mould(world.jellies); trail.update(dt, view.height); frameCamera(dt, snap);
   if (mode === 'course') { const L = LOOK.course, g = groove; sun.intensity = L.power * (1 - .18 * g); hemi.color.set(L.sky); if (g > .002) hemi.color.lerp(PINK, g * .5); }
   const q = LEVELS[quality]; world.prepare?.(camera, q.grass);

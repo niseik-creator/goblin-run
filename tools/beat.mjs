@@ -3,7 +3,7 @@ import puppeteer from 'puppeteer-core';
 const url = (process.argv[2] || 'http://localhost:5199/') + '?debug', b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'] }); let bad = 0;
 const p = await b.newPage(); p.on('pageerror', (e) => { bad++; console.log('ERR', e.message); }); await p.setViewport({ width: 240, height: 400, isMobile: true, hasTouch: true });
 for (const id of ['bolle', 'stilk', 'flora']) {
-  await p.goto(url); await p.evaluate((i) => localStorage.setItem('goblin-figure', i), id); await p.reload(); await p.waitForFunction('window.__g'); await p.tap('#snd'); await p.waitForFunction('__g.audio.beats > .5', { timeout: 15000 });
+  await p.goto(url); await p.evaluate((i) => { localStorage.setItem('goblin-figure', i); localStorage.setItem('goblin-first', 'flora'); }, id); await p.reload(); await p.waitForFunction('window.__g'); if (await p.evaluate(() => __g.goblin.figure.id) !== id) throw Error(`not ${id}`); await p.tap('#snd'); await p.waitForFunction('__g.audio.beats > .5', { timeout: 15000 });
   const r = await p.evaluate(async () => {
     const g = __g, G = g.controls, a = g.audio, play = a.play; let run = null, x = 0, y = 0, jump = false, slip = []; G.read = () => { G.x = x; G.y = y; G.jump = jump; jump = false; return G; }; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     a.play = (n, ...q) => { play(n, ...q); if (n === 'step' && run) run.push({ t: performance.now(), late: a.sung.late * 1000 }); };

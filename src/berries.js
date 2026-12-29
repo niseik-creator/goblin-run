@@ -94,12 +94,15 @@ function charm(colour, uniforms) {
   m.frustumCulled = false; m.renderOrder = 3; return m;
 }
 
-/** `middle(floor)`: where the floor lies. */
-export function makeBerries(parent, middle) {
-  const film = makeFilm(), common = { t: { value: 0 }, px: { value: 800 } }, list = RHYTHMS.map((b, i) => {
-    const [cx, cz] = middle(b.floor), [x, z, y] = b.spot, g = new THREE.Group(), fruit = berry(b), glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: b.colour, transparent: true, opacity: .5, depthWrite: false })), h = halo(b.magic || b.colour);
-    const band = BANDS[i].map((q) => { const [kind, size, mode, tint] = LOOKS[q.sound], m = new THREE.Mesh(thing(kind, b.colour), K.candy), s = spray(mode, tint || b.magic || b.colour); const ring = wave(kind, b.magic || b.colour); m.frustumCulled = false; m.visible = s.visible = ring.visible = false; parent.add(m, s, ring); return { ...q, kind, size: size * q.scale, m, s, ring }; });
-    fruit.castShadow = true; glow.scale.setScalar(1.45); glow.renderOrder = 2; const leaf = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: 0x7fae4a, transparent: true, opacity: .16, depthWrite: false })); leaf.scale.setScalar(.95); leaf.position.y = .3; leaf.renderOrder = 2; const picture = film.berry(i); g.add(picture, fruit, glow, leaf, charm(b.magic || b.colour, common)); g.position.set(cx + x, y, cz + z); parent.add(g, h); return { i, x: cx + x, z: cz + z, y: y + 1.02, g, fruit, picture, glow, h, there: true, band, life: MOST, start: 0, t: 99, age: 9, slot: 0 };
+/** With the film running the fruit itself only throws the shadow: a plain egg of the same size does. */
+const shade = (g) => { g.computeBoundingBox(); const s = g.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(.48), c = g.boundingBox.getCenter(new THREE.Vector3()); return new THREE.SphereGeometry(1, 14, 9).scale(s.x, s.y, s.z).translate(c.x, c.y, c.z); };
+const once = new Map(), kept = (key, f) => { if (!once.has(key)) once.set(key, f()); return once.get(key); }; // geometries that both worlds use
+/** `middle(floor)`: where the floor lies. `places`: other spots, [which berry, x, ground, z], in a world so large that only those near him live; they share the `film`. */
+export function makeBerries(parent, middle, places = null, film = makeFilm()) {
+  const common = { t: { value: 0 }, px: { value: 800 } }, list = (places || RHYTHMS.map((b, i) => { const [cx, cz] = middle(b.floor), [x, z, y] = b.spot; return [i, cx + x, y, cz + z]; })).map(([i, x, y, z]) => {
+    const b = RHYTHMS[i], g = new THREE.Group(), fruit = kept(`b${i}`, () => berry(b)).clone(), glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: b.colour, transparent: true, opacity: .5, depthWrite: false })), h = halo(b.magic || b.colour);
+    const band = BANDS[i].map((q) => { const [kind, size, mode, tint] = LOOKS[q.sound], m = new THREE.Mesh(kept(`${kind}${b.colour}`, () => thing(kind, b.colour)), K.candy), s = spray(mode, tint || b.magic || b.colour); const ring = wave(kind, b.magic || b.colour); m.frustumCulled = false; m.visible = s.visible = ring.visible = false; parent.add(m, s, ring); return { ...q, kind, size: size * q.scale, m, s, ring }; });
+    fruit.castShadow = true; glow.scale.setScalar(1.45); glow.renderOrder = 2; const leaf = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: 0x7fae4a, transparent: true, opacity: .16, depthWrite: false })); leaf.scale.setScalar(.95); leaf.position.y = .3; leaf.renderOrder = 2; const picture = film.berry(i); const sparks = charm(b.magic || b.colour, common); g.add(picture, fruit, glow, leaf, sparks); g.position.set(x, y, z); parent.add(g, h); return { i, x, z, y: y + 1.02, g, leaf, sparks, solid: fruit.geometry, shade: kept(`s${i}`, () => shade(fruit.geometry)), fruit, picture, glow, h, there: true, band, life: MOST, start: 0, t: 99, age: 9, slot: 0 };
   });
   const place = new THREE.Vector3(), spot = new THREE.Vector3(); let warm = false, now = 0;
   return {
@@ -114,14 +117,17 @@ export function makeBerries(parent, middle) {
         const used = list.filter((q) => q !== b && q.t < q.life).map((q) => q.slot); b.slot = 0; while (used.includes(b.slot)) b.slot++; b.there = false; b.t = 0; this.begin(b, Math.ceil((now + .5 / BEAT) / 2) * 2); b.h.material.uniforms.from.value.set(b.x, b.y, b.z); return b;
       } return null;
     },
+    /** The magic goes at once: the disco begins. */
+    hush() { for (const b of list) if (b.t < b.life) b.life = Math.min(b.life, b.t + .5); },
     /** All is as at the beginning. */
     clear() { film.rest(); for (const b of list) { b.there = true; b.t = 99; b.age = 9; b.h.visible = false; for (const q of b.band) q.m.visible = q.s.visible = q.ring.visible = false; } },
     /** `beats`: where the music is; `hat`: the joint his hat sits on. */
-    update(dt, time, beats, hat, wide, height) {
-      let known = false; const shown = film.run(); common.t.value = time; common.px.value = height / 2; const beat = now = beats ?? time / BEAT;
+    update(dt, time, beats, hat, wide, height, at) {
+      let known = false, close = !places; if (places) { for (const b of list) { b.far = Math.hypot(at.x - b.x, at.z - b.z); if (b.there && b.far < 18) close = true; } }
+      const shown = close ? film.run() : film.still(); common.t.value = time; common.px.value = height / 2; const beat = now = beats ?? time / BEAT;
       for (const b of list) {
         b.age += dt; if (b.t < 90) { b.t += dt; if (b.t > AGAIN) { b.t = 99; b.there = true; b.age = 0; } }
-        b.g.visible = b.there; if (b.there) { const k = Math.min(1, b.age / .6), pop = 1 - (1 - k) ** 3 + Math.sin(k * 9) * (1 - k) * .25; b.g.scale.setScalar(Math.max(.001, pop)); b.g.position.y = b.y + .07 * Math.sin(time * 1.9 + b.i * 1.7); b.picture.visible = shown; b.fruit.material = shown ? film.ghost : skin; b.picture.material.uniforms.lean.value = .05 * Math.sin(time * 1.3 + b.i); b.fruit.rotation.set(.12 * Math.sin(time * 1.3 + b.i), time * .55 + b.i, .1); b.glow.material.opacity = .42 + .14 * Math.sin(time * 2.6 + b.i); }
+        b.g.visible = b.there && !(b.far > 34) || warm; b.leaf.visible = b.sparks.visible = !(b.far > 18) || warm; if (b.g.visible) { const k = Math.min(1, b.age / .6), pop = 1 - (1 - k) ** 3 + Math.sin(k * 9) * (1 - k) * .25; b.g.scale.setScalar(Math.max(.001, pop)); b.g.position.y = b.y + .07 * Math.sin(time * 1.9 + b.i * 1.7); b.picture.visible = shown; b.fruit.material = shown ? film.ghost : skin; b.fruit.geometry = shown ? b.shade : b.solid; b.picture.material.uniforms.lean.value = .05 * Math.sin(time * 1.3 + b.i); b.fruit.rotation.set(.12 * Math.sin(time * 1.3 + b.i), time * .55 + b.i, .1); b.glow.material.opacity = .42 + .14 * Math.sin(time * 2.6 + b.i); }
         const on = b.h.visible = b.t < b.life || warm; if (!on) { if (b.band[0].m.visible) for (const q of b.band) q.m.visible = q.s.visible = q.ring.visible = false; continue; } if (!known) { hat.getWorldPosition(place); known = true; }
         const u = b.h.material.uniforms, s = b.slot % 4; u.t.value = b.t; u.life.value = b.life; u.px.value = height / 2; if (b.t <= dt) u.hat.value.copy(place); else u.hat.value.lerp(place, 1 - Math.exp(-dt * 22)); u.ring.value.set(wide + .16 - s * .05 + (b.slot > 3 ? .16 : 0), .10 + s * .17, s % 2 ? -1 : 1);
         let p = 0; const at = ((beat % 8) + 8) % 8, since = beat - b.start, far = wide + .27 + (b.slot > 0 ? .1 * b.slot : 0), out = Math.max(0, 1 - Math.max(0, b.t - b.life + .5) / .5);

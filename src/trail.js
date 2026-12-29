@@ -4,12 +4,12 @@ import * as THREE from 'three';
 const N = 64, LIFE = 7, DUST = 18, SOFT = 17;
 
 export function makeTrail(scene) {
-  const uniforms = { t: { value: 0 }, px: { value: 800 }, soft: { value: Array.from({ length: SOFT }, () => new THREE.Vector4(999, 0, 0, 1)) } }, put = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4), born = new THREE.InstancedBufferAttribute(new Float32Array(N * 3).fill(-99), 3), edge = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4), fall = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2);
-  const plane = new THREE.PlaneGeometry(.92, 1.2, 14, 18).rotateX(-Math.PI / 2), geo = new THREE.InstancedBufferGeometry(); geo.index = plane.index; geo.attributes = { position: plane.attributes.position, uv: plane.attributes.uv, put, born, edge, fall }; geo.instanceCount = N;
+  const uniforms = { t: { value: 0 }, px: { value: 800 }, soft: { value: Array.from({ length: SOFT }, () => new THREE.Vector4(999, 0, 0, 1)) } }, put = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4), born = new THREE.InstancedBufferAttribute(new Float32Array(N * 3).fill(-99), 3), edge = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4), fall = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2), tilt = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2);
+  const plane = new THREE.PlaneGeometry(.92, 1.2, 14, 18).rotateX(-Math.PI / 2), geo = new THREE.InstancedBufferGeometry(); geo.index = plane.index; geo.attributes = { position: plane.attributes.position, uv: plane.attributes.uv, put, born, edge, fall, tilt }; geo.instanceCount = N;
   const prints = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4,
-    vertexShader: `uniform float t;uniform vec4 soft[${SOFT}];attribute vec4 put,edge;attribute vec3 born;attribute vec2 fall;varying vec2 u;varying float a,s,rim;
-      void main(){a=(t-born.x)/${LIFE}.;if(a>=1.){u=vec2(0.);s=rim=0.;gl_Position=vec4(2.,2.,2.,1.);return;}s=born.y;u=(uv*2.-1.)*vec2(1.,-1.);float c=cos(put.w),n=sin(put.w);vec3 p=position;p=vec3(p.x*c+p.z*n,p.y,p.z*c-p.x*n)+put.xyz;
+    vertexShader: `uniform float t;uniform vec4 soft[${SOFT}];attribute vec4 put,edge;attribute vec3 born;attribute vec2 fall,tilt;varying vec2 u;varying float a,s,rim;
+      void main(){a=(t-born.x)/${LIFE}.;if(a>=1.){u=vec2(0.);s=rim=0.;gl_Position=vec4(2.,2.,2.,1.);return;}s=born.y;u=(uv*2.-1.)*vec2(1.,-1.);float c=cos(put.w),n=sin(put.w);vec3 p=position;p=vec3(p.x*c+p.z*n,p.y,p.z*c-p.x*n);p.y+=dot(p.xz,tilt);p+=put.xyz; // tilt: the slope of the ground
         // On a jelly friend a print bends over its round shape, follows it when it is squashed, and ends at its rim: [x, ground, z, height]
         rim=1.;for(int i=0;i<${SOFT};i++){vec4 j=soft[i];if(distance(put.xz,j.xz)<.68&&put.y-j.y>.15&&put.y-j.y<.6){float r=length(p.xz-j.xz)*sqrt(j.w)/.525;rim=1.-smoothstep(.86,.98,r);p.y=j.y+.022+.32*j.w*pow(max(0.,1.-pow(r,6.)),.35);}}
         if(born.z>0.)rim*=1.-smoothstep(0.,.45,t-born.z); // another print has taken its place
@@ -43,8 +43,8 @@ export function makeTrail(scene) {
   prints.visible = dust.visible = false;
   return {
     /** `on`: what he stands on, if the print may hang over its edge. */
-    step(x, y, z, yaw, side, on = null) {
-      const i = next++ % N, t = uniforms.t.value; till = t + LIFE + 1.5; put.setXYZW(i, x, y + .045, z, yaw); born.setXYZ(i, t, side, 0); if (on) edge.setXYZW(i, on.x, on.z, on.r || on.hx, on.r ? 0 : on.hz); fall.setXY(i, on?.yaw || 0, on ? Math.min(on.h, 1.2) : 0); edge.needsUpdate = fall.needsUpdate = true; put.needsUpdate = born.needsUpdate = true;
+    step(x, y, z, yaw, side, on = null, [sx, sz] = [0, 0]) {
+      const i = next++ % N, t = uniforms.t.value; till = t + LIFE + 1.5; put.setXYZW(i, x, y + .045, z, yaw); born.setXYZ(i, t, side, 0); if (on) edge.setXYZW(i, on.x, on.z, on.r || on.hx, on.r ? 0 : on.hz); tilt.setXY(i, sx, sz); tilt.needsUpdate = true; fall.setXY(i, on?.yaw || 0, on ? Math.min(on.h, 1.2) : 0); edge.needsUpdate = fall.needsUpdate = true; put.needsUpdate = born.needsUpdate = true;
       for (let k = i * DUST; k < (i + 1) * DUST; k++) { at.setXYZ(k, x, y, z); time.setX(k, t); } at.needsUpdate = time.needsUpdate = true;
     },
     /** Older prints this close make room for new ones: they would run together into a blot. */
