@@ -50,7 +50,7 @@ const PINK = new THREE.Color(0xff9fd6);
 let disco = -1, groove = 0, tick = 0;
 function startDisco() {
   const d = world.disco; disco = 0; d.taken = true; squat = 0; goblin.gather = false; goblin.dance(); audio.play('gem'); audio.party(true); navigator.vibrate?.(20);
-  magic.fire('spark', d.x, d.y, d.z); magic.wind(d.x, d.y, d.z, { turns: 2.5, high: 2.2, wide: .95, life: 1.4, power: 1 }); toast('Diskosvamp! Alting danser', 2600);
+  magic.fire('spark', d.x, d.y, d.z, 1, 1); magic.fire('spark', d.x, d.y + 1, d.z, .7, 1); magic.wind(d.x, d.y, d.z, { turns: 2.5, high: 2.2, wide: .95, life: 1.4, power: 1 }); toast('Diskosvamp! Alting danser', 2600);
 }
 function stopDisco() { if (disco < 0) return; disco = -1; goblin.stopParty(); audio.party(false); worlds.course.disco.ready = 3; }
 const JUMP = 8.7, SQUAT_TIME = .06; // he gathers for a moment first, too short to feel like a delay
@@ -99,13 +99,14 @@ const showSound = () => $('snd').setAttribute('aria-pressed', !audio.muted); sho
 $('snd').onclick = () => { audio.setMuted(!audio.muted); showSound(); audio.play('click'); };
 const wear = (o) => { goblin.wear(o); $('tex').style.setProperty('--dress', `conic-gradient(${o.gold} 0 25%,${o.hat} 0 50%,${o.scarf} 0 75%,${o.cloth} 0)`); };
 wear(FIRST);
-// The very first time on the course he runs through some outfits, and magic flies up to the button that does it
+// The very first time on the course he runs through some outfits, and magic flies up to the button that does it.
+// He keeps the last one; on later visits he simply arrives in something new
 let tour = 0;
 function intro() {
-  try { if (localStorage.getItem('goblin-run-dressed')) return; localStorage.setItem('goblin-run-dressed', '1'); } catch { /* storage blocked: shown at every visit */ }
+  try { if (localStorage.getItem('goblin-run-dressed')) { wear(randomOutfit()); return; } localStorage.setItem('goblin-run-dressed', '1'); } catch { /* storage blocked: shown at every visit */ }
   const n = 6, change = (i) => {
-    if (mode !== 'course' || disco >= 0 || won) { wear(FIRST); return; }
-    wear(i < n ? randomOutfit() : FIRST); audio.play('sparkle'); magic.wind(pos.x, pos.y, pos.z, { turns: 1.2, wide: .75, life: .6, yaw: i * 2 }); if (i % 2 === 0) magic.fire('spark', pos.x, pos.y, pos.z);
+    if (mode !== 'course' || disco >= 0 || won) { tour = 0; return; }
+    wear(randomOutfit()); audio.play('sparkle'); magic.wind(pos.x, pos.y, pos.z, { turns: 1.2, wide: .75, life: .6, yaw: i * 2 }); if (i % 2 === 0) magic.fire('spark', pos.x, pos.y, pos.z);
     if (i < n) tour = setTimeout(change, 210 + i * 45, i + 1); else { tour = 0; fly(); }
   };
   tour = setTimeout(change, 900, 0);
@@ -138,10 +139,11 @@ function face(dt, x = world.portal.x + .22, z = world.portal.z + .85) {
   let d = controls.yaw - heading; d = Math.atan2(Math.sin(d), Math.cos(d)); heading += d * k;
 }
 
-/** Standing still close to an edge: 1 if it is in front of him, -1 if it is behind him, 0 if there is ground both ways. */
+/** Standing still close to an edge: 1 in front of him, -1 behind him, 2 on his left, -2 on his right, 0 if there is ground all round. */
+let gapAt = 0;
 function brink() {
-  const n = Math.sin(heading), c = Math.cos(heading), firm = (d) => world.solids.some((s) => Math.abs(s.top - pos.y) < .75 && over(s, pos.x + n * d, pos.z + c * d));
-  for (const d of [.15, .3, .45]) { if (!firm(d)) return 1; if (!firm(-d)) return -1; } return 0;
+  const n = Math.sin(heading), c = Math.cos(heading), firm = (f, l) => world.solids.some((s) => Math.abs(s.top - pos.y) < .75 && over(s, pos.x + n * f + c * l, pos.z + c * f - n * l));
+  for (let d = .05; d < .5; d += .08) { gapAt = d; if (!firm(d, 0)) return 1; if (!firm(-d, 0)) return -1; if (!firm(0, d)) return 2; if (!firm(0, -d)) return -2; } return 0;
 }
 function step(dt) {
   before.copy(pos); turned = heading;
@@ -185,7 +187,7 @@ function step(dt) {
     pos.y = floor; vel.y = 0; grounded = true; carrier = on; if (!on.dz && over(on, pos.x, pos.z, -.7)) safe.copy(pos); }
   else { grounded = false; carrier = null; }
 
-  const was = goblin.edge; goblin.edge = grounded && !busy && !stun && squat <= 0 && mag < .1 && Math.hypot(vel.x, vel.z) < 1 ? brink() : 0; if (goblin.edge && !was) audio.play('wobble');
+  const was = goblin.edge, now2 = grounded && !busy && !stun && squat <= 0 && mag < .1 && Math.hypot(vel.x, vel.z) < 1 ? brink() : 0; goblin.edge = now2; if (now2 && !was && Math.abs(now2) === 1) audio.play('wobble');
   if (mode !== 'course') return;
   for (const p of world.pads) if (vel.y <= 0 && Math.hypot(pos.x - p.x, pos.z - p.z) < p.r && pos.y < p.top) { vel.y = p.power; grounded = false; coyote = 0; p.t = 0; squat = 0; goblin.leap(); magic.fire('spark', p.x, p.top, p.z); audio.play('bounce'); }
   for (const g of world.gems) if (!g.taken && Math.hypot(pos.x - g.x, pos.z - g.z) < .75 && Math.abs(pos.y + .85 - g.y) < 1.2) { g.taken = true; g.mesh.visible = false; got++; audio.play('gem'); navigator.vibrate?.(12); }
@@ -248,6 +250,9 @@ function show(dt, snap, part = 1) {
   goblin.position.copy(at); goblin.rotation.y = facing + goblin.turn;
   if (!frozen) {
     const speed = Math.hypot(vel.x, vel.z) / RUN_SPEED, a = goblin.phase; goblin.update(dt, won || disco >= 0 ? 0 : speed, !grounded, vel.y);
+    // Toppling sideways: the whole body turns about the boot at the edge
+    goblin.rotation.z = goblin.over; if (goblin.over || goblin.slide) { const s = Math.sign(goblin.side), a = goblin.over, X = s * .2, x = goblin.slide * Math.max(0, gapAt - .24) + X - X * Math.cos(a), f = facing + goblin.turn; goblin.position.x += x * Math.cos(f); goblin.position.z -= x * Math.sin(f); goblin.position.y -= X * Math.sin(a); }
+    if (goblin.whoa) { goblin.whoa = false; audio.play('wobble'); }
     goblin.position.y += goblin.hop; for (const c of goblin.cues) cue(c);
     // The boots touch down at these two points of the run cycle
     const b = goblin.phase + (goblin.phase < a ? 1 : 0);

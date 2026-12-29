@@ -279,6 +279,21 @@ function totter(t, dir, idle) {
     rp: f ? -5 * tip : 9 * tip, lp: f ? -5 * tip : 9 * tip, rl: .05 * Math.max(0, w - .35), ll: .05 * Math.max(0, -w - .35),
   };
 }
+/** An edge beside him (s: -1 his right, 1 his left): he topples out over it on one leg, flaps, pulls his arms in and swings
+ * back up, as in the video. Then he stands still for a while. `roll` tips the whole body about the boot on the edge. */
+const TOPPLE = 7.5;
+function topple(time, s, idle) {
+  const t = (time % TOPPLE) - .2, over = smooth(.12, .62, t) ** 1.5 * (1 - smooth(2.2, 2.85, t)), hold = smooth(.45, .7, t) * (1 - smooth(1.95, 2.15, t)), tuck = smooth(1.98, 2.2, t) * (1 - smooth(3.1, 3.6, t)), fling = smooth(0, .25, t) * (1 - smooth(1.98, 2.2, t)), calm = 1 - .45 * smooth(.7, 1.9, t);
+  const flap = sin(t * 17) * calm, back = 7 * smooth(2.6, 2.95, t) * (1 - smooth(2.95, 3.4, t)), leg = smooth(.25, .65, t) * (1 - smooth(2.15, 2.6, t)), slip = smooth(0, .2, t) * (1 - smooth(.3, .6, t));
+  const out = [lerp(10, -6, hold) + 14 * flap * hold, lerp(105, 62, over) + 20 * flap * hold, 12, 4], inn = [8 - 16 * flap * hold, lerp(118, 128, over) + 22 * sin(t * 17 + 1.3) * calm * hold, 14, 4], fist = [32, 34, 84, -72];
+  const arm = (a, k) => { const base = k ? [idle.aRs, idle.aRo, idle.aRe, idle.aRi] : [idle.aLs, idle.aLo, idle.aLe, idle.aLi]; return base.map((v, i) => lerp(lerp(v, a[i], fling), fist[i], tuck)); }, right = s < 0, z = right ? 1 : -1;
+  const near = { x: Q.feet + .02 * leg, l: 0, p: -14 * slip }, far = { x: Q.feet + .27 * leg, l: .27 * leg + .05 * tuck * (1 - over), p: 8 * leg }, [r, l] = right ? [near, far] : [far, near];
+  return {
+    pose: { ...idle, ...arms(arm(right ? out : inn, true), arm(right ? inn : out, false)), bob: idle.bob - .06 * slip - .04 * tuck, roll: z * (6 * over - 5 * tuck * (1 - over)), headRoll: -z * (16 * over + 6 * tuck * (1 - over)), headPitch: idle.headPitch - 7 * hold + 9 * tuck, headYaw: s * 8 * hold,
+      hat: idle.hat + 6 * flap * hold, hatSide: z * (14 * over - 16 * tuck), earUp: idle.earUp + 12 * hold + 5 * flap * hold, earTip: idle.earTip + 9 * flap * hold, rx: r.x, rl: r.l, rp: r.p, lx: l.x, ll: l.l, lp: l.p, fist: tuck > .5 ? 1 : 0 },
+    roll: z * (57 * over + 2.5 * sin(t * 8.5) * hold - back), slide: smooth(0, .3, t) * (1 - smooth(2.9, 3.6, t)),
+  };
+}
 // ---------------------------------------------------------------- party: the victory and the disco dance
 
 /** Shows key poses one after the other. Row: time, pose, hands [right, left] (0 open, 1 fist, 2 index finger up). */
@@ -434,7 +449,7 @@ export class Goblin extends THREE.Group {
   stopParty() { if (this.party >= 0) this.party = Math.max(this.party, this.act.seconds - .01); }
   /** Touch-down: knees give way according to the impact (0..1). */
   land(k) { this.dipTo = k; }
-  still() { this.gather = false; this.party = -1; this.edge = this.rim = this.tip = 0; this.hands = null; this.turn = this.hop = this.ease = 0; this.happy(false); this.air = this.arms01 = this.duck = this.dip = this.dipTo = 0; }
+  still() { this.gather = false; this.party = -1; this.edge = this.rim = this.tip = this.over = this.slide = 0; this.whoa = false; this.hands = null; this.turn = this.hop = this.ease = 0; this.happy(false); this.air = this.arms01 = this.duck = this.dip = this.dipTo = 0; }
   /** speed: ratio of full running speed (0..1) */
   update(dt, speed, airborne = false, vy = 0) {
     this.time += dt;
@@ -453,9 +468,11 @@ export class Goblin extends THREE.Group {
     if (!airborne && this.arms01 > .12 && this.run < .5) p.fist = 0;
     p.bob -= .13 * this.dip; p.headPitch += 9 * this.dip; p.pitch += 5 * this.dip; p.hat -= 9 * this.dip; p.earUp -= 10 * this.dip;
     // At an edge: the wobble fades in, and out again as soon as he steps back
-    const near = airborne ? 0 : this.edge || 0; if (near && !this.rim) { this.rimT = 0; this.side = near; } this.rim = near; if (near) this.side = near; this.rimT = (this.rimT || 0) + dt;
+    const near = airborne ? 0 : this.edge || 0; if (near && near !== this.rim) { if (abs(near) + abs(this.rim || 0) > 2) this.tip = 0; this.rimT = 0; this.side = near; } this.rim = near; if (near) this.side = near; this.rimT = (this.rimT || 0) + dt;
     this.tip = (this.tip || 0) + ((near ? 1 : 0) - (this.tip || 0)) * ease(near ? 9 : 6); this.tilt = (this.tilt || 0) + ((this.side || 1) - (this.tilt || 0)) * ease(8);
-    if (this.tip > .01) { const q = totter(this.rimT, this.tilt > 0 ? 1 : -1, idlePose(this.time)), k = this.tip * (1 - this.run) * (1 - this.air) * Math.min(1, abs(this.tilt) * 1.3); for (const n in p) p[n] = lerp(p[n], q[n], k); }
+    this.over = this.slide = 0; const beside = abs(this.side || 0) === 2, t1 = (this.rimT % TOPPLE); if (near && beside && t1 >= .25 && t1 - dt < .25) this.whoa = true;
+    if (this.tip > .01 && beside) { const s = this.side / 2, q = topple(this.rimT, s, idlePose(this.time)), k = this.tip * (1 - this.run) * (1 - this.air); for (const n in p) p[n] = lerp(p[n], q.pose[n], k); this.over = q.roll * k * D; this.slide = q.slide * k * s; }
+    else if (this.tip > .01) { const q = totter(this.rimT, this.tilt > 0 ? 1 : -1, idlePose(this.time)), k = this.tip * (1 - this.run) * (1 - this.air) * Math.min(1, abs(this.tilt) * 1.3); for (const n in p) p[n] = lerp(p[n], q[n], k); }
     this.hop = 0; this.cues = NONE;
     const on = this.party >= 0; this.ease = (this.ease || 0) + ((on ? 1 : 0) - (this.ease || 0)) * ease(on ? 16 : 9);
     if (on) {

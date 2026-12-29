@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import * as K from './candy.js';
+import { makeAura } from './magic.js';
 
 /** Colour of the haze at the horizon. */
 export const FOG = 0x9593d8;
@@ -126,7 +127,7 @@ export function* makeCourse() {
   const halo = add(new THREE.PlaneGeometry(4.2, 4.2), new THREE.ShaderMaterial({ uniforms: { t: K.U.time },
     transparent: true, depthWrite: false, vertexShader: 'varying vec2 u;void main(){u=uv*2.-1.;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy;p.z-=.7;gl_Position=projectionMatrix*p;}',
     fragmentShader: `uniform float t;varying vec2 u;void main(){float r=length(u),a=atan(u.y,u.x),s=.5+.5*sin(a*8.+t*1.2);gl_FragColor=vec4(mix(vec3(1.,.45,.85),vec3(1.,.92,.75),exp(-r*r*5.)),pow(max(0.,1.-r),1.6)*(.62+.38*s));}`,
-  }), 0, 0, 0, flyer, false); halo.renderOrder = 1;
+  }), 0, 0, 0, flyer, false); halo.renderOrder = 1; const aura = makeAura(K.U.time, .03 - 1.5); group.add(aura);
   const disco = { ...A, taken: false, ready: 0, flyer, dancers }; seed = kept;
 
   yield .42;
@@ -178,6 +179,7 @@ export function* makeCourse() {
       swirl.material.uniforms.t.value = K.U.time.value = t;
       for (const [i, g] of gems.entries()) if (!g.taken) { g.mesh.rotation.y = t * 2 + i; g.mesh.position.y = g.y + Math.sin(t * 2.4 + i) * .09; }
       const on = K.U.party.value, b = K.U.beat.value; 
+      aura.visible = !disco.taken; aura.position.set(flyer.position.x, A.y + 1.5, flyer.position.z); aura.userData.px.value = K.U.px.value / 2;
       flyer.visible = !disco.taken; if (!disco.taken) { flyer.position.set(A.x + Math.sin(t * .9) * .35, A.y + 1.5 + Math.sin(t * 2.1) * .16, A.z + Math.cos(t * .7) * .25); flyer.rotation.set(Math.sin(t * 1.7) * .1, Math.sin(t * .6) * .6, Math.sin(t * 1.3) * .16); for (const w of wings) { const f = Math.sin(t * 15) * .5 + .25; w.rotation.set(0, w.userData.s > 0 ? f : Math.PI - f, 0); } }
       for (const d of dancers) { const q = Math.abs(Math.sin((b + d.i * .5) * Math.PI)), s = Math.sin(b * Math.PI + d.i * 1.3), idle = Math.sin(t * 1.6 + d.i) * .02; d.m.position.y = A.y - .02 + on * q * .32; const y = 1 + idle + on * (.16 * q - .12); d.m.scale.set(d.k / Math.sqrt(y), d.k * y, d.k / Math.sqrt(y)); d.m.rotation.set(0, on * s * .8, on * s * .22); }
       for (const p of pads) { p.t += dt; const q = Math.exp(-p.t * 6) * Math.cos(p.t * 24); p.cap.scale.set(1.5 + q * .22, .64 - q * .26, 1.5 + q * .22); }
