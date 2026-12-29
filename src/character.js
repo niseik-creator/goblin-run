@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { surface, arcUV, curve, chainSkin, sculpt, smin, ellipsoid, capsule, clamp, lerp, smooth } from './geo.js';
-import { makeTextures } from './textures.js';
+import { makeTextures, dress, FIRST } from './textures.js';
 import FIG from './figure.json';
 
 // Measurements of body and motion, fitted against the reference material by tools/fit.mjs
@@ -33,18 +33,21 @@ function materials() {
     [M.hat, { map: T.hatMap, color: 0xffffff }],
     [M.brim, { map: T.brimMap, color: 0xffffff, bumpMap: T.weaveBump, bumpScale: .6 }],
     [M.cloth, { map: T.clothMap, color: 0xffffff, bumpMap: T.weaveBump, bumpScale: 1 }],
-    [M.skin, { map: T.skinMap }],
-    [M.scarf, { map: T.scarfMap, color: 0x62a026 }],
-    [M.leather, { map: T.leatherMap, color: 0xa65a2c, bumpMap: T.leatherMap, bumpScale: 2 }],
-    [M.boot, { map: T.leatherMap, color: 0x7d4837, bumpMap: T.leatherMap, bumpScale: 2 }],
-    [M.sole, { map: T.leatherMap, color: 0xc07c49 }],
+    [M.skin, { map: T.skinMap, color: 0x2fc4f4 }],
+    [M.scarf, { map: T.scarfMap, color: FIRST.scarf }],
+    [M.leather, { map: T.leatherMap, color: FIRST.belt, bumpMap: T.leatherMap, bumpScale: 2 }],
+    [M.boot, { map: T.leatherMap, color: FIRST.boot, bumpMap: T.leatherMap, bumpScale: 2 }],
+    [M.sole, { map: T.leatherMap, color: 0xd08a52 }],
   ]);
   for (const [mat, r] of rich) plain.set(mat, { map: mat.map, bumpMap: mat.bumpMap, bumpScale: mat.bumpScale, color: mat.color.getHex() });
   M.setTextured = (on) => {
     for (const [mat, v] of on ? rich : plain) {
       const { color, ...o } = v; Object.assign(mat, o); mat.color.set(color); mat.needsUpdate = true;
+      // A little light of its own keeps the colours clear beside the candy world
+      mat.emissive.set(on ? mat.color : 0); mat.emissiveMap = on ? mat.map : null; mat.emissiveIntensity = .16;
     }
   };
+  M.wear = (o) => { dress(T, o); rich.get(M.scarf).color = o.scarf; rich.get(M.leather).color = o.belt; rich.get(M.boot).color = o.boot; M.setTextured(true); };
   return M;
 }
 
@@ -348,6 +351,8 @@ export class Goblin extends THREE.Group {
   }
 
   neutral() { this.traverse((o) => { if (o.isBone) o.rotation.set(0, 0, 0); }); this.body.position.set(0, 0, 0); }
+  /** Puts on an outfit from textures.js. */
+  wear(o) { this.mats.wear(o); this.eyes.visible = true; }
   setTextured(on) { this.mats.setTextured(on); this.eyes.visible = on; }
 
   /** Take-off */

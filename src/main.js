@@ -4,6 +4,8 @@ import { makeStudio, makeCourse, FOG } from './world.js';
 import { makeControls } from './controls.js';
 import { makeAudio } from './audio.js';
 import { makeMagic } from './magic.js';
+import { makeTrail } from './trail.js';
+import { FIRST, randomOutfit } from './textures.js';
 import { makeGlow } from './glow.js';
 
 const $ = (id) => document.getElementById(id), view = $('game');
@@ -23,21 +25,21 @@ const gradient = (stops) => {
 
 const glow = makeGlow(renderer); let drawn = {}, quality = 0;
 const goblin = new Goblin(); scene.add(goblin);
-const worlds = { studio: makeStudio(), course: makeCourse() };
+const worlds = { studio: makeStudio(), course: null }; // the course is built the first time it is chosen
 const LOOK = {
   studio: { bg: gradient([[0, '#5d5b5c'], [.3, '#5e5853'], [1, '#57504a']]), sky: 0xced6e6, ground: 0x7b625c, hemi: 2.1, sun: 0xfff1e4, power: 2.35, slab: 0x918a89, shadow: 5 },
   course: { bg: new THREE.Color(FOG), sky: 0xcabdff, ground: 0x8a5a78, hemi: 1.3, sun: 0xffdcb4, power: 3.1, shadow: 9 },
 };
-const controls = makeControls(), audio = makeAudio(), magic = makeMagic(scene);
+const controls = makeControls(), audio = makeAudio(), magic = makeMagic(scene), trail = makeTrail(scene);
 const pos = new THREE.Vector3(), vel = new THREE.Vector3(), camAt = new THREE.Vector3(), desired = new THREE.Vector3();
 let mode = 'studio', world = worlds.studio, heading = 0, grounded = true, coyote = 0, buffer = 0, carrier = null, clock = 0, time = 0, playing = false, got = 0, won = false, stun = 0, squat = 0, near = 0, finish = 0, frozen = false;
 
 function toast(s, ms = 2200) { $('toast').textContent = s; $('toast').classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('on'), ms); }
 const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
-function hud() { $('gems').textContent = `◆ ${got}/${worlds.course.gems.length}`; $('clock').textContent = fmt(clock); }
+function hud() { $('gems').textContent = `◆ ${got}/${worlds.course?.gems.length || 0}`; $('clock').textContent = fmt(clock); }
 
 function respawn(at = world.spawn) { pos.copy(at); vel.set(0, 0, 0); grounded = true; carrier = null; squat = 0; goblin.still(); }
-function restart() { clock = 0; got = 0; won = playing = false; document.body.classList.remove('won'); for (const g of worlds.course.gems) { g.taken = false; g.mesh.visible = true; } safe.copy(world.spawn); hud(); }
+function restart() { clock = 0; got = 0; won = playing = false; document.body.classList.remove('won'); for (const g of worlds.course?.gems || []) { g.taken = false; g.mesh.visible = true; } safe.copy(world.spawn); hud(); }
 const JUMP = 8.7, SQUAT_TIME = .06; // he gathers for a moment first, too short to feel like a delay
 // Soft contact shadow straight below him while jumping: shows where he lands
 const spot = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
@@ -47,23 +49,45 @@ const spot = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
 }));
 spot.renderOrder = 1; spot.visible = false; scene.add(spot); let under = -Infinity;
 const safe = new THREE.Vector3();
+let loading = null;
+/** Builds the course behind the loading screen, step by step, and draws everything once so that nothing stutters later. */
+async function loadCourse() {
+  const L = $('load'), frame = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r, 0); }); });
+  const bar = (k) => { $('bar').style.transform = `scaleX(${k})`; L.setAttribute('aria-valuenow', Math.round(k * 100)); };
+  bar(0); L.hidden = false; await frame(); await frame();
+  try {
+    const steps = makeCourse(); let q, t = performance.now();
+    while (!(q = steps.next()).done) if (performance.now() - t > 24) { bar(q.value * .85); await frame(); t = performance.now(); }
+    worlds.course = q.value; bar(.86); await frame(); enter('course');
+    // Everything into view once: shaders are compiled and geometry and textures sent to the graphics chip
+    const seen = []; world.group.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; seen.push(o); } });
+    show(0, true); for (const o of seen) o.frustumCulled = true; bar(.95);
+    for (let i = 0; i < 4; i++) { await frame(); show(0, true); } bar(1); await frame();
+  } catch (e) { console.error(e); worlds.course = null; enter('studio'); toast('Banen kunne ikke åbnes. Prøv igen.', 4000); L.hidden = true; return; }
+  last = performance.now(); acc = 0; L.classList.add('out'); setTimeout(() => { L.hidden = true; L.classList.remove('out'); }, 380);
+  toast('Saml krystallerne og find portalen!', 3000);
+}
 function setMode(m) {
+  if (loading) return loading;
+  if (m === 'course' && !worlds.course) return loading = loadCourse().finally(() => { loading = null; });
+  enter(m); if (m === 'course') toast('Saml krystallerne og find portalen!', 3000);
+}
+function enter(m) {
   mode = m; world = worlds[m]; const L = LOOK[m];
-  for (const k in worlds) { if (worlds[k].group.parent) scene.remove(worlds[k].group); }
+  for (const k in worlds) { if (worlds[k]?.group.parent) scene.remove(worlds[k].group); }
   scene.add(world.group); scene.background = L.bg; scene.fog = m === 'course' ? new THREE.Fog(FOG, 36, 165) : null;
   hemi.color.set(L.sky); hemi.groundColor.set(L.ground); hemi.intensity = L.hemi; sun.color.set(L.sun); sun.intensity = L.power;
   if (L.slab) world.slab.color.set(L.slab);
   const c = sun.shadow.camera; c.left = c.bottom = -L.shadow; c.right = c.top = L.shadow; c.near = 1; c.far = 40; c.updateProjectionMatrix();
   $('m-studio').setAttribute('aria-pressed', m === 'studio'); $('m-course').setAttribute('aria-pressed', m === 'course'); $('hud').hidden = m !== 'course';
-  magic.clear(); heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; respawn(); restart(); camAt.copy(pos);
-  if (m === 'course') toast('Saml krystallerne og find portalen!', 3000);
+  magic.clear(); trail.clear(); heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; respawn(); restart(); camAt.copy(pos);
 }
 $('m-studio').onclick = () => { setMode('studio'); audio.play('click'); }; $('m-course').onclick = () => { setMode('course'); audio.play('click'); };
 const showSound = () => $('snd').setAttribute('aria-pressed', !audio.muted); showSound();
 $('snd').onclick = () => { audio.setMuted(!audio.muted); showSound(); audio.play('click'); };
-let textured = false;
-const setTex = (on) => { textured = on; goblin.setTextured(on); $('tex').setAttribute('aria-pressed', on); };
-$('tex').onclick = () => { setTex(!textured); audio.play(textured ? 'sparkle' : 'click'); };
+const wear = (o) => { goblin.wear(o); $('tex').style.setProperty('--dress', `conic-gradient(${o.gold} 0 25%,${o.hat} 0 50%,${o.scarf} 0 75%,${o.cloth} 0)`); };
+wear(FIRST);
+$('tex').onclick = () => { wear(randomOutfit()); audio.play('sparkle'); if (grounded) magic.fire('spark', pos.x, pos.y, pos.z); };
 
 /** Is (x,z) on this platform? Boxes may be rotated. */
 function over(s, x, z, pad = 0) {
@@ -148,8 +172,16 @@ function frameCamera(dt, snap) {
   sun.target.position.copy(pos); sun.position.set(pos.x + 8, pos.y + 9.6, pos.z + 5.6);
 }
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 44 : 39; camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize(); setMode(location.hash === '#bane' ? 'course' : 'studio'); if (location.hash !== '#bane') toast('Styr med joysticket', 2600);
+addEventListener('resize', resize); resize(); enter('studio'); if (location.hash !== '#bane') toast('Styr med joysticket', 2600);
 
+/** The boot that touches down is the one furthest ahead. The moving wafer gets no prints: they would hang in the air. */
+const sole = new THREE.Vector3(), other = new THREE.Vector3();
+function footprint() {
+  if (mode !== 'course' || !carrier || carrier.dz !== undefined) return;
+  goblin.updateMatrixWorld(true); const [a, b] = goblin.legs, n = Math.sin(heading), c = Math.cos(heading), ahead = (v) => (v.x - pos.x) * n + (v.z - pos.z) * c;
+  a.foot.getWorldPosition(sole); b.foot.getWorldPosition(other); const left = ahead(other) > ahead(sole), p = left ? other : sole;
+  trail.step(p.x + n * .06, pos.y, p.z + c * .06, heading, left ? b.s : a.s);
+}
 function show(dt, snap) {
   goblin.position.copy(pos); goblin.rotation.y = heading;
   if (!frozen) {
@@ -157,11 +189,11 @@ function show(dt, snap) {
     goblin.position.y += goblin.hop; if (goblin.touched) audio.play('land', carrier?.snd, .35);
     // The boots touch down at these two points of the run cycle
     const b = goblin.phase + (goblin.phase < a ? 1 : 0);
-    if (grounded && !won && speed > .15) for (const f of FOOTFALLS) if ((f > a && f <= b) || (f + 1 > a && f + 1 <= b)) audio.play('step', carrier?.snd, Math.min(1, speed));
+    if (grounded && !won && speed > .15) for (const f of FOOTFALLS) if ((f > a && f <= b) || (f + 1 > a && f + 1 <= b)) { audio.play('step', carrier?.snd, Math.min(1, speed)); footprint(); }
   }
   const gap = pos.y + goblin.hop - under; spot.visible = (!grounded || goblin.hop > 0) && under > -50 && gap > .02;
   if (spot.visible) { const k = Math.min(1, gap / 3); spot.position.set(pos.x, under + .03, pos.z); spot.scale.setScalar(1.75 - .55 * k); spot.material.uniforms.a.value = Math.min(1, gap / .35) * (.72 - .3 * k); }
-  if (world.focus) { world.focus.set(pos.x, pos.y + 1, pos.z); world.px.value = view.height; } magic.update(dt, view.height); frameCamera(dt, snap);
+  if (world.focus) { world.focus.set(pos.x, pos.y + 1, pos.z); world.px.value = view.height; } magic.update(dt, view.height); trail.update(dt, view.height); frameCamera(dt, snap);
   if (mode === 'course' && quality < 3) drawn = glow(scene, camera); else { renderer.setRenderTarget(null); renderer.render(scene, camera); drawn = { ...renderer.info.render }; }
 }
 let last = performance.now(), acc = 0; const H = 1 / 120;
@@ -172,14 +204,15 @@ function adapt(dt) {
   if (slow > 2 && quality < 3) { slow = 0; quality++; renderer.setPixelRatio(Math.min(devicePixelRatio, [2, 1.5, 1.2, 1][quality])); resize(); }
 }
 function loop(now) {
+  if (loading) { last = now; return; }
   const dt = Math.min(.1, (now - last) / 1000); adapt(dt); last = now; acc += dt;
   while (acc >= H) { time += H; step(H); acc -= H; }
   show(dt);
 }
-renderer.setAnimationLoop(loop);
+renderer.setAnimationLoop(loop); if (location.hash === '#bane') setMode('course');
 
 if (import.meta.env.DEV || location.search.includes('debug')) window.__g = {
-  THREE, goblin, audio, camera, pos, vel, controls, renderer, scene, get drawn() { return { ...drawn, quality }; }, worlds, setMode, setTex, get heading() { return heading; }, set heading(v) { heading = v; }, state: () => ({ got, won, grounded, clock, mode, y: pos.y }),
+  THREE, goblin, audio, camera, pos, vel, controls, renderer, scene, get drawn() { return { ...drawn, quality }; }, worlds, setMode, wear, get loading() { return !!loading; }, get heading() { return heading; }, set heading(v) { heading = v; }, state: () => ({ got, won, grounded, clock, mode, y: pos.y }),
   stop() { renderer.setAnimationLoop(null); }, tick(n) { for (let i = 0; i < n; i++) { time += H; step(H); } show(n * H); },
   shot(phase, h) { renderer.setAnimationLoop(null); frozen = true; heading = h; goblin.freeze(phase); show(0, true); },
 };

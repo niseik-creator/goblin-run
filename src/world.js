@@ -15,16 +15,19 @@ export function makeStudio() {
   return { group: g, slab: s.material, solids, bound: 11.6, spawn: new THREE.Vector3(0, 0, 0), update() {} };
 }
 
-/** Obstacle course through a candy valley. All islands double as colliders. */
-export function makeCourse() {
+/** Obstacle course through a candy valley. All islands double as colliders.
+ * Built in steps: yields how far it is (0-1) and returns the world, so that a loading screen can follow along. */
+export function* makeCourse() {
+  yield 0; K.paintLawn(); yield .06;
   const group = new THREE.Group(), solids = [], blocks = [], gems = [], pads = [];
-  const M = { gem: std(0xffc62e, { emissive: 0xe08a00, emissiveIntensity: .5, roughness: .25, flatShading: true }), red: std(0xd8433c, { roughness: .5 }), white: std(0xfff3df) };
+  const M = { gem: std(0xffc62e, { emissive: 0xe08a00, emissiveIntensity: .38, roughness: .6, flatShading: true }) };
   const add = (geo, mat, x, y, z, parent = group, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = shadow; parent.add(m); return m; };
 
   // Static props are collected per area and merged at the end: few draw calls, and areas out of sight are skipped
   const areas = new Map(), put = (geo, x, y, z, k = 1, yaw = rnd() * 6.3, flat = '') => { const key = `${flat}${Math.floor((x + 9) / 18)},${Math.floor(z / 18)}`; if (!areas.has(key)) areas.set(key, []); areas.get(key).push(K.move(geo.clone(), [x, y, z], [0, yaw, 0], k)); };
   const caps = Object.fromEntries(Object.keys(K.CAPS).map((k) => [k, K.mushroom(k)])), small = Object.fromEntries(Object.keys(K.CAPS).map((k) => [k, K.mushroom(k, { seg: 16, q: .5 })])), far = Object.fromEntries(Object.keys(K.CAPS).map((k) => [k, K.mushroom(k, { seg: 11, q: .2 })]));
   const pops = [K.lollipop(0xf0446e), K.lollipop(0xf5871f, 5, 30, true), K.lollipop(0x8a5be0), K.lollipop(0x35c0a0, 3)], fluff = [K.cotton(0xffa9cc), K.cotton(0xd9b3ff), K.cotton(0xffc0b0), K.cotton(0xf3c6ff)], choc = [K.chocolate({ step: .038, o: 1 }), K.chocolate({ step: .046 })];
+  yield .3;
   const blossoms = [0xff86b8, 0x5a8dff, 0xffb52e, 0xf25a3c, 0xc07bff, 0xffc4dc].map((c, i) => K.flower(c, i === 1 ? 6 : 5));
 
   // The way through the course stays clear of props
@@ -64,9 +67,7 @@ export function makeCourse() {
   const puff = (x, y, z, r, i = 0) => { put(fluff[i], x, y, z, r); blocks.push({ x, z, r: r * .8, y0: y, y1: y + r * .8 }); };
   const gem = (x, y, z) => { const m = add(new THREE.OctahedronGeometry(.27, 0), M.gem, x, y + .85, z); m.scale.y = 1.4; m.receiveShadow = false; gems.push({ mesh: m, x, y: y + .85, z, taken: false }); };
   const pad = (x, y, z, power) => {
-    const cap = add(new THREE.SphereGeometry(1, 32, 14, 0, 7, 0, Math.PI / 2), M.red, x, y + .28, z); cap.scale.set(.95, .42, .95);
-    add(new THREE.CylinderGeometry(.42, .5, .34, 16), M.white, x, y + .15, z);
-    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; add(new THREE.SphereGeometry(.13, 10, 8), M.white, x + Math.cos(a) * .6, y + .59, z + Math.sin(a) * .6).scale.y = .45; }
+    const cap = add(caps.red, K.candy, x, y - .02, z); cap.scale.set(1.5, .64, 1.5);
     pads.push({ x, z, r: .98, top: y + .6, power, cap, t: 9 });
   };
 
@@ -103,10 +104,14 @@ export function makeCourse() {
     fragmentShader: 'uniform float t;varying vec2 u;void main(){float r=length(u),a=atan(u.y,u.x);float s=.5+.5*sin(a*3.+r*9.-t*3.);gl_FragColor=vec4(mix(vec3(.42,.12,.75),vec3(.35,.9,1.),s*(1.-r*.6)),.88);}',
   }), 0, 0, 0, portal, false);
 
-  for (const s of solids.filter((s) => s.snd === 'grass' && s.z < 10)) garnish(s.x, s.top, s.z, s.r);
+  yield .42;
+  for (const s of solids.filter((s) => s.snd === 'grass' && s.z < 10)) {
+    garnish(s.x, s.top, s.z, s.r); yield .48;
+    group.add(...K.tallGrass(s.x, s.top, s.z, s.r, (x, z) => free(x, z, .75) && !(s.z === 0 && (wet(x, z, .12) || Math.hypot(x, z - 1.5) < 1.1)) && !solids.some((q) => q.snd === 'wood' && Math.hypot(x - q.x, z - q.z) < q.hz + .1 && Math.abs((x - q.x) * Math.cos(q.yaw) - (z - q.z) * Math.sin(q.yaw)) < q.hx + .15)));
+  }
 
   // Scenery beside the course: giant mushrooms, chocolate, the gingerbread house and islands in the sky
-  const side = (x, y, z, r) => { island(x, y, z, r, false); };
+  const side = (x, y, z, r) => { island(x, y, z, r, false); group.add(...K.tallGrass(x, y, z, r, () => true)); };
   side(-11.5, -1.2, -7, 4); put(caps.pink, -11.8, -1.2, -7.5, 8.4); put(caps.lilac, -9.2, -1.2, -5.2, 2); put(fluff[0], -10, -1.2, -9.2, 1.4); put(pops[1], -8.7, -1.2, -7.2, 1.8, .3);
   side(12.5, -.8, -8.5, 4.2); put(choc[0], 13.6, -.9, -9.6, 4.4); put(K.cotton(0xff9a5c), 13.6, 5.0, -9.5, 1.25); put(K.part(new THREE.CylinderGeometry(.16, .22, 1.7, 12), 0xb9a58a), 13.6, 4.3, -9.5); put(K.part(new THREE.SphereGeometry(.5, 20, 14), 0xffb82e, { fuzz: .3 }), 13.6, 6.1, -9.5); put(fluff[1], 10.2, -.8, -7, 1.3); put(pops[0], 10, -.8, -10, 2.1, -.3); put(caps.red, 12.2, -.8, -5.8, 1.5);
   side(-13, -.6, -23, 3.8); put(caps.mint, -13, -.6, -23.6, 6); put(choc[1], -10.9, -.6, -21.4, 1.9); put(pops[2], -11.2, -.6, -25, 2.2, .5); put(fluff[2], -14.6, -.6, -20.8, 1.2);
@@ -119,14 +124,17 @@ export function makeCourse() {
     for (let i = 0; i <= 9; i++) { const p = at(i / 9); out.push(K.part(new THREE.BoxGeometry(.28, .07, 1), 0x8d4a28, { at: p.toArray(), rot: [0, .32, 0] })); if (i % 3 === 0) for (const s of [-.5, .5]) out.push(K.part(new THREE.CylinderGeometry(.04, .04, .7, 6), 0x8d4a28, { at: [p.x + s * .31, p.y + .35, p.z + s * .95] })); }
     for (const s of [-.5, .5]) out.push(K.part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([0, .25, .5, .75, 1].map((t) => at(t, .66).add(new THREE.Vector3(s * .31, 0, s * .95)))), 16, .03, 5), 0xc98a5a)); put(K.merge(out), 0, 0, 0, 1, 0);
   }
-  for (const [key, list] of areas) add(K.merge(list), K.candy, 0, 0, 0).castShadow = key[0] !== 'f'; // flowers throw no shadows
+  yield .6; let done = 0;
+  for (const [key, list] of areas) { yield .6 + .22 * done++ / areas.size; add(K.merge(list), K.candy, 0, 0, 0).castShadow = key[0] !== 'f'; } // flowers throw no shadows
+  yield .82;
 
   // The valley with its rainbow rivers, and the sky
-  group.add(K.valley(), K.sky(new THREE.Color(FOG)), K.festive());
+  group.add(K.valley(), K.sky(new THREE.Color(FOG)), K.festive(), K.wildGrass(700)); yield .9;
   const fluffFar = K.cotton(0xffa9cc, { step: .15 }), chocFar = K.chocolate({ step: .085 });
   for (const [k, n] of [['pink', 16], ['mint', 14], ['blue', 14], ['lilac', 12], ['orange', 12], ['red', 14]]) group.add(K.scatter(far[k], n, 3, 8));
   [0xf0446e, 0xff9a2e, 0x8a5be0, 0x35c0a0].forEach((c, i) => group.add(K.scatter(K.lollipop(c, 3, 14), 11, 3, 6.5))); group.add(K.scatter(fluffFar, 34, 2.2, 5.5, .1), K.scatter(chocFar, 16, 3.5, 9), K.scatter(K.tower(), 10, 2.5, 5), K.scatter(K.mound(0x7a5aa6), 14, 1.6, 4), K.scatter(K.mound(0xc4487a), 9, 1.5, 3.5), K.scatter(K.mound(0x3f9d98), 8, 1.8, 4)); blossoms.forEach((b) => group.add(K.scatter(b, 26, 3, 7)));
 
+  yield .97;
   const world = {
     group, solids, blocks, gems, pads, focus: K.U.focus.value, px: K.U.px, floor: -4.4, spawn: new THREE.Vector3(0, 0, 1.5), portal: { x: -11.2, y: 4.9, z: -37.6 },
     beam: { x: 18, z: -51, y: 2.4, a: 0, half: 3.95 },
@@ -136,7 +144,7 @@ export function makeCourse() {
       this.beam.a = t * 1.15; beam.rotation.y = this.beam.a;
       swirl.material.uniforms.t.value = K.U.time.value = t;
       for (const [i, g] of gems.entries()) if (!g.taken) { g.mesh.rotation.y = t * 2 + i; g.mesh.position.y = g.y + Math.sin(t * 2.4 + i) * .09; }
-      for (const p of pads) { p.t += dt; const q = Math.exp(-p.t * 6) * Math.cos(p.t * 24); p.cap.scale.set(.95 + q * .18, .42 - q * .2, .95 + q * .18); }
+      for (const p of pads) { p.t += dt; const q = Math.exp(-p.t * 6) * Math.cos(p.t * 24); p.cap.scale.set(1.5 + q * .22, .64 - q * .26, 1.5 + q * .22); }
     },
   };
   world.update(0, 0); return world;

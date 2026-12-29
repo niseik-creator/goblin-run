@@ -18,7 +18,7 @@ npm run build   # dist/ udgives på gh-pages-branchen
 
 ## Banens verden
 
-Slikverdenen er bygget i kode i `src/candy.js` (figurer, materialer, himmel) og `src/world.js` (banens opbygning). `src/glow.js` giver det bløde skær.
+Slikverdenen er bygget i kode i `src/candy.js` (figurer, materialer, himmel) og `src/world.js` (banens opbygning). `src/glow.js` giver det bløde skær, `src/magic.js` hoppets magi og `src/trail.js` fodsporene. Tøjet males i `src/textures.js`.
 
 ## Figurens mål
 

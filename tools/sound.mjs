@@ -4,7 +4,7 @@ const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.
 const p = await b.newPage(); p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => /error|warn/.test(m.type()) && console.log(m.type(), m.text()));
 await p.setViewport({ width: 320, height: 640, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 await p.goto((process.argv[3] || 'http://localhost:5198/') + '?debug'); await p.waitForFunction('window.__g');
-await p.tap('#m-course');
+await p.tap('#m-course'); await p.waitForFunction('!__g.loading && __g.state().mode === "course"');
 await new Promise((r) => setTimeout(r, 1500));
 console.log(await p.evaluate(async () => {
   const a = __g.audio, music = a.peak(8000, 'music'), nature = a.peak(16000, 'nature'), o = {};

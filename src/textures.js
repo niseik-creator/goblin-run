@@ -55,34 +55,8 @@ export function makeTextures() {
     feltBump: felt([9, 9]), brimBump: felt([18, 6]), clothBump: felt([8, 5]),
     hideBump: canvas(128, 128, hide, { ...B, repeat: [7, 2] }),
 
-    // Texture mode
-    hatMap: canvas(1024, 1024, (g, w, h) => {
-      g.fillStyle = '#7e35b8'; g.fillRect(0, 0, w, h);
-      for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 8) { g.fillStyle = `rgba(${(x + y) % 16 ? '255,190,255' : '25,0,60'},.13)`; g.fillRect(x, y, 7, 7); }
-      noise(g, w, h, 16000, .16, 2);
-      for (let i = 0; i < 26; i++) { // embroidered stars and moons
-        const x = (i * .381966 % 1) * w, y = h * (.06 + .8 * i / 26), s = 17 + rnd() * 16;
-        g.save(); g.translate(x, y); g.rotate(rnd() * 6); g.scale(1, 1.5);
-        g.fillStyle = '#ffd057'; g.strokeStyle = '#b9791f'; g.lineWidth = 3; g.beginPath();
-        if (i % 4 === 1) { g.arc(0, 0, s, .6, 5.7); g.arc(s * .5, 0, s * .75, 5.2, 1.1, true); g.closePath(); }
-        else for (let k = 0; k < 10; k++) { const r = k % 2 ? s * .45 : s, a = k * Math.PI / 5; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
-        g.closePath(); g.fill(); g.stroke(); g.restore();
-      }
-    }),
-    brimMap: canvas(1024, 256, (g, w, h) => {
-      g.fillStyle = '#7e35b8'; g.fillRect(0, 0, w, h);
-      for (let x = 0; x < w; x += 8) for (let y = 0; y < h; y += 8) { g.fillStyle = `rgba(${(x + y) % 16 ? '255,190,255' : '25,0,60'},.13)`; g.fillRect(x, y, 7, 7); }
-      g.fillStyle = '#f1bd4a'; g.fillRect(0, 100, w, 14);
-      g.strokeStyle = '#ffe093'; g.lineWidth = 4; g.setLineDash([16, 12]); g.beginPath(); g.moveTo(0, 78); g.lineTo(w, 78); g.stroke();
-    }),
-    clothMap: canvas(512, 512, (g, w, h) => {
-      g.fillStyle = '#6f31a6'; g.fillRect(0, 0, w, h);
-      for (let x = 0; x < w; x += 64) { g.fillStyle = 'rgba(30,0,70,.28)'; g.fillRect(x, 0, 30, h); }
-      for (let y = 0; y < h; y += 64) { g.fillStyle = 'rgba(255,170,255,.13)'; g.fillRect(0, y, w, 30); }
-      for (let y = 0; y < h; y += 4) { g.fillStyle = 'rgba(0,0,0,.09)'; g.fillRect(0, y, w, 2); }
-      for (let x = 0; x < w; x += 4) { g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(x, 0, 2, h); }
-      g.fillStyle = '#eab545'; g.fillRect(0, h - 40, w, 13); // gold trim along the hem
-    }),
+    // Clothes: painted by dress()
+    hatMap: canvas(1024, 1024, () => {}), brimMap: canvas(1024, 256, () => {}), clothMap: canvas(512, 512, () => {}),
     weaveBump: canvas(64, 64, (g, w, h) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? '#fff' : '#555'; g.fillRect(x * 8, y * 8, 7, 7); } }, { ...B, repeat: [14, 10] }),
     leatherMap: canvas(512, 512, (g, w, h) => {
       g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
@@ -98,4 +72,41 @@ export function makeTextures() {
     }),
     scarfMap: canvas(256, 256, (g, w, h) => { knit(g, w, h, '#7a7a7a', '#ffffff'); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#ffd98a'; g.fillRect(0, h / 2, w, h / 4); }, { repeat: [5.25, 4] }),
   };
+}
+
+// ---------------------------------------------------------------- wardrobe
+
+/** hat, shirt, gold/accent, scarf, boots, belt */
+const COLOURS = [
+  ['#9038e0', '#8330d6', '#ffd34f', '#74cc28', '#9a5238', '#c86c32'], ['#ff4f9e', '#ff74b4', '#fff0a0', '#2fc9c0', '#8144c4', '#ffc94a'], ['#22a5f2', '#1d78de', '#ffe14a', '#ff7040', '#4348a4', '#f3d59c'],
+  ['#ff8d22', '#f7622c', '#fff0b0', '#36b4ff', '#7c4428', '#8c4420'], ['#1cc494', '#12a684', '#ffe478', '#ff6496', '#6b4492', '#eaa844'], ['#ee3446', '#d4243f', '#ffe590', '#4cc452', '#54383a', '#4a2c22'],
+  ['#3b41a8', '#4a50c0', '#ffe478', '#ff8cc8', '#353a78', '#dcaa46'], ['#ffd232', '#ffbc26', '#9038e0', '#9038e0', '#4388dc', '#96522a'], ['#f3e6ff', '#d8b4ff', '#ff5caa', '#ff78b4', '#ff96c8', '#9060da'], ['#86dc40', '#56b830', '#fff27a', '#aa40ea', '#7a4a28', '#ffb034'],
+];
+const star = (g, s) => { g.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? s * .45 : s, a = k * Math.PI / 5; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); };
+const moon = (g, s) => { g.beginPath(); g.arc(0, 0, s, .6, 5.7); g.arc(s * .5, 0, s * .75, 5.2, 1.1, true); g.closePath(); g.fill(); };
+const heart = (g, s) => { g.beginPath(); g.moveTo(0, s * .9); g.bezierCurveTo(-s * 1.5, -s * .2, -s * .7, -s * 1.2, 0, -s * .35); g.bezierCurveTo(s * .7, -s * 1.2, s * 1.5, -s * .2, 0, s * .9); g.fill(); };
+const dot = (g, s) => { g.beginPath(); g.arc(0, 0, s * .8, 0, 7); g.fill(); };
+const bloom = (g, s, c) => { for (let k = 0; k < 5; k++) { const a = k * Math.PI * .4; g.beginPath(); g.arc(Math.cos(a) * s * .6, Math.sin(a) * s * .6, s * .45, 0, 7); g.fill(); } g.fillStyle = c; g.beginPath(); g.arc(0, 0, s * .34, 0, 7); g.fill(); };
+/** Motifs spread evenly; `sx` widens or narrows them where the cloth is stretched. */
+const scatter = (g, w, h, n, size, colour, inner, shapes, sy = 1, turn = 1) => { for (let i = 0; i < n; i++) { g.save(); g.translate((i * .381966 % 1) * w, h * (.03 + .94 * i / n)); g.scale(1, sy); g.rotate((Math.random() - .5) * turn); g.fillStyle = colour; shapes[i % shapes.length](g, size * (.8 + Math.random() * .45), inner); g.restore(); } };
+export const PATTERNS = {
+  stars: (g, w, h, c, k, sy) => scatter(g, w, h, 30, k, c, '', [star, moon, star, star], sy, 6), dots: (g, w, h, c, k, sy) => scatter(g, w, h, 44, k * .8, c, '', [dot], sy), hearts: (g, w, h, c, k, sy) => scatter(g, w, h, 30, k, c, '', [heart], sy, .6), flowers: (g, w, h, c, k, sy) => scatter(g, w, h, 28, k * 1.1, c, '#ffffff', [bloom], sy, 6),
+  stripes: (g, w, h, c) => { g.fillStyle = c; for (let i = 0; i < 6; i++) g.fillRect(0, h * (i + .3) / 6, w, h / 14); },
+  zigzag: (g, w, h, c) => { g.strokeStyle = c; g.lineWidth = h / 34; for (let r = 0; r < 6; r++) { g.beginPath(); for (let i = -1; i <= 25; i++) g.lineTo(i * w / 24, h * (r + .5) / 6 + (i % 2 ? h / 40 : -h / 40)); g.stroke(); } },
+  checks: (g, w, h, c) => { const u = w / 8; g.fillStyle = 'rgba(20,0,50,.26)'; for (let x = 0; x < w; x += u) g.fillRect(x, 0, u / 2, h); g.fillStyle = 'rgba(255,255,255,.2)'; for (let y = 0; y < h; y += u) g.fillRect(0, y, w, u / 2); g.fillStyle = c; for (let x = u * .75; x < w; x += u) g.fillRect(x - u / 32, 0, u / 16, h); },
+};
+export const FIRST = { hat: COLOURS[0][0], cloth: COLOURS[0][1], gold: COLOURS[0][2], scarf: COLOURS[0][3], boot: COLOURS[0][4], belt: COLOURS[0][5], hatPattern: 'stars', clothPattern: 'checks' };
+let last = 0;
+export function randomOutfit() {
+  const pick = (n) => Math.floor(Math.random() * n), names = Object.keys(PATTERNS); let i = pick(COLOURS.length - 1); if (i >= last) i++; last = i;
+  const a = COLOURS[i], b = Math.random() < .35 ? COLOURS[pick(COLOURS.length)] : a; // now and then two sets are mixed
+  return { hat: a[0], cloth: b[1], gold: a[2], scarf: Math.random() < .3 ? COLOURS[pick(COLOURS.length)][3] : a[3], boot: b[4], belt: b[5], hatPattern: names[pick(names.length)], clothPattern: names[pick(names.length)] };
+}
+/** Paints an outfit on the canvases of hat, brim and shirt. */
+export function dress(T, o) {
+  const weave = (g, w, h, c, n) => { g.fillStyle = c; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += n) for (let x = 0; x < w; x += n) { g.fillStyle = (x + y) / n % 2 ? 'rgba(255,255,255,.09)' : 'rgba(20,0,50,.09)'; g.fillRect(x, y, n - 1, n - 1); } };
+  const on = (t, f) => { const c = t.image; f(c.getContext('2d'), c.width, c.height); t.needsUpdate = true; };
+  on(T.hatMap, (g, w, h) => { weave(g, w, h, o.hat, 8); PATTERNS[o.hatPattern](g, w, h, o.gold, 24, 1.5); });
+  on(T.brimMap, (g, w, h) => { weave(g, w, h, o.hat, 8); g.fillStyle = o.gold; g.fillRect(0, 100, w, 16); g.strokeStyle = o.gold; g.lineWidth = 4; g.setLineDash([16, 12]); g.beginPath(); g.moveTo(0, 76); g.lineTo(w, 76); g.stroke(); g.setLineDash([]); });
+  on(T.clothMap, (g, w, h) => { weave(g, w, h, o.cloth, 4); PATTERNS[o.clothPattern](g, w, h, o.gold, 14, 2); g.fillStyle = o.gold; g.fillRect(0, h - 40, w, 14); });
 }

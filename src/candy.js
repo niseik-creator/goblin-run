@@ -61,7 +61,7 @@ export function part(geo, c, { glitter = 0, swirl = 0, phase = null, rough = .85
   for (let i = 0; i < n; i++) {
     if (fn) fn(p.getX(i), p.getY(i), p.getZ(i), k); else k.copy(base);
     C.set([k.r, k.g, k.b], i * 3); const f = phase && phase(p.getX(i), p.getY(i), p.getZ(i));
-    X.set(phase ? [glitter, -1, cos(f), sin(f)] : [glitter, swirl, swirl ? p.getX(i) / R : 0, swirl ? p.getY(i) / R : 0], i * 4); Y.set([rough, glow, fuzz], i * 3);
+    X.set(phase ? [glitter, -1, cos(f), sin(f)] : [glitter, swirl, swirl ? p.getX(i) / R : 0, swirl ? p.getY(i) / R : 0], i * 4); Y.set([.42 + .58 * rough, glow, fuzz], i * 3);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', p.clone()); g.setAttribute('normal', geo.attributes.normal.clone());
@@ -128,21 +128,25 @@ export function cotton(tint = 0xffb3d2, { step = .075, o = rnd() * 60 } = {}) {
 }
 /** Melted chocolate, about 1 high: roots that twist down from a folded top, with openings between them. */
 export function chocolate({ step = .04, o = rnd() * 50 } = {}) {
-  const S = [], N = 24, add = (pts, r0, r1) => { for (let k = 1; k < pts.length; k++) S.push([pts[k - 1], pts[k], lerp(r0, r1, (k - 1) / (pts.length - 1)), lerp(r0, r1, k / (pts.length - 1))]); };
+  const S = [], add = (pts, r0, r1) => { for (let k = 1; k < pts.length; k++) S.push([pts[k - 1], pts[k], lerp(r0, r1, (k - 1) / (pts.length - 1)), lerp(r0, r1, k / (pts.length - 1))]); };
   const polar = (a, q, y) => [cos(a) * q, y, sin(a) * q], line = (n, fn) => Array.from({ length: n + 1 }, (_, k) => fn(k / n));
-  // Folds that run down the sides, close together, wavering and ending at different distances
-  for (let i = 0; i < N; i++) { const a = i / N * TAU + .12 * sin(o + i * 4), R = .58 + .13 * sin(o * 2 + i * 2.7) + (i % 5 ? 0 : .12), w = .05 + .018 * sin(o + i * 5); add(line(8, (t) => polar(a + .35 * t + .2 * sin(t * 6 + i * 1.7 + o) * smooth(0, .3, t), .17 + (R - .17) * (.62 * t + .38 * t ** 3) + .02 * sin(t * 9 + i), .92 * (1 - t))), w * .9, w * 1.4); }
-  // Three loops standing out from the side, each with a curl on its shoulder
-  for (let i = 0; i < 3; i++) { const a = o + i * 2.15, h = .62 - .1 * i; add([[.2, h - .06], [.34, h + .02], [.46, h + .02], [.56, h - .08], [.62, h - .24], [.66, h - .42], [.72, -.04]].map(([q, y], k) => polar(a + .05 * k, q, y)), .06, .075); add(line(9, (t) => { const b = t * 6.4, q = .085 * (1 - t * .55); return polar(a + .16, .52 + q * sin(b), h - .03 + q * (1 - cos(b))); }), .042, .03); }
+  const body = [[.94, .17], [.72, .23], [.45, .32], [.2, .44], [-.1, .62]], wide = (y) => { let k = 0; while (k < 3 && y < body[k + 1][0]) k++; const [y0, r0] = body[k], [y1, r1] = body[k + 1]; return lerp(r1, r0, max(0, Math.min(1, (y - y1) / (y0 - y1)))); };
+  // Folds lying on the body like thick cloth: they waver, cross each other and spread a little at the foot
+  for (let i = 0; i < 21; i++) { const a = i / 21 * TAU + .1 * sin(o + i * 4), w = .042 + .02 * abs(sin(o + i * 5)), foot = .05 + .11 * abs(sin(o * 2 + i * 2.7)); add(line(11, (t) => { const y = .93 - .98 * t; return polar(a + .24 * sin(t * 4.2 + i * 1.9 + o) * smooth(0, .3, t), wide(y) + .012 + foot * smooth(.75, 1, t) + .03 * sin(t * 8 + i * 2), y); }), w, w * 1.45); }
+  // Arches standing out in front of dark hollows, each with a small curl on the shoulder
+  const arch = [[o + .35, .56], [o + 2.5, .46], [o + 4.5, .52]]; for (const [a, h] of arch) {
+    add(line(12, (t) => { const u = t * 2 - 1, y = h * (1 - abs(u) ** 2.6) + .02; return polar(a + .34 * u, wide(y) + .10 + .05 * abs(u), y); }), .055, .06);
+    add(line(9, (t) => { const b = t * 6.2, q = .07 * (1 - t * .5); return polar(a - .30, wide(h - .1) + .12 + q * sin(b), h - .10 + q * (1 - cos(b))); }), .038, .03);
+  }
   // Folded top
-  add(line(12, (t) => polar(t * 9 + o, .17 * (1 - t * .85), .93 + .05 * t)), .06, .045);
-  const body = [[.92, .17], [.6, .29], [.3, .42], [0, .54]], hole = [[o + .5, .58, .085], [o + 2.9, .5, .075], [o + 4.7, .34, .10]].map(([a, y, q]) => [polar(a, .0, y + .02), polar(a, .8, y - .12), q]);
+  add(line(14, (t) => polar(t * 10 + o, .17 * (1 - t * .8), .93 + .06 * t)), .055, .04);
   const g = sculpt((x, y, z) => {
-    const q = .06 + hypot(x, z); let k = 0; while (k < 2 && y < body[k + 1][0]) k++; const [y0, r0] = body[k], [y1, r1] = body[k + 1]; let d = max((q - lerp(r1, r0, Math.min(1, (y - y1) / (y0 - y1)))) * .85, y - .94);
-    for (const [a, b, c] of hole) d = max(d, -capsule(x, y, z, a, b, c));
-    for (const [a, b, u, v] of S) { const m = max(abs(x - (a[0] + b[0]) / 2), abs(y - (a[1] + b[1]) / 2), abs(z - (a[2] + b[2]) / 2)) - .26; if (m > d) continue; d = smin(d, capsule(x, y, z, a, b, u, v), .012); } for (const [a, b, c] of hole.slice(0, 2)) d = max(d, -capsule(x, y, z, a, b, c * .8)); return max(d, -.08 - y);
+    let d = max((hypot(x, z) - wide(y) + .03) * .8, y - .94);
+    for (const [a, h] of arch) d = max(d, -ellipsoid(x - cos(a) * wide(h * .45), y - h * .42, z - sin(a) * wide(h * .45), .17, h * .42, .17));
+    for (const [a, b, u, v] of S) { const m = max(abs(x - (a[0] + b[0]) / 2), abs(y - (a[1] + b[1]) / 2), abs(z - (a[2] + b[2]) / 2)) - .2; if (m > d) continue; d = smin(d, capsule(x, y, z, a, b, u, v), .02); } return max(d, -.08 - y);
   }, [-1.02, -.12, -1.02], [1.02, 1.12, 1.02], step);
-  const D = col(0x2a110b), H = col(0x643020); return part(rounder(g), (x, y, z, k) => k.copy(D).lerp(H, smooth(-.4, .7, noise(x * 5, y * 5, z * 5)) * .8), { rough: .26 });
+  // Darker down in the folds than on their backs
+  const D = col(0x1d0c07), H = col(0x4a2418); return part(rounder(g), (x, y, z, k) => k.copy(D).lerp(H, smooth(-.05, .09, hypot(x, z) - wide(y)) * (.8 + .2 * noise(x * 6, y * 6, z * 6))), { rough: .34 });
 }
 /** A tube that gets thinner towards its end. */
 function branch(pts, r0, r1, seg = 22, c = 0x3a2230) {
@@ -204,14 +208,22 @@ export function macaron(r, c) {
 
 // ---------------------------------------------------------------- meadow
 
-const greens = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#5b9433'; g.fillRect(0, 0, 512, 512);
-  const wrap = (x, y, r, f) => { for (const a of [-512, 0, 512]) for (const b of [-512, 0, 512]) if (x + a > -r && x + a < 512 + r && y + b > -r && y + b < 512 + r) f(x + a, y + b); };
-  for (let i = 0; i < 90; i++) { const x = rnd() * 512, y = rnd() * 512, r = 30 + rnd() * 70, dirt = i % 11 === 0; wrap(x, y, r, (X, Y) => { const q = g.createRadialGradient(X, Y, 0, X, Y, r); const k = dirt ? '120,84,48' : ['126,178,60', '62,118,40', '98,160,52'][i % 3]; q.addColorStop(0, `rgba(${k},${dirt ? .5 : .45})`); q.addColorStop(1, `rgba(${k},0)`); g.fillStyle = q; g.fillRect(X - r, Y - r, r * 2, r * 2); }); }
-  g.lineWidth = 1.6; for (let i = 0; i < 9000; i++) { const x = rnd() * 512, y = rnd() * 512, a = rnd() * 6.3, l = 4 + rnd() * 7; g.strokeStyle = ['rgba(150,200,80,.45)', 'rgba(40,86,28,.45)', 'rgba(108,168,56,.5)'][i % 3]; g.beginPath(); g.moveTo(x, y); g.lineTo(x + cos(a) * l, y + sin(a) * l); g.stroke(); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-})();
-export const turf = new THREE.MeshStandardMaterial({ map: greens, color: 0xfff2f0, roughness: 1 });
+/** A thick, soft carpet of short blades, painted from the dark bottom up to the bright tips. */
+const greens = new THREE.CanvasTexture(document.createElement('canvas')); greens.wrapS = greens.wrapT = THREE.RepeatWrapping; greens.colorSpace = THREE.SRGBColorSpace; greens.anisotropy = 8;
+export function paintLawn() {
+  const Z = 1024, c = greens.image; c.width = c.height = Z; const g = c.getContext('2d'); g.fillStyle = '#4c6a2a'; g.fillRect(0, 0, Z, Z); g.lineCap = 'round';
+  const wrap = (x, y, r, f) => { for (const a of [-Z, 0, Z]) for (const b of [-Z, 0, Z]) if (x + a > -r && x + a < Z + r && y + b > -r && y + b < Z + r) f(x + a, y + b); };
+  const blob = (n, r0, r1, cs, al) => { for (let i = 0; i < n; i++) { const x = rnd() * Z, y = rnd() * Z, r = lerp(r0, r1, rnd()), k = cs[i % cs.length]; wrap(x, y, r, (X, Y) => { const q = g.createRadialGradient(X, Y, 0, X, Y, r); q.addColorStop(0, `rgba(${k},${al})`); q.addColorStop(1, `rgba(${k},0)`); g.fillStyle = q; g.fillRect(X - r, Y - r, r * 2, r * 2); }); } };
+  for (const [n, len, w, cs] of [[9000, 15, 3, ['#3f5a22', '#587a30', '#4a6828']], [13000, 13, 2.4, ['#668a38', '#74983f', '#5b7d31']], [13000, 11, 1.8, ['#84a64a', '#92b055', '#789b42']], [6000, 9, 1.3, ['#a9c169', '#b9cc7c', '#9ab75a']]]) for (const k of cs) {
+    g.strokeStyle = k; g.lineWidth = w; g.beginPath();
+    for (let i = 0; i < n / 3; i++) { const x = rnd() * Z, y = rnd() * Z, t = PI / 2 + .7 * sin(x / Z * TAU * 2 + 2 * sin(y / Z * TAU)) + (rnd() - .5) * 1.5, l = len * (.6 + rnd() * .7); wrap(x, y, 18, (X, Y) => { g.moveTo(X, Y); g.lineTo(X + cos(t) * l, Y + sin(t) * l); }); } g.stroke();
+  }
+  blob(34, 50, 130, ['190,205,110', '40,72,24', '150,185,80', '52,84,28'], .24); blob(5, 12, 26, ['122,78,48'], .55);
+  greens.needsUpdate = true;
+}
+/** Large soft light and dark patches, and the pale bloom of a lawn seen along the blades. */
+const SOFT = { head: '', vertex: '', color: 'diffuseColor.rgb*=1.+.13*sin(vW.x*1.7+1.6*sin(vW.z*1.3))*sin(vW.z*2.1+1.2*sin(vW.x*.9));', emissive: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,1.,.8)*pow(1.-max(0.,dot(normalize(vNormal),normalize(vViewPosition))),3.)*.16;' };
+export const turf = patch(new THREE.MeshStandardMaterial({ map: greens, bumpMap: greens, bumpScale: 1.2, color: new THREE.Color(1.22, 1.42, 1.1), roughness: 1 }), SOFT);
 /** Grassy top with a soft, shaggy lip. y = 0 is the walking surface. */
 export function meadow(r) {
   const g = bend(new THREE.LatheGeometry([[0, 0], [r * .5, 0], [r * .8, 0], [r - .16, 0], [r - .03, -.05], [r + .05, -.18], [r + .05, -.36], [r - .08, -.55]].reverse().map((q) => new THREE.Vector2(...q)), 84), (v) => { const a = Math.atan2(v.z, v.x), k = smooth(-.1, -.5, v.y); v.y -= k * (.16 + .16 * sin(a * 9) + .13 * sin(a * 23 + 1)); });
@@ -233,15 +245,34 @@ const wind = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughnes
   emissive: 'normal=normalize(vNormal);', // blades are lit like the lawn, whichever side is seen
 });
 const tuft = (() => {
-  const P = [], C = [], N = [], I = []; const lo = col(0x5f9834), hi = col(0xa6bf58);
-  for (let i = 0; i < 6; i++) { const a = i * 2.4, r = .02 + .10 * sqrt(i / 6), h = .045 + .04 * hash(i, 3), x = cos(a) * r, z = sin(a) * r, b = a + 1.3, w = .014, n = P.length / 3; P.push(x - cos(b) * w, -.02, z - sin(b) * w, x + cos(b) * w, -.02, z + sin(b) * w, x + cos(a) * .045, h, z + sin(a) * .045); C.push(lo.r, lo.g, lo.b, lo.r, lo.g, lo.b, hi.r, hi.g, hi.b); for (let k = 0; k < 3; k++) N.push(0, 1, 0); I.push(n, n + 1, n + 2); }
+  const P = [], C = [], N = [], I = []; const lo = col(0x6f9440), hi = col(0xaec56c);
+  for (let i = 0; i < 8; i++) { const a = i * 2.4, r = .02 + .12 * sqrt(i / 8), h = .028 + .026 * hash(i, 3), x = cos(a) * r, z = sin(a) * r, b = a + 1.3, w = .0075, n = P.length / 3; P.push(x - cos(b) * w, -.02, z - sin(b) * w, x + cos(b) * w, -.02, z + sin(b) * w, x + cos(a) * .022, h, z + sin(a) * .022 - .012); C.push(lo.r, lo.g, lo.b, lo.r, lo.g, lo.b, hi.r, hi.g, hi.b); for (let k = 0; k < 3; k++) N.push(0, 1, 0); I.push(n, n + 1, n + 2); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); return g;
 })();
 export function grass(x, y, z, r, open = null) {
   const n = Math.round(PI * r * r * (z > -20 ? 36 : 22)), m = new THREE.InstancedMesh(tuft, wind, n), c = new THREE.Color();
-  for (let i = 0; i < n; i++) { const a = rnd() * TAU, q = sqrt(rnd()) * (r + .02); O.position.set(x + cos(a) * q, y - max(0, q - r + .16) * .4, z + sin(a) * q); O.rotation.set(0, rnd() * TAU, 0); O.scale.setScalar(open?.(O.position.x, O.position.z) ? 0 : .65 + rnd() * .65); O.updateMatrix(); m.setMatrixAt(i, O.matrix); const k = .82 + .3 * noise(O.position.x * .7, O.position.z * .7) * .6 + rnd() * .16; m.setColorAt(i, c.setRGB(k, k, k * .95)); }
+  for (let i = 0; i < n; i++) { const a = rnd() * TAU, q = sqrt(rnd()) * (r + .02); O.position.set(x + cos(a) * q, y - max(0, q - r + .16) * .4, z + sin(a) * q); O.rotation.set(0, rnd() * TAU, 0); O.scale.setScalar(open?.(O.position.x, O.position.z) ? 0 : .65 + rnd() * .65); O.updateMatrix(); m.setMatrixAt(i, O.matrix); const k = .86 + .24 * noise(O.position.x * .7, O.position.z * .7) * .6 + rnd() * .16; m.setColorAt(i, c.setRGB(k * 1.12, k * 1.28, k)); }
   m.receiveShadow = true; m.computeBoundingSphere(); return m;
 }
+/** Longer grass: an arching tuft, and a lower plant with broad leaves. */
+const bushes = [[16, .24, .46, .027, .75], [9, .15, .24, .062, 1.05]].map(([n, h0, h1, w, bow], kind) => {
+  const P = [], C = [], N = [], I = [], lo = col(kind ? 0x2f5a26 : 0x3a6228), hi = col(kind ? 0x7fbf4a : 0xc6dc78), k = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.4, h = lerp(h0, h1, hash(i, 5)), out = h * bow * (.35 + .75 * hash(i, 8)), r = .07 * sqrt(i / n), b = P.length / 3, sx = -sin(a), sz = cos(a);
+    for (let j = 0; j <= 3; j++) { const t = j / 3, q = r + out * t * t, y = h * (t - .28 * t * t * (out / h)), e = j === 3 ? 0 : w * (kind ? .35 + 1.5 * t * (1 - t) * 2 : 1 - t * .55); k.copy(lo).lerp(hi, t ** .8 * (.75 + .25 * hash(i, 2))); for (const s of j === 3 ? [0] : [-1, 1]) { P.push(cos(a) * q + sx * e * s, y - .015, sin(a) * q + sz * e * s); C.push(k.r, k.g, k.b); N.push(cos(a) * .35, .94, sin(a) * .35); } }
+    for (let j = 0; j < 2; j++) { const m = b + j * 2; I.push(m, m + 1, m + 2, m + 1, m + 3, m + 2); } I.push(b + 4, b + 5, b + 6);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); return g;
+});
+/** Groups of longer grass; every group has its own height. `ok(x, z)` tells where it may grow. */
+export function tallGrass(x, y, z, r, ok) {
+  const spots = [[], []]; for (let i = 0; i < r * r * 1.5; i++) {
+    const a = rnd() * TAU, q = sqrt(rnd()) * (r - .15), X = x + cos(a) * q, Z = z + sin(a) * q, tall = .6 + 1.2 * rnd() ** 1.5, n = 2 + floor(rnd() * 6), kind = rnd() < .3 ? 1 : 0;
+    for (let j = 0; j < n; j++) { const b = rnd() * TAU, d = .34 * sqrt(rnd()) * (kind ? 1.3 : 1), u = X + cos(b) * d, v = Z + sin(b) * d; if (hypot(u - x, v - z) < r - .08 && ok(u, v)) spots[kind].push([u, v, tall * (.7 + .5 * rnd()) * (1 - d * .8)]); }
+  }
+  return spots.map((L, kind) => { const m = new THREE.InstancedMesh(bushes[kind], wind, max(1, L.length)), c = new THREE.Color(); m.count = L.length; L.forEach(([u, v, s], i) => { O.position.set(u, y, v); O.rotation.set(0, rnd() * TAU, 0); O.scale.set(s * .9 + .15, s, s * .9 + .15); O.updateMatrix(); m.setMatrixAt(i, O.matrix); const k = .82 + rnd() * .3; m.setColorAt(i, c.setRGB(k * (1.02 + rnd() * .2), k * 1.25, k * .95)); }); m.receiveShadow = true; m.computeBoundingSphere(); return m; }).filter((m) => m.count);
+}
+export const wildGrass = (n) => { const m = scatter(bushes[0], n, 1.6, 4.2, 0, wind); for (let i = 0, c = new THREE.Color(); i < m.count; i++) { const k = .7 + rnd() * .3; m.setColorAt(i, c.setRGB(k, k, k)); } return m; };
 /** One open flower lying in the meadow, .17 in radius: broad petals that nearly touch, and a big seeded centre. */
 export function flower(color, petals = 5, tilt = .6) {
   const n = petals * 8, P = [], I = [], A = col(color), D = A.clone().multiplyScalar(.62), R = [0, .3, .68, 1];
@@ -263,8 +294,8 @@ export function ground(x, z) {
 }
 export function valley() {
   const g = new THREE.PlaneGeometry(280, 280, 150, 150).rotateX(-PI / 2).translate(4, 0, -27), p = g.attributes.position, uv = g.attributes.uv;
-  for (let i = 0; i < p.count; i++) { p.setY(i, ground(p.getX(i), p.getZ(i))); uv.setXY(i, p.getX(i) / 9, p.getZ(i) / 9); } g.computeVertexNormals();
-  const m = patch(new THREE.MeshStandardMaterial({ map: greens, color: 0xfff2f0, roughness: 1 }), {
+  for (let i = 0; i < p.count; i++) { p.setY(i, ground(p.getX(i), p.getZ(i))); uv.setXY(i, p.getX(i) / 6, p.getZ(i) / 6); } g.computeVertexNormals();
+  const m = patch(new THREE.MeshStandardMaterial({ map: greens, color: new THREE.Color(1.15, 1.3, 1.05), roughness: 1 }), {
     head: 'varying float vR;varying vec3 vRb;', vertex: 'vR=0.;vRb=vec3(0.);',
     color: `float ra=vW.x-river(vW.z),rb=vW.x-river2(vW.z);float q=abs(ra)<abs(rb)?ra:rb;float wv=sin(vW.z*.42+uTime*.7+sin(vW.x*.5+uTime*.2)*1.2)*.55+sin(vW.z*1.1-uTime*.9+vW.x*.7)*.16;
       float u=clamp((q+wv)/3.7*.5+.5,0.,1.);float wet=1.-smoothstep(3.3,3.75,abs(q+wv*.4));
@@ -279,8 +310,8 @@ export function valley() {
 const water = patch(new THREE.MeshStandardMaterial({ roughness: .22 }), {
   head: 'attribute vec2 st;varying vec2 vS;', vertex: 'vS=st;',
   color: `float q=vS.x+.05*sin(vS.y*2.3+uTime*.8)+.03*sin(vS.y*5.1-uTime);float u=clamp(q*.5+.5,0.,1.);vec3 rain=clamp(abs(mod((1.-u)*5.1+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.);
-    rain=mix(rain,vec3(.95,.93,1.),.06)*(.85+.18*sin(q*26.+sin(vS.y*1.7+uTime*.5)*3.));float wet=1.-smoothstep(.80,.86,abs(vS.x));diffuseColor.rgb=mix(vec3(.13,.05,.07),rain,wet);`,
-  emissive: 'totalEmissiveRadiance+=rain*wet*.10+wet*.9*step(.972,h3(vec3(floor(vec2(vS.x*.8,vS.y-uTime*.12)*34.),1.)))*(1.-smoothstep(.2,.5,length(fract(vec2(vS.x*.8,vS.y-uTime*.12)*34.)-.5)));',
+    rain=mix(rain,vec3(.95,.93,1.),.06)*(.85+.18*sin(q*26.+sin(vS.y*1.7+uTime*.5)*3.));float wet=1.-smoothstep(.80,.86,abs(vS.x));diffuseColor.rgb=mix(vec3(.055,.022,.022),rain,wet);`,
+  emissive: 'totalEmissiveRadiance+=rain*wet*.10+wet*.9*step(.972,h3(vec3(floor(vec2(vS.x*1.4,vS.y*.55-uTime*.08)*34.),1.)))*(1.-smoothstep(.2,.5,length(fract(vec2(vS.x*1.4,vS.y*.55-uTime*.08)*34.)-.5)));',
 });
 export function stream(pts, half, r) {
   const path = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z))), n = 60, m = 10, P = [], Q = [], I = [], L = path.getLength();
@@ -290,8 +321,8 @@ export function stream(pts, half, r) {
   const o = new THREE.Mesh(g, water), at = path.getSpacedPoints(50); o.receiveShadow = true; o.covers = (x, z, d = 0) => at.some((p) => hypot(p.x - x, p.z - z) < half + d); return o;
 }
 /** Same prop many times, spread through the valley outside the course. */
-export function scatter(geo, n, s0, s1, sink = .05) {
-  const m = new THREE.InstancedMesh(geo, candy, n); let i = 0, guard = 0;
+export function scatter(geo, n, s0, s1, sink = .05, mat = candy) {
+  const m = new THREE.InstancedMesh(geo, mat, n); let i = 0, guard = 0;
   while (i < n && guard++ < 9000) {
     const x = 4 + (rnd() - .5) * 170, z = -27 + (rnd() - .5) * 190, d = hypot(x - 4, (z + 27) / 1.35); if (d < 21 || rnd() < (d - 40) / 90 || Math.min(abs(x - river(z)), abs(x - river2(z))) < 5.6) continue;
     const s = lerp(s0, s1, rnd()) * lerp(.75, 1.25, smooth(20, 70, d)); O.position.set(x, ground(x, z) - s * sink, z); O.rotation.set(0, rnd() * TAU, 0); O.scale.setScalar(s); O.updateMatrix(); m.setMatrixAt(i++, O.matrix);
