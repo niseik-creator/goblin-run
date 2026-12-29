@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { Goblin, RUN_SPEED, FOOTFALLS } from './character.js';
-import { makeStudio, makeCourse } from './world.js';
+import { makeStudio, makeCourse, FOG } from './world.js';
 import { makeControls } from './controls.js';
 import { makeAudio } from './audio.js';
 import { makeMagic } from './magic.js';
+import { makeGlow } from './glow.js';
 
 const $ = (id) => document.getElementById(id), view = $('game');
 const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: 'high-performance' });
@@ -20,11 +21,12 @@ const gradient = (stops) => {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 };
 
+const glow = makeGlow(renderer); let drawn = {}, quality = 0;
 const goblin = new Goblin(); scene.add(goblin);
 const worlds = { studio: makeStudio(), course: makeCourse() };
 const LOOK = {
   studio: { bg: gradient([[0, '#5d5b5c'], [.3, '#5e5853'], [1, '#57504a']]), sky: 0xced6e6, ground: 0x7b625c, hemi: 2.1, sun: 0xfff1e4, power: 2.35, slab: 0x918a89, shadow: 5 },
-  course: { bg: gradient([[0, '#3f8fd8'], [.55, '#a9dcf5'], [1, '#fdeccb']]), sky: 0xdcefff, ground: 0x8a7a60, hemi: 1.75, sun: 0xfff0d2, power: 2.3, shadow: 9 },
+  course: { bg: new THREE.Color(FOG), sky: 0xcabdff, ground: 0x8a5a78, hemi: 1.3, sun: 0xffdcb4, power: 3.1, shadow: 9 },
 };
 const controls = makeControls(), audio = makeAudio(), magic = makeMagic(scene);
 const pos = new THREE.Vector3(), vel = new THREE.Vector3(), camAt = new THREE.Vector3(), desired = new THREE.Vector3();
@@ -48,7 +50,7 @@ const safe = new THREE.Vector3();
 function setMode(m) {
   mode = m; world = worlds[m]; const L = LOOK[m];
   for (const k in worlds) { if (worlds[k].group.parent) scene.remove(worlds[k].group); }
-  scene.add(world.group); scene.background = L.bg; scene.fog = m === 'course' ? new THREE.Fog(0xc9e6f2, 38, 105) : null;
+  scene.add(world.group); scene.background = L.bg; scene.fog = m === 'course' ? new THREE.Fog(FOG, 36, 165) : null;
   hemi.color.set(L.sky); hemi.groundColor.set(L.ground); hemi.intensity = L.hemi; sun.color.set(L.sun); sun.intensity = L.power;
   if (L.slab) world.slab.color.set(L.slab);
   const c = sun.shadow.camera; c.left = c.bottom = -L.shadow; c.right = c.top = L.shadow; c.near = 1; c.far = 40; c.updateProjectionMatrix();
@@ -124,7 +126,7 @@ function step(dt) {
     const ax = Math.cos(b.a), az = -Math.sin(b.a), along = bx * ax + bz * az, off = bx * az - bz * ax;
     if (Math.abs(along) < b.half && Math.abs(off) < .42) { const s = -Math.sign(along) || 1; vel.set(az * s * 6.5, 4.5, -ax * s * 6.5); grounded = false; squat = 0; goblin.gather = false; stun = .45; audio.play('hit'); navigator.vibrate?.(35); }
   }
-  if (pos.y < -9) { respawn(safe); audio.play('fall'); toast('Ups! Prøv igen', 1200); }
+  if (pos.y < world.floor) { respawn(safe); audio.play('fall'); toast('Ups! Prøv igen', 1200); }
   const q = world.portal;
   if (!won && Math.hypot(pos.x - q.x, pos.z - q.z) < 1 && Math.abs(pos.y - q.y) < 1.5) {
     won = true; document.body.classList.add('won'); playing = false; squat = 0; goblin.cheer(); audio.play('win'); const n = world.gems.length;
@@ -135,7 +137,7 @@ function step(dt) {
 }
 
 function frameCamera(dt, snap) {
-  const portrait = camera.aspect < 1, C = mode === 'studio' ? { d: 7.9, h: 3.75, look: .86 } : { d: 9.8, h: 5.0, look: .9 };
+  const portrait = camera.aspect < 1, C = mode === 'studio' ? { d: 7.9, h: 3.75, look: .86 } : { d: 8.8, h: 3.4, look: 1.7 };
   near += ((won ? 1 : 0) - near) * (snap ? 1 : 1 - Math.exp(-dt * 3.5));
   const far = (portrait ? 1.06 : 1) * (1 - .34 * near), k = snap ? 1 : 1 - Math.exp(-dt * 5.5);
   desired.copy(pos); if (!grounded && mode === 'course') desired.y = Math.max(-3, pos.y);
@@ -159,18 +161,25 @@ function show(dt, snap) {
   }
   const gap = pos.y + goblin.hop - under; spot.visible = (!grounded || goblin.hop > 0) && under > -50 && gap > .02;
   if (spot.visible) { const k = Math.min(1, gap / 3); spot.position.set(pos.x, under + .03, pos.z); spot.scale.setScalar(1.75 - .55 * k); spot.material.uniforms.a.value = Math.min(1, gap / .35) * (.72 - .3 * k); }
-  magic.update(dt, view.height); frameCamera(dt, snap); renderer.render(scene, camera);
+  if (world.focus) { world.focus.set(pos.x, pos.y + 1, pos.z); world.px.value = view.height; } magic.update(dt, view.height); frameCamera(dt, snap);
+  if (mode === 'course' && quality < 3) drawn = glow(scene, camera); else { renderer.setRenderTarget(null); renderer.render(scene, camera); drawn = { ...renderer.info.render }; }
 }
 let last = performance.now(), acc = 0; const H = 1 / 120;
+// Slow phone? Draw fewer pixels, and finally leave out the glow
+let slow = 0;
+function adapt(dt) {
+  if (document.hidden || mode !== 'course' || dt > .09) return; slow = Math.max(0, slow + (dt > .024 ? dt : -dt * .5));
+  if (slow > 2 && quality < 3) { slow = 0; quality++; renderer.setPixelRatio(Math.min(devicePixelRatio, [2, 1.5, 1.2, 1][quality])); resize(); }
+}
 function loop(now) {
-  const dt = Math.min(.1, (now - last) / 1000); last = now; acc += dt;
+  const dt = Math.min(.1, (now - last) / 1000); adapt(dt); last = now; acc += dt;
   while (acc >= H) { time += H; step(H); acc -= H; }
   show(dt);
 }
 renderer.setAnimationLoop(loop);
 
 if (import.meta.env.DEV || location.search.includes('debug')) window.__g = {
-  THREE, goblin, audio, camera, pos, vel, controls, renderer, scene, worlds, setMode, setTex, get heading() { return heading; }, set heading(v) { heading = v; }, state: () => ({ got, won, grounded, clock, mode, y: pos.y }),
+  THREE, goblin, audio, camera, pos, vel, controls, renderer, scene, get drawn() { return { ...drawn, quality }; }, worlds, setMode, setTex, get heading() { return heading; }, set heading(v) { heading = v; }, state: () => ({ got, won, grounded, clock, mode, y: pos.y }),
   stop() { renderer.setAnimationLoop(null); }, tick(n) { for (let i = 0; i < n; i++) { time += H; step(H); } show(n * H); },
   shot(phase, h) { renderer.setAnimationLoop(null); frozen = true; heading = h; goblin.freeze(phase); show(0, true); },
 };

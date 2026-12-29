@@ -16,6 +16,10 @@ npm run dev
 npm run build   # dist/ udgives på gh-pages-branchen
 ```
 
+## Banens verden
+
+Slikverdenen er bygget i kode i `src/candy.js` (figurer, materialer, himmel) og `src/world.js` (banens opbygning). `src/glow.js` giver det bløde skær.
+
 ## Figurens mål
 
 `src/figure.json` indeholder kroppens og løbets mål. De er tilpasset automatisk ved at sammenligne figuren pixel for pixel med referencevideoen (`tools/fit.mjs`, `tools/fit.html`).

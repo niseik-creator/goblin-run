@@ -1,0 +1,9 @@
+<!doctype html><title>Props</title><body style="margin:0"><script type="module">
+// Shows every candy prop by itself, for comparison with the reference picture
+import * as THREE from 'three'; import * as K from '/src/candy.js';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(1500, 1000); r.shadowMap.enabled = true; document.body.append(r.domElement);
+const L = [['pink mushroom', K.mushroom('pink'), .62, 1.25], ['blue mushroom', K.mushroom('blue'), .62, 1.25], ['mint', K.mushroom('mint'), .62, 1.25], ['cotton', K.cotton(), .45, 2], ['chocolate', K.chocolate(), .5, 1.7], ['lollipop', K.lollipop(0xf5871f, 5, 30, true), .5, 1.2], ['flower', K.flower(0xffb52e, 6), .08, .42], ['house', K.house(), 1.8, 4.8], ['tree', K.deadTree(), 1, 2.6], ['earth', K.earth(3.6, 5.5, true), -2, 9]];
+r.setScissorTest(true); L.forEach(([n, g, y, h], i) => { const s = new THREE.Scene(); s.background = new THREE.Color(0x6a62a8); s.add(new THREE.HemisphereLight(0xcabdff, 0x8a5a78, 1.3)); const d = new THREE.DirectionalLight(0xffdcb4, 3.1); d.position.set(8, 9.6, 5.6); d.castShadow = true; d.shadow.mapSize.set(1024, 1024); const c = d.shadow.camera; c.left = c.bottom = -h; c.right = c.top = h; d.shadow.normalBias = .02; s.add(d);
+  const m = new THREE.Mesh(g, K.candy); m.castShadow = m.receiveShadow = true; s.add(m); const cam = new THREE.PerspectiveCamera(20, 300 / 500, .1, 90), D = h / 2 / Math.tan(10 * Math.PI / 180) * 1.45; const p = n === 'flower' ? .9 : n === 'earth' ? -.05 : .16; cam.position.set(0, y + D * Math.sin(p), D * Math.cos(p)); cam.lookAt(0, y, 0); K.U.focus.value.set(0, 99, 99);
+  const x = i % 5 * 300, v = (1 - (i / 5 | 0)) * 500; r.setViewport(x, v, 300, 500); r.setScissor(x, v, 300, 500); r.render(s, cam); }); window.done = L.map((q) => `${q[0]} ${q[1].index.count / 3}`).join(', ');
+</script>

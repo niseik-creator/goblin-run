@@ -12,7 +12,7 @@ const t = await p.touchscreen.touchStart(92, 744); await t.move(135, 720); await
 await p.tap('#tex'); await wait(700); await snap('m3');
 await p.tap('#m-course'); await wait(900); await snap('m4');
 const t2 = await p.touchscreen.touchStart(92, 744); await t2.move(92, 690); await wait(1500); console.log('bane', await st()); await p.touchscreen.tap(320, 746); await wait(200); console.log('hop', await st()); await snap('m5'); await t2.end();
-const fps = await p.evaluate(() => new Promise((r) => { let n = 0; const t0 = performance.now(); const f = () => { n++; performance.now() - t0 > 2000 ? r(n / 2) : requestAnimationFrame(f); }; f(); })); console.log('fps', fps, await p.evaluate(() => __g.renderer.info.render));
+const fps = await p.evaluate(() => new Promise((r) => { let n = 0; const t0 = performance.now(); const f = () => { n++; performance.now() - t0 > 2000 ? r(n / 2) : requestAnimationFrame(f); }; f(); })); console.log('fps', fps, await p.evaluate(() => __g.drawn));
 // Autopilot: proves that the whole course can be completed with the real physics
 console.log(await p.evaluate(() => {
   const g = __g; g.stop(); g.setMode('course'); const G = g.controls, W = g.worlds.course, raft = W.solids.find((s) => s.dz !== undefined);

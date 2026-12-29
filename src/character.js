@@ -215,10 +215,10 @@ const ankleY = (deg, lift) => {
 function idlePose(t) {
   const b = sin(t * 2.1), s = sin(t * 1.05);
   return {
-    bob: .006 * b, hipPitch: 0, hipYaw: 0, pitch: .4 + .5 * b, yaw: s * .8, roll: 0,
-    headPitch: Q.headPitch + 1.1 * b, headYaw: s * 1.6, headRoll: .5 * s, hat: 1.2 * sin(t * 2.1 - .8), hatSide: s * 1.2,
+    breath: b, bob: .010 * b, hipPitch: 0, hipYaw: 0, pitch: .4 - 1.1 * b, yaw: s * .8, roll: 0,
+    headPitch: Q.headPitch - .9 * b, headYaw: s * 1.6, headRoll: .5 * s, hat: 1.2 * sin(t * 2.1 - .8), hatSide: s * 1.2,
     earUp: Q.earUp + 1.8 * b, earTip: Q.earTip + 2 * sin(t * 2.1 - .6), earFwd: Q.earFwd,
-    aRs: -2 + b, aRo: Q.armOut + .8 * b, aRe: Q.armBend, aRi: Q.armIn, aLs: -2 + b, aLo: Q.armOut + .8 * b, aLe: Q.armBend, aLi: Q.armIn, fist: 0, wrist: Q.wrist, twist: 0,
+    aRs: -2 + b, aRo: Q.armOut + 2.6 * b, aRe: Q.armBend, aRi: Q.armIn, aLs: -2 + b, aLo: Q.armOut + 2.6 * b, aLe: Q.armBend, aLi: Q.armIn, fist: 0, wrist: Q.wrist, twist: 0,
     rx: Q.feet, rz: 0, rp: 0, rl: 0, lx: Q.feet, lz: 0, lp: 0, ll: 0, toe: Q.toe, hipZ: -.01, sway: 0, lean: Q.lean,
   };
 }
@@ -228,7 +228,7 @@ function runPose(ph) {
   const arm = (f, g) => [lerp(R.armBack, R.armFront, f), lerp(R.outBack, R.outFront, f), lerp(R.bendBack, R.bendFront, g), lerp(R.inBack, R.inFront, f)];
   const [aRs, aRo, aRe, aRi] = arm((1 - k) / 2, (1 - e) / 2), [aLs, aLo, aLe, aLi] = arm((1 + k) / 2, (1 + e) / 2);
   return {
-    bob: R.bob0 + R.bob * c2, hipPitch: R.hipPitch, hipYaw: R.hipYaw * c, pitch: R.pitch + R.pitch2 * c2, yaw: R.yaw * c, roll: R.roll * c,
+    breath: 0, bob: R.bob0 + R.bob * c2, hipPitch: R.hipPitch, hipYaw: R.hipYaw * c, pitch: R.pitch + R.pitch2 * c2, yaw: R.yaw * c, roll: R.roll * c,
     headPitch: R.headPitch + R.headNod * c2, headYaw: R.headYaw * h, headRoll: R.headRoll * h, hat: R.hatLift + R.hatNod * w(2, R.hatLag), hatSide: R.hatSway * w(1, R.swayLag),
     earUp: R.earUp + R.earFlap * ear, earTip: R.tip + R.tipFlap * tip, earFwd: R.earFwd + R.earFwdFlap * ear,
     aRs, aRo, aRe, aRi, aLs, aLo, aLe, aLi, fist: 1, wrist: 0, twist: 0,
@@ -239,12 +239,12 @@ function runPose(ph) {
 // arm reaching, open both arms wide on the way down.
 const both = (s, o, e, n) => ({ aRs: s, aRo: o, aRe: e, aRi: n, aLs: s, aLo: o, aLe: e, aLi: n });
 const SQUAT = {
-  bob: -.15, hipPitch: 6, hipYaw: 0, pitch: 7, yaw: 0, roll: 0, headPitch: -8, headYaw: 0, headRoll: 0, hat: -5, hatSide: 0,
+  breath: 0, bob: -.15, hipPitch: 6, hipYaw: 0, pitch: 7, yaw: 0, roll: 0, headPitch: -8, headYaw: 0, headRoll: 0, hat: -5, hatSide: 0,
   earUp: 40, earTip: 4, earFwd: 12, ...both(4, 54, 44, -98), fist: 1, wrist: 0, twist: 0,
   rx: Q.feet, rz: 0, rp: 0, rl: 0, lx: Q.feet, lz: 0, lp: 0, ll: 0, toe: Q.toe, hipZ: -.03, sway: 0, lean: 0,
 };
 const RISE = {
-  bob: .05, hipPitch: 4, hipYaw: 0, pitch: -3, yaw: 0, roll: 0, headPitch: -20, headYaw: 0, headRoll: 0, hat: 12, hatSide: 0,
+  breath: 0, bob: .05, hipPitch: 4, hipYaw: 0, pitch: -3, yaw: 0, roll: 0, headPitch: -20, headYaw: 0, headRoll: 0, hat: 12, hatSide: 0,
   earUp: 36, earTip: 20, earFwd: 8, ...both(-8, 38, 14, -8), fist: 0, wrist: -10, twist: 0,
   rx: .125, rz: -.02, rp: -34, rl: 0, lx: .125, lz: -.09, lp: -46, ll: .03, toe: 2, hipZ: 0, sway: 0, lean: 0,
 };
@@ -391,6 +391,10 @@ export class Goblin extends THREE.Group {
     rot(this.chest, p.pitch, p.yaw, p.roll);
     rot(this.scarf, p.headPitch * .5, p.headYaw * .5, p.headRoll * .35);
     rot(this.head, p.headPitch, p.headYaw, p.headRoll);
+    // Breathing: the chest swells, everything attached to it keeps its size and is only carried along
+    const bx = 1 + .035 * p.breath, by = 1 + .016 * p.breath, bz = 1 + .055 * p.breath;
+    this.chest.scale.set(bx, by, bz); this.head.scale.set(1 / bx, 1 / by, 1 / bz); this.scarf.scale.set(1 / bx, 1 / by, 1 / bz);
+    for (const A of this.arms) A.a.parent.scale.set(A.s / bx, 1 / by, 1 / bz);
     this.hat.forEach((h, i) => i && rot(h, p.hat * i * .5, p.hatSide * i * .5, 0));
     for (const e of this.ears) {
       e.a.rotation.set(p.earFwd * D, G.earYaw * D, (p.earUp - 90) * D, 'YXZ');
