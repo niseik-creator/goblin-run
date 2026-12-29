@@ -25,11 +25,12 @@ export function* makeCourse() {
   const add = (geo, mat, x, y, z, parent = group, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = shadow; parent.add(m); return m; };
 
   // Static props are collected per area and merged at the end: few draw calls, and areas out of sight are skipped
-  const near = [], areas = new Map(), put = (geo, x, y, z, k = 1, yaw = rnd() * 6.3, flat = '') => { const key = `${flat}${Math.floor((x + 9) / 18)},${Math.floor(z / 18)}`; if (!areas.has(key)) areas.set(key, []); areas.get(key).push(K.move(geo.clone(), [x, y, z], [0, yaw, 0], k)); };
+  const near = [], areas = new Map(), put = (geo, x, y, z, k = 1, yaw = rnd() * 6.3, flat = '') => { const key = `${flat}${Math.floor((x + 9) / 18)},${Math.floor(z / 18)}`; if (!areas.has(key)) areas.set(key, []); areas.get(key).push(K.move(K.settle(geo.clone(), k), [x, y, z], [0, yaw, 0], k)); };
   const caps = Object.fromEntries(Object.keys(K.CAPS).map((k) => [k, K.mushroom(k)])), small = Object.fromEntries(Object.keys(K.CAPS).map((k) => [k, K.mushroom(k, { seg: 16, q: .5 })])), far = Object.fromEntries(Object.keys(K.CAPS).map((k) => [k, K.mushroom(k, { seg: 11, q: .2 })]));
   const pops = [K.lollipop(0xf0446e), K.lollipop(0xf5871f, 5, 30, true), K.lollipop(0x8a5be0), K.lollipop(0x35c0a0, 3)], fluff = [K.cotton(0xffa9cc), K.cotton(0xd9b3ff), K.cotton(0xffc0b0), K.cotton(0xf3c6ff)], choc = [K.chocolate({ step: .038, o: 1 }), K.chocolate({ step: .046 })];
+  for (const g of [...Object.values(caps), ...Object.values(small), ...Object.values(far), ...pops, ...fluff]) K.lively(g);
   yield .3;
-  const blossoms = [0xff86b8, 0x5a8dff, 0xffb52e, 0xf25a3c, 0xc07bff, 0xffc4dc].map((c, i) => K.flower(c, i === 1 ? 6 : 5));
+  const blossoms = [0xff86b8, 0x5a8dff, 0xffb52e, 0xf25a3c, 0xc07bff, 0xffc4dc].map((c, i) => K.lively(K.flower(c, i === 1 ? 6 : 5)));
 
   // The way through the course stays clear of props
   const PATH = [[0, 1.5], [0, -14], [2.6, -19], [5.6, -21.6], [7.2, -23.4], [13, -27.7], [18, -30.4], [18, -47], [15.2, -48], [13.8, -51.8], [7.4, -54.6], [4.4, -53.4], [1.2, -47.8], [-2.9, -45], [-8, -40.5], [-8.6, -37.6], [-11.2, -36.6]];
@@ -156,9 +157,9 @@ export function* makeCourse() {
 
   // The valley with its rainbow rivers, and the sky
   group.add(K.valley(), K.sky(new THREE.Color(FOG)), K.festive(), K.wildGrass(700)); yield .9;
-  const fluffFar = K.cotton(0xffa9cc, { step: .15 }), chocFar = K.chocolate({ step: .085 });
+  const fluffFar = K.lively(K.cotton(0xffa9cc, { step: .15 })), chocFar = K.chocolate({ step: .085 });
   for (const [k, n] of [['pink', 16], ['mint', 14], ['blue', 14], ['lilac', 12], ['orange', 12], ['red', 14]]) group.add(K.herd(K.scatter(far[k], n, 3, 8)));
-  [0xf0446e, 0xff9a2e, 0x8a5be0, 0x35c0a0].forEach((c, i) => group.add(K.herd(K.scatter(K.lollipop(c, 3, 14), 11, 3, 6.5)))); group.add(K.herd(K.scatter(fluffFar, 34, 2.2, 5.5, .1)), K.herd(K.scatter(chocFar, 16, 3.5, 9)), K.herd(K.scatter(K.tower(), 10, 2.5, 5)), K.herd(K.scatter(K.mound(0x7a5aa6), 14, 1.6, 4)), K.herd(K.scatter(K.mound(0xc4487a), 9, 1.5, 3.5)), K.herd(K.scatter(K.mound(0x3f9d98), 8, 1.8, 4))); blossoms.forEach((b) => group.add(K.herd(K.scatter(b, 26, 3, 7))));
+  [0xf0446e, 0xff9a2e, 0x8a5be0, 0x35c0a0].forEach((c, i) => group.add(K.herd(K.scatter(K.lively(K.lollipop(c, 3, 14)), 11, 3, 6.5)))); group.add(K.herd(K.scatter(fluffFar, 34, 2.2, 5.5, .1)), K.herd(K.scatter(chocFar, 16, 3.5, 9)), K.herd(K.scatter(K.tower(), 10, 2.5, 5)), K.herd(K.scatter(K.mound(0x7a5aa6), 14, 1.6, 4)), K.herd(K.scatter(K.mound(0xc4487a), 9, 1.5, 3.5)), K.herd(K.scatter(K.mound(0x3f9d98), 8, 1.8, 4))); blossoms.forEach((b) => group.add(K.herd(K.scatter(b, 26, 3, 7))));
 
   yield .97;
   for (const m of near) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); m.userData = { box: m.geometry.boundingBox.clone().translate(m.position).expandByScalar(1.1), solid: m.material, fade: m.material === K.turf ? K.turfFade : K.candyFade }; m.updateMatrix(); m.matrixAutoUpdate = false; }

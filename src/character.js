@@ -185,12 +185,14 @@ function armGeometry(kind) {
   const fist = (x, y, z, d) => {
     d = smin(d, ellipsoid(x - .004, y + .09, z, .078, .095, .100), .05); let f = 9;
     if (kind === 2) f = chain(x, y, z, [[.046, -.115, .066, .044], [.040, -.20, .068, .042], [.026, -.29, .070, .036], [.012, -.35, .070, .029]]);
-    for (const q of kind === 2 ? [0, -.064] : [.066, 0, -.064])
+    if (kind === 3) f = Math.min(f, chain(x, y, z, [[.046, -.115, .066, .044], [.040, -.20, .068, .042], [.026, -.29, .070, .036], [.012, -.35, .070, .029]]));
+    for (const q of kind > 1 ? [0, -.064] : [.066, 0, -.064])
       f = Math.min(f, chain(x, y, z, [[.046, -.115, q, .042], [.004, -.180, q, .042], [-.066, -.164, q, .040], [-.078, -.095, q, .033]]));
     d = smin(d, f, .012);
+    if (kind === 3) return smin(d, chain(x, y, z, [[-.01, -.02, .070, .046], [-.055, -.075, .125, .040], [-.095, -.135, .165, .034], [-.115, -.185, .185, .028]]), .02); // thumb out as well
     return smin(d, chain(x, y, z, [[-.01, -.02, .078, .044], [-.068, -.06, .114, .038], [-.102, -.11, .090, .031]]), .018);
   };
-  const g = sculpt((x, y, z) => (kind ? fist : open)(x, y + w, z, chain(x, y, z, A)), [-.16, -w - (kind === 1 ? .26 : .42), -.155], [.14, .10, .175], .018);
+  const g = sculpt((x, y, z) => (kind ? fist : open)(x, y + w, z, chain(x, y, z, A)), [-.16, -w - (kind === 1 ? .26 : .42), -.155], [.14, .10, kind === 3 ? .235 : .175], .018);
   return chainSkin(g, (x, y) => smooth(-UP() + .09, -UP() - .09, y) + smooth(-w + .075, -w - .055, y));
 }
 
@@ -328,21 +330,28 @@ const CHEER = {
   },
 };
 
-// The dance: 32 beats, traced from the video. Fingers up by the ears, arms sweeping from side to side, a quick turn, a finger in the air
+// The dance: 32 beats, laid over the video picture by picture. The boots stay planted and the head stays level; the arms snap from
+// one side to the other and rest there. Index finger and thumb up, arms from side to side, a wink, a quick turn, a finger in the air.
+// f0/f1: twist of the right and left forearm, f2/f3: bend of the wrists
 const BEAT = 60 / 126;
-const UP2 = { ...STAND, ...both(24, 44, 14, 112), earUp: 46 };
-const sweep = (s) => { const near = [44, 16, 34, -74], far = [30, 74, 12, 4]; return { ...STAND, ...(s > 0 ? arms(near, far) : arms(far, near)), wrist: -10, yaw: 7 * s, hipYaw: -5 * s, roll: -5 * s, headRoll: 5 * s, headYaw: 8 * s, sway: .035 * s, hatSide: 7 * s, pitch: 2 }; };
-const FINGER = { ...STAND, ...arms([26, 34, 26, -92], [34, 46, 20, 116]), bob: -.03, roll: 5, headRoll: 6, headYaw: 5, headPitch: -9, hatSide: 6, earUp: 46, rx: .23, lx: .23, toe: 20 };
-const OPEN = [0, 0], POINTS = [2, 2], LAST = [0, 2];
-const ROUND = [[0, UP2, POINTS, .7], [4, sweep(1), OPEN], [5, sweep(-1), OPEN], [6, sweep(1), OPEN], [7, sweep(-1), OPEN], [8, sweep(1), OPEN], [9, sweep(-1), OPEN], [10, sweep(1), OPEN], [11, sweep(-1), OPEN, .6], [12, STAND, OPEN, .2], [13.5, FINGER, LAST, .85], [16, UP2, POINTS]];
+const fore = (r, l, wr = 0, wl = 0) => ({ f0: r, f1: l, f2: wr, f3: wl });
+const LEVEL = { ...STAND, ...fore(0, 0) };
+const UP2 = { ...LEVEL, ...both(16, 62, 18, 112), ...fore(95, 95), earUp: 46 };
+const sweep = (s) => { const near = [26, 56, 40, -112], far = [16, 80, 6, -8]; return { ...LEVEL, ...(s > 0 ? arms(near, far) : arms(far, near)), ...(s > 0 ? fore(-100, 0, 20, -45) : fore(0, -100, -45, 20)), roll: -3.5 * s, headRoll: 3.5 * s, yaw: 3 * s, headYaw: -2 * s, sway: .03 * s, hatSide: 4 * s }; };
+const FINGER = { ...LEVEL, ...arms([4, 56, 26, -92], [24, 46, 20, 124]), ...fore(-60, 50, 20, 0), bob: -.03, roll: 4, headRoll: 1, headPitch: -9, earUp: 46, rx: .23, lx: .23, toe: 20 };
+const OPEN = [0, 0], POINTS = [3, 3], LAST = [0, 2];
+const ROUND = [[0, UP2, POINTS, .9], [4, sweep(1), OPEN], [5, sweep(-1), OPEN], [6, sweep(1), OPEN], [7, sweep(-1), OPEN], [8, sweep(1), OPEN], [9, sweep(-1), OPEN], [10, sweep(1), OPEN], [11, sweep(-1), OPEN, .74], [13.05, FINGER, LAST, .88], [16, UP2, POINTS]];
 export const DANCE = {
-  seconds: BEAT * 32 + .9, beat: BEAT, cues: [[BEAT * 13.7, 'glint'], [BEAT * 29.7, 'glint']],
+  seconds: BEAT * 32 + .9, beat: BEAT, cues: [[BEAT * 13.35, 'glint'], [BEAT * 29.35, 'glint']],
   frame(t) {
-    const b = t / BEAT, r = b >= 32 ? 15 : b % 16, [p, hands] = track(ROUND, r), hold = smooth(13.4, 13.8, r) * smooth(16, 15.6, r), f = b % 1, dip = (1 - hold * .8) * (.5 + .5 * cos(f * TAU)), side = Math.floor(b) % 2 ? 1 : -1, tap = sin(f * PI) * (1 - hold) * (r < 12 ? 1 : 0);
-    const o = { ...p, bob: p.bob - .065 * dip, headPitch: p.headPitch + 5 * dip, hat: p.hat - 6 * sin((f - .15) * TAU) * (1 - hold), earTip: p.earTip + 7 * sin(f * TAU), aRe: p.aRe + (r < 4 ? 9 * dip : 0), aLe: p.aLe + (r < 4 ? 9 * dip : 0) };
-    if (r < 4) { o.hipYaw += 5 * side * sin(f * PI); o.roll += 3 * side * sin(f * PI); }
-    if (side > 0) { o.rl += .06 * tap; o.rp += 12 * tap; } else { o.ll += .06 * tap; o.lp += 12 * tap; }
-    return { pose: o, hands, y: .10 * sin(PI * clamp((r - 12) / 1.5)), turn: TAU * smooth(12, 13.5, r), smile: r > 6 };
+    const b = t / BEAT, r = b >= 32 ? 15 : b % 16, [p, hands] = track(ROUND, r), f = r % 1, fingers = r < 3.7, sweeping = r >= 4 && r < 12, spin = smooth(12, 13, r), mid = 4 * spin * (1 - spin);
+    // Up on the beat with the fingers, a little dip while the arms change sides
+    const bob = fingers ? .034 * cos(f * TAU) - .012 : sweeping ? -.045 * Math.max(0, sin((f - .5) * TAU)) : 0, tilt = fingers ? 2.2 * sin(r * PI) : 0;
+    const lift = sweeping && r > 4.3 && r < 11.2 ? 30 * Math.max(0, sin((f - .5) * TAU)) : 0; // the arms pass in front of the belly
+    const o = { ...p, aRs: p.aRs + lift, aLs: p.aLs + lift, aRe: p.aRe + lift * 1.2, aLe: p.aLe + lift * 1.2, bob: p.bob + bob, roll: p.roll + tilt, headRoll: p.headRoll - tilt, hat: p.hat - (fingers || sweeping ? 3 * sin((f - .2) * TAU) : 0), hatSide: p.hatSide + 22 * mid, earTip: p.earTip + 4 * sin(f * TAU), rl: p.rl + .13 * mid, rp: p.rp - 34 * mid, rz: p.rz - .12 * mid };
+    // The hips dance too: they swing against the arms, and in small circles while the fingers are up
+    const h = fingers ? -sin(r * PI) * .9 : sweeping || (r >= 3.7 && r < 4) ? clamp(p.roll / 3.5, -1, 1) : r > 13 && r < 15.6 ? .45 * sin((r - 13) * PI) : 0, thrust = fingers ? 5 * cos(f * TAU) : sweeping ? 6 * sin((f - .25) * TAU) : 0; o.hipPitch += thrust; o.pitch -= thrust; o.roll -= 9 * h; o.yaw -= 13 * h; o.sway -= .02 * h;
+    return { pose: o, hands, swing: [.062 * h, 13 * h, 9 * h], fore: [o.f0, o.f1, o.f2, o.f3], y: 0, turn: b >= 32 ? 0 : -TAU * spin, wink: r > 8.4 && r < 12.2 };
   },
 };
 
@@ -392,12 +401,12 @@ export class Goblin extends THREE.Group {
     });
 
     // arms
-    const openG = once(`open${G.upper}`, () => armGeometry(0)), fistG = once(`fist${G.upper}`, () => armGeometry(1)), pointG = once(`point${G.upper}`, () => armGeometry(2)), sleeveG = sleeveGeometry();
+    const openG = once(`open${G.upper}`, () => armGeometry(0)), fistG = once(`fist${G.upper}`, () => armGeometry(1)), pointG = once(`point${G.upper}`, () => armGeometry(2)), pairG = once(`pair${G.upper}`, () => armGeometry(3)), sleeveG = sleeveGeometry();
     this.arms = [-1, 1].map((s) => {
       const root = new THREE.Group(); root.position.set(s * G.shX, G.shY, 0); root.scale.x = s; chest.add(root);
       const a = node(root), b = node(a, 0, -UP(), 0), h = node(b, 0, -FORE, 0);
       mesh(sleeveG, M.cloth, a);
-      return { a, b, h, open: skinned(openG, M.skin, a, [a, b, h]), fist: skinned(fistG, M.skin, a, [a, b, h]), point: skinned(pointG, M.skin, a, [a, b, h]), s };
+      return { a, b, h, open: skinned(openG, M.skin, a, [a, b, h]), fist: skinned(fistG, M.skin, a, [a, b, h]), point: skinned(pointG, M.skin, a, [a, b, h]), pair: skinned(pairG, M.skin, a, [a, b, h]), s };
     });
 
     // legs
@@ -420,7 +429,8 @@ export class Goblin extends THREE.Group {
   wear(o) { this.mats.wear(o); this.rich = this.eyes.visible = true; }
   setTextured(on) { this.mats.setTextured(on); this.eyes.visible = on; }
 
-  happy(on) { this.smile.visible = on; this.eyes.visible = !on && !!this.rich; }
+  /** Laughing eyes; `wink`: only the left one is shut. */
+  happy(on, wink = false) { on = !!on; wink = !!wink; this.smile.visible = on || wink; this.smile.children[0].visible = on; this.eyes.visible = !on && !!this.rich; this.eyes.children[1].visible = !wink; }
   /** Take-off */
   leap() { this.gather = false; this.style = { top: vary(TOP), fall: vary(FALL) }; }
   /** Starts the victory hops. */
@@ -431,7 +441,7 @@ export class Goblin extends THREE.Group {
   stopParty() { if (this.party >= 0) this.party = Math.max(this.party, this.act.seconds - .01); }
   /** Touch-down: knees give way according to the impact (0..1). */
   land(k) { this.dipTo = k; }
-  still() { this.gather = false; this.party = -1; this.edge = this.rim = this.tip = this.over = this.slide = 0; this.whoa = false; this.hands = null; this.turn = this.hop = this.ease = 0; this.happy(false); this.air = this.arms01 = this.duck = this.dip = this.dipTo = 0; }
+  still() { this.gather = false; this.party = -1; this.fore = this.swing = null; this.edge = this.rim = this.tip = this.over = this.slide = 0; this.whoa = false; this.hands = null; this.turn = this.hop = this.ease = 0; this.happy(false); this.air = this.arms01 = this.duck = this.dip = this.dipTo = 0; }
   /** speed: ratio of full running speed (0..1) */
   update(dt, speed, airborne = false, vy = 0) {
     this.time += dt;
@@ -462,7 +472,7 @@ export class Goblin extends THREE.Group {
       if (t > this.act.seconds) { this.party = -1; this.turn = 0; }
     }
     if (this.ease > .01 && this.last) for (const k in p) p[k] = lerp(p[k], this.last.pose[k], this.ease);
-    this.hands = this.ease > .5 && this.last ? this.last.hands : null; this.happy(on && this.last.smile);
+    this.hands = this.ease > .5 && this.last ? this.last.hands : null; this.swing = this.last?.swing && this.ease > .01 ? this.last.swing.map((v) => v * this.ease) : null; this.fore = this.last?.fore && this.ease > .01 ? this.last.fore.map((v) => v * this.ease) : null; this.happy(on && this.last.smile, on && this.last.wink);
     this.apply(p);
   }
   pose(phase) { return phase < 0 ? idlePose(0) : runPose(phase); }
@@ -471,7 +481,7 @@ export class Goblin extends THREE.Group {
   apply(p) {
     const rot = (o, x, y, z, ord = 'YXZ') => o.rotation.set(x * D, y * D, z * D, ord);
     this.body.position.set(p.sway, p.bob, p.lean);
-    rot(this.hips, p.hipPitch, p.hipYaw, 0);
+    const swing = this.swing || [0, 0, 0]; rot(this.hips, p.hipPitch, p.hipYaw + swing[1], swing[2]); this.hips.position.x = swing[0];
     rot(this.chest, p.pitch, p.yaw, p.roll);
     rot(this.scarf, p.headPitch * .5, p.headYaw * .5, p.headRoll * .35);
     rot(this.head, p.headPitch, p.headYaw, p.headRoll);
@@ -487,16 +497,16 @@ export class Goblin extends THREE.Group {
     for (const [i, A] of this.arms.entries()) {
       const [s, o, e, n] = i ? [p.aLs, p.aLo, p.aLe, p.aLi] : [p.aRs, p.aRo, p.aRe, p.aRi];
       A.a.rotation.set(-s * D, 0, o * D, 'XYZ');
-      A.b.rotation.set(-e * D, p.twist * D, n * D, 'ZXY');
-      A.h.rotation.set(0, 0, p.wrist * D);
-      const hand = this.hands ? this.hands[i] : p.fist > .45 ? 1 : 0; A.open.visible = hand === 0; A.fist.visible = hand === 1; A.point.visible = hand === 2;
+      A.b.rotation.set(-e * D, (p.twist + (this.fore ? this.fore[i] : 0)) * D, n * D, 'ZXY');
+      A.h.rotation.set(0, 0, (p.wrist + (this.fore ? this.fore[i + 2] : 0)) * D);
+      const hand = this.hands ? this.hands[i] : p.fist > .45 ? 1 : 0; A.open.visible = hand === 0; A.fist.visible = hand === 1; A.point.visible = hand === 2; A.pair.visible = hand === 3;
     }
     const v = this._v ||= new THREE.Vector3(), q = new THREE.Vector3(0, -1, 0);
     for (const [i, L] of this.legs.entries()) {
       const [x, z, pitch, lift] = i ? [p.lx, p.lz, p.lp, p.ll] : [p.rx, p.rz, p.rp, p.rl];
       L.foot.position.set(L.s * x, ankleY(pitch, lift), z - .02);
       L.foot.scale.set(G.bootW, G.bootH, G.bootL); L.foot.rotation.set(-pitch * D, L.s * p.toe * D, 0, 'YXZ');
-      L.leg.position.set(L.s * lerp(.15, x, .35), .70 + p.bob, p.hipZ + z * .12);
+      L.leg.position.set(L.s * lerp(.15, x, .35) + swing[0] + p.sway * .8, .70 + p.bob, p.hipZ + z * .12);
       v.set(0, .02, -.045).applyEuler(L.foot.rotation).add(L.foot.position).sub(L.leg.position);
       L.leg.scale.y = v.length(); L.leg.quaternion.setFromUnitVectors(q, v.normalize());
     }

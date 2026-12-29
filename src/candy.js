@@ -21,23 +21,30 @@ export const U = { time: { value: 0 }, focus: { value: new THREE.Vector3() }, px
 const HASH = 'float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}';
 const FADE = `{ vec3 ab=uFocus-cameraPosition; float k=dot(vW-cameraPosition,ab)/dot(ab,ab); float d=length(vW-cameraPosition-ab*clamp(k,0.,1.));
   float keep=k<.9&&vW.y>uFocus.y-.55?smoothstep(.45,1.05,d):1.; if(keep<.99&&fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))>keep*.92+.05)discard; }`;
-// While the disco plays everything bends and bounces with the beat, the more the higher it stands
-const DANCE = `if(uParty>.001){ float pb=uBeat*3.14159;
+// While the disco plays, plants and sweets bend and bounce with the beat about their own foot. `sway` is the height above that
+// foot; rocks, ground, bridges and houses have none and stand still
+const DANCE = (height, where) => `if(uParty>.001){ float pb=uBeat*3.14159,ph=${height};vec2 pc=${where};
+  transformed.x+=uParty*ph*.13*sin(pb+pc.x*.9+pc.y*.5);transformed.z+=uParty*ph*.05*cos(pb+pc.x*.7);transformed.y+=uParty*ph*.13*(abs(cos(pb+pc.x*.9))-.6); }`;
+const OWN = `
   #ifdef USE_INSTANCING
-    float ph=clamp(transformed.y,0.,1.5);vec2 pc=instanceMatrix[3].xz;float pk=2.6;
+    instanceMatrix[3].xz
   #else
-    vec3 pw=(modelMatrix*vec4(transformed,1.)).xyz;float ph=clamp(pw.y-uFocus.y+1.,0.,6.);vec2 pc=pw.xz;float pk=1.;
+    (modelMatrix*vec4(transformed,1.)).xz*.12
   #endif
-  transformed.x+=uParty*pk*ph*.055*sin(pb+pc.x*.22+pc.y*.13);transformed.z+=uParty*pk*ph*.025*cos(pb+pc.x*.2);transformed.y+=uParty*pk*ph*.05*(abs(cos(pb))-.6); }`;
+  `;
+/** Marks a geometry that stands on y = 0 as one that dances. */
+export function lively(g) { const p = g.attributes.position, a = new Float32Array(p.count); for (let i = 0; i < p.count; i++) a[i] = max(0, p.getY(i)); g.setAttribute('sway', new THREE.BufferAttribute(a, 1)); return g; }
+/** Gives a copy its sway at scale k, or none, so that all geometries of an area can be merged. */
+export function settle(g, k) { const a = g.attributes.sway; if (a) { for (let i = 0; i < a.count; i++) a.array[i] *= k; } else g.setAttribute('sway', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); return g; }
 let patched = 0;
 /** `fade`: may dissolve in front of the player. Expensive on phones (no early depth test), so only used where needed. */
-function patch(m, { vertex = '', head = '', color = '', emissive = '', rough = '' }, fade = false) {
+function patch(m, { vertex = '', head = '', color = '', emissive = '', rough = '', dance = '' }, fade = false) {
   const id = `candy${patched++}`; m.customProgramCacheKey = () => id;
   m.onBeforeCompile = (s) => {
     s.uniforms.uTime = U.time; s.uniforms.uFocus = U.focus; s.uniforms.uParty = U.party; s.uniforms.uBeat = U.beat;
     s.vertexShader = `uniform float uTime,uParty,uBeat;uniform vec3 uFocus;varying vec3 vW;${head}\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       ${vertex}
-      ${DANCE}
+      ${dance}
       { vec4 q=vec4(transformed,1.);
       #ifdef USE_INSTANCING
         q=instanceMatrix*q;
@@ -54,7 +61,7 @@ function patch(m, { vertex = '', head = '', color = '', emissive = '', rough = '
 
 /** fx = glitter, swirl arms (or -1 for stripes), disc u, disc v (stripes: cos and sin of the phase); fy = roughness, glow, fuzz */
 const SWEET = {
-  head: 'attribute vec4 fx;attribute vec3 fy;varying vec4 vX;varying vec3 vY;', vertex: 'vX=fx;vY=fy;',
+  head: 'attribute vec4 fx;attribute vec3 fy;attribute float sway;varying vec4 vX;varying vec3 vY;varying float vD;', vertex: 'vX=fx;vY=fy;vD=step(.001,sway);', dance: DANCE('sway', OWN),
   color: `if(vX.y<-.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.93,.88),smoothstep(-.12,.12,vX.w));if(vX.y>.5){float r=length(vX.zw),s=sin(atan(vX.w,vX.z)*vX.y+mix(12.,21.,step(4.5,vX.y))*pow(r,.6)),soft=step(4.5,vX.y);
       diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(1.,.93,.87),vec3(1.,.80,.50),soft),smoothstep(mix(-.1,.35,soft),mix(.3,1.,soft),s)*mix(.9,.75,soft));diffuseColor.rgb*=.80+.22*smoothstep(-1.,.2,s);}
     diffuseColor.rgb*=1.+(.10+.22*vY.z)*(h3(floor(vW*150.))-.5);`,
@@ -65,7 +72,7 @@ const SWEET = {
     totalEmissiveRadiance+=(1.-vY.x)*(.03+.6*f)*mix(vec3(.45,.25,.4),vec3(.62,.6,1.),smoothstep(-.1,.5,R.y))*.55*min(vec3(1.),diffuseColor.rgb*5.+.12);
     totalEmissiveRadiance+=(1.-vY.x)*smoothstep(.62,.8,R.y)*smoothstep(.25,.4,R.x)*(1.-smoothstep(.55,.7,R.x))*.35;
     totalEmissiveRadiance+=diffuseColor.rgb*(vY.y+vY.z*(.10+.55*f)); totalEmissiveRadiance+=vY.z*f*step(.62,h3(floor(vW*120.)))*vec3(.55,.45,.6);
-    if(uParty>.001)totalEmissiveRadiance+=uParty*diffuseColor.rgb*(.03+.20*pow(1.-fract(uBeat),2.))*vec3(1.,.72,.92); }`,
+    if(uParty>.001)totalEmissiveRadiance+=vD*uParty*diffuseColor.rgb*(.03+.20*pow(1.-fract(uBeat),2.))*vec3(1.,.72,.92); }`,
 };
 export const candy = patch(new THREE.MeshStandardMaterial({ vertexColors: true }), SWEET), candyFade = patch(new THREE.MeshStandardMaterial({ vertexColors: true }), SWEET, true);
 
@@ -306,6 +313,7 @@ export function earth(r, depth, hang) {
   return part(g, (x, y, z, k) => { const m = noise(x * 1.3, y * 1.8, z * 1.3); k.copy(A).lerp(B, smooth(-.4, .6, m - (y / depth + .5) * .7)).lerp(C, smooth(.35, .7, noise(x * 2, y * 5, z * 2 + 9)) * .6); }, { rough: .95 });
 }
 const wind = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }), {
+  dance: DANCE('clamp(transformed.y,0.,1.5)*1.6', OWN),
   vertex: 'vec3 ip=(instanceMatrix*vec4(0.,0.,0.,1.)).xyz;float w=sin(uTime*1.7+ip.x*.8+ip.z*.6)*.10;transformed.x+=w*position.y*9.*position.y;', head: '',
   emissive: 'normal=normalize(vNormal);', // blades are lit like the lawn, whichever side is seen
 });

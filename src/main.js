@@ -82,7 +82,7 @@ async function loadCourse() {
 function setMode(m) {
   sum = count = 0; if (loading) return loading;
   if (m === 'course' && !worlds.course) return loading = loadCourse().finally(() => { loading = null; });
-  enter(m); if (m === 'course') toast('Saml krystallerne og find portalen!', 3000);
+  enter(m); if (m === 'course') { toast('Saml krystallerne og find portalen!', 2600); intro(); }
 }
 function enter(m) {
   mode = m; world = worlds[m]; const L = LOOK[m];
@@ -99,11 +99,10 @@ const showSound = () => $('snd').setAttribute('aria-pressed', !audio.muted); sho
 $('snd').onclick = () => { audio.setMuted(!audio.muted); showSound(); audio.play('click'); };
 const wear = (o) => { goblin.wear(o); $('tex').style.setProperty('--dress', `conic-gradient(${o.gold} 0 25%,${o.hat} 0 50%,${o.scarf} 0 75%,${o.cloth} 0)`); };
 wear(FIRST);
-// The very first time on the course he runs through some outfits, and magic flies up to the button that does it.
-// He keeps the last one; on later visits he simply arrives in something new
+// Every time he enters the course he runs through some outfits, and magic flies up to the button that does it. He keeps the last one.
 let tour = 0;
 function intro() {
-  try { if (localStorage.getItem('goblin-run-dressed')) { wear(randomOutfit()); return; } localStorage.setItem('goblin-run-dressed', '1'); } catch { /* storage blocked: shown at every visit */ }
+  clearTimeout(tour);
   const n = 6, change = (i) => {
     if (mode !== 'course' || disco >= 0 || won) { tour = 0; return; }
     wear(randomOutfit()); audio.play('sparkle'); magic.wind(pos.x, pos.y, pos.z, { turns: 1.2, wide: .75, life: .6, yaw: i * 2 }); if (i % 2 === 0) magic.fire('spark', pos.x, pos.y, pos.z);
@@ -197,7 +196,8 @@ function step(dt) {
   if (!d.taken && away < 16 && Math.floor(time * 3) !== Math.floor((time - dt) * 3)) { const p = d.flyer.position, a = Math.random() * 6.28; magic.star(p.x + Math.cos(a) * .9, p.y + Math.random() * 1.3 - .5, p.z + Math.sin(a) * .9, .34, .8); }
   const u = world.U; groove += ((disco >= 0 && disco < DANCE.beat * 32 ? 1 : 0) - groove) * (1 - Math.exp(-dt * 4)); u.party.value = groove < .002 ? 0 : groove; if (disco >= 0) u.beat.value = disco / DANCE.beat; else if (groove > .002) u.beat.value += dt / DANCE.beat;
   const now = Math.floor(u.beat.value); if (disco >= 0 && now !== tick && disco < DANCE.beat * 32) { // magic on the beat: stars over the mushrooms, a ring from his feet
-    tick = now; const q = d.dancers[(now * 3) % d.dancers.length]; magic.star(q.m.position.x, q.m.position.y + q.k + .35, q.m.position.z, .5, .7); if (now % 4 === 0 && now) magic.fire('spark', pos.x, pos.y, pos.z, .75); }
+    tick = now; for (const j of [0, 2, 5]) { const q = d.dancers[(now * 3 + j) % d.dancers.length]; magic.star(q.m.position.x, q.m.position.y + q.k + .35, q.m.position.z, .5, .7, j * .04); }
+    { const q = d.dancers[(now * 5) % d.dancers.length]; magic.fire('spark', q.m.position.x, q.m.position.y, q.m.position.z, .45, now % 2); } if (now % 8 === 0) magic.wind(pos.x, pos.y, pos.z, { turns: 2.2, high: 1.9, wide: .95, life: 1.5, yaw: now }); if (now % 4 === 0 && now) magic.fire('spark', pos.x, pos.y, pos.z, .75); }
   const b = world.beam, bx = pos.x - b.x, bz = pos.z - b.z;
   if (!stun && pos.y > b.y - .1 && pos.y < b.y + .55) {
     const ax = Math.cos(b.a), az = -Math.sin(b.a), along = bx * ax + bz * az, off = bx * az - bz * ax;

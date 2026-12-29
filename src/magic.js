@@ -104,7 +104,7 @@ function twinkles() {
 
 export function makeMagic(scene) {
   const bands = [ribbon(), ribbon()], stars = twinkles(); let band = 0; for (const b of bands) scene.add(b.m); scene.add(stars.m);
-  const pool = [burst(), burst(), burst(), burst()]; let next = 0;
+  const pool = Array.from({ length: 6 }, burst); let next = 0;
   for (const b of pool) scene.add(b.group);
   return {
     /** kind: 'spark' (take-off) or 'smoke' (landing) */

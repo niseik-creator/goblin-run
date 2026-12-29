@@ -66,7 +66,7 @@ export function makeAudio() {
       note({ f0: base, f1: base * .55, dur: .055, vol: .16 + .1 * run, type: 'triangle', bright: 1800 });
     },
     // A soft lift underneath, the magic on top
-    jump() { const m = nextNote(); note({ f0: hz(m - 19), f1: hz(m), dur: .22, vol: .13, hold: .06, type: 'triangle', bright: 1600, attack: .012 }); shimmer(m, .72); },
+    jump() { const m = nextNote(); note({ f0: hz(m - 24), f1: hz(m - 12), dur: .22, vol: .13, hold: .06, type: 'triangle', bright: 1100, attack: .012 }); shimmer(m, .62); },
     land(surface, hard = .5) { note({ f0: 190, f1: 70, dur: .11, vol: .25 + .2 * hard, type: 'triangle', bright: 900 }); },
     gem() {
       const t = ctx.currentTime; streak = t - lastGem < 2.5 ? Math.min(streak + 1, 7) : 0; lastGem = t; // quick pickups climb
@@ -74,7 +74,7 @@ export function makeAudio() {
       note({ t, f0: hz(m), dur: .08, hold: .05, vol: .13, bright: 5200 }); note({ t: t + .075, f0: hz(m + 7), dur: .42, hold: .06, vol: .14, bright: 5200 });
       note({ t: t + .075, f0: hz(m + 19), dur: .3, vol: .05, type: 'sine', bright: 12000 });
     },
-    bounce() { note({ f0: 150, f1: 900, dur: .3, hold: .12, vol: .24, type: 'triangle', bright: 3000 }); note({ f0: 300, f1: 1200, dur: .26, hold: .08, vol: .06 }); shimmer(nextNote(), .72); },
+    bounce() { note({ f0: 130, f1: 620, dur: .3, hold: .12, vol: .22, type: 'triangle', bright: 1800 }); shimmer(nextNote(), .62); },
     hit() { const t = ctx.currentTime; note({ t, f0: 330, f1: 140, dur: .13, vol: .2, bright: 1800 }); note({ t: t + .1, f0: 220, f1: 75, dur: .22, vol: .22, bright: 1500 }); },
     fall() { const t = ctx.currentTime; [74, 71, 67, 62, 57].forEach((m, i) => note({ t: t + i * .09, f0: hz(m), f1: hz(m) * .93, dur: .12, hold: .04, vol: .13, bright: 2200 })); },
     win() {

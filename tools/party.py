@@ -71,12 +71,12 @@ mix = np.tanh(mix / np.abs(mix).max() * 1.5); mix *= .8 / np.abs(mix).max(); sav
 
 # ---------------------------------------------------------------- jump magic: one flourish for every note a jump can have
 # Each starts on its own clear note and runs upwards from there, so that the jumps together play a melody (see src/audio.js)
-SLOT = 1.4; LEADS = [69, 70, 71, 72, 74, 76, 77, 79, 81, 82, 83, 84]; notes = []; penta = [m for m in range(60, 110) if m % 12 in (0, 2, 5, 7, 9)]
+SLOT = 1.4; LEADS = [69, 70, 71, 72, 74, 76, 77, 79, 81, 82, 83, 84]; notes = []; penta = [m for m in range(48, 110) if m % 12 in (0, 2, 5, 7, 9)]
 for v, lead in enumerate(LEADS):
-    t0 = v * SLOT + .02; run = [m for m in penta if m > lead][:7]
-    add('orchestral_harp', lead, t0, 1.1, .95); add('music_box', lead, t0, 1.1, .62, .1); add('marimba', lead, t0, .8, .42, -.1); add('glockenspiel', lead + 12, t0, .8, .16, .2)
-    for k, m in enumerate(run): add('orchestral_harp', m, t0 + .05 + k * .028, .6, .20 + .025 * k, -.5 + k / 6)
-    for k, m in enumerate((lead + 12, run[4] + 12 if run[4] + 12 <= 100 else run[4], lead + 24 if lead <= 77 else lead + 12)): add('glockenspiel', m, t0 + .27 + k * .09, .6, .19 - .04 * k, (-.7, .7, -.3)[k])
+    t0 = v * SLOT + .02; low = lead - 12; run = [m for m in penta if m > low][:7]   # warm and low: harp, wood and guitar, just a breath of bells
+    add('orchestral_harp', low, t0, 1.1, .95); add('marimba', low, t0, .9, .62, -.1); add('acoustic_guitar_nylon', low, t0, .9, .40, .1)
+    for k, m in enumerate(run): add('orchestral_harp', m, t0 + .05 + k * .03, .6, .24 + .015 * k, -.5 + k / 6)
+    add('marimba', lead, t0 + .27, .6, .20, .4); add('music_box', lead, t0 + .30, .7, .07, -.4)
 mix = render(notes, len(LEADS) * SLOT, room=((31, .20), (67, .17), (113, .14), (181, .11), (263, .08)))[:int(len(LEADS) * SLOT * SR)]
 for v in range(len(LEADS)): a = int(v * SLOT * SR); n = int(SLOT * SR); f = int(.35 * SR); mix[a + n - f:a + n] *= np.linspace(1, 0, f)[:len(mix[a + n - f:a + n]), None]
 save(mix * .8 / np.abs(mix).max(), 'magic.mp3', '96k')
