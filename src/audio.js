@@ -20,6 +20,15 @@ export function makeAudio() {
   let tune = null, flourish = null, keys = null, drums = null, slime = null, disco = null, begun = 0, at = -1, lastJump = 0, wish = 0, lead = 74;
 
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
+  // The music itself: one player at a time. It is really stopped while the disco plays, and comes back at the place it would have reached
+  let theme = null, playing = null;
+  function band(t, rise) {
+    if (!theme || playing) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = theme; s.loop = true;
+    // The file has .3 s of the loop repeated at both ends, so this window is seamless whatever the decoder pads
+    const pad = theme.duration > LOOP + .62 ? .025 : 0; // some decoders leave the encoder's delay in front
+    s.loopStart = .15 + pad; s.loopEnd = .15 + pad + LOOP; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + rise); s.connect(g).connect(music); s.start(t, .15 + pad + (((t - begun + .15) % LOOP) + LOOP) % LOOP); playing = { s, g };
+  }
+  function rest(t) { if (!playing) return; const { s, g } = playing; playing = null; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(1, t); g.gain.linearRampToValueAtTime(0, t + .06); s.stop(t + .08); }
   function build() {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -8; limit.ratio.value = 6; limit.connect(ctx.destination);
@@ -27,10 +36,7 @@ export function makeAudio() {
     nextBird = ctx.currentTime + 5; setInterval(birds, 300);
     file.then((data) => data && new Promise((ok, no) => ctx.decodeAudioData(data, ok, no))).then((buffer) => {
       if (!buffer) return;
-      const s = ctx.createBufferSource(); s.buffer = buffer; s.loop = true;
-      // The file has .3 s of the loop repeated at both ends, so this window is seamless whatever the decoder pads
-      const pad = buffer.duration > LOOP + .62 ? .025 : 0; // some decoders leave the encoder's delay in front
-      s.loopStart = .15 + pad; s.loopEnd = .15 + pad + LOOP; s.connect(music); const t = ctx.currentTime + .02; s.start(t, .34 + pad); begun = t - .04;
+      theme = buffer; begun = ctx.currentTime - .02; if (!disco) band(ctx.currentTime + .02, .02);
     }).catch((e) => console.warn('music', e));
     // Where the sound really begins: decoders differ in how much silence they leave in front
     const ready = (data) => data && new Promise((ok, no) => ctx.decodeAudioData(data, ok, no)).then((buffer) => { const d = buffer.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < .02) i++; return { buffer, start: Math.max(0, i / buffer.sampleRate - .004) }; });
@@ -155,12 +161,11 @@ export function makeAudio() {
       // While the magic flies up to the hat: a long, soft chord
       for (let m = 60; up.length < 5; m++) if (c.includes(m % 12)) up.push(m); const two = 16 * E;
       [up[0], up[2], up[4]].forEach((m, k) => { const near = [62, 69, 76].reduce((a, q, j) => Math.abs(q - m) < Math.abs([62, 69, 76][a] - m) ? j : a, 0), s = ctx.createBufferSource(); s.buffer = drums.buffer; s.playbackRate.value = 2 ** ((m - [62, 69, 76][near]) / 12); s.connect(gain([.30, .24, .20][k], sfx)); s.start(now, drums.start + .154 + RHYTHMS.length * (two + .4) + near * 2.8, 2.78); });
-      // Some begin with a fill of a bar, or its second half, whichever is sooner; it always lands on the first beat of a bar, and there the rhythm falls in
-      const first = begun ? begun + Math.ceil((now + .5 - begun) / (4 * E)) * 4 * E : now + .7, fills = RHYTHMS.filter((q) => q.intro), nth = fills.indexOf(RHYTHMS[i]), late = begun && Math.round((first - begun) / E) % 8 === 4 ? 4 : 0, lead = nth < 0 ? 0 : 8 - late, fall = first + lead * E;
-      const into = begun ? (Math.round((fall - begun) / E) % 16 + 16) % 16 * E : 0, start = drums.start + .154 + .2 + i * (two + .4), s = ctx.createBufferSource(), vol = .62 / (1 + .3 * layers.size), g = gain(0, sfx), own = gain(0, g), end = fall + 16 * E; // several at once share the room
-      g.gain.setValueAtTime(0, first - .01); g.gain.linearRampToValueAtTime(vol, first + .003); g.gain.setValueAtTime(vol, end - .02); g.gain.linearRampToValueAtTime(0, end + .22); own.gain.setValueAtTime(0, fall - .001); own.gain.linearRampToValueAtTime(1, fall + .002);
-      if (lead) { const f = ctx.createBufferSource(); f.buffer = drums.buffer; f.connect(g); f.start(first, drums.start + .154 + RHYTHMS.length * (two + .4) + 3 * 2.8 + nth * (.2 + 8 * E + .6) + .2 + late * E, lead * E + .58); }
-      s.buffer = drums.buffer; s.loop = true; s.loopStart = start; s.loopEnd = start + two; s.connect(own); s.start(fall, start + into); s.stop(end + .25); const layer = { s, g, i, into: into / E, first, lead }; layers.add(layer); s.onended = () => layers.delete(layer);
+      const first = begun ? begun + Math.ceil((now + .5 - begun) / (4 * E)) * 4 * E : now + .7, into = begun ? (Math.round((first - begun) / E) % 16 + 16) % 16 * E : 0, start = drums.start + .154 + .2 + i * (two + .4), s = ctx.createBufferSource(), g = gain(0, sfx), end = first + 16 * E, vol = .62 / (1 + .3 * layers.size); // several at once share the room
+      // It slips into the beat: soft and dull at first, as if the hands were warming up, then open, and at the end it leaves the same way
+      const open = ctx.createBiquadFilter(); open.type = 'lowpass'; open.Q.value = .3; const f = open.frequency; f.setValueAtTime(700, first); f.exponentialRampToValueAtTime(11000, first + 5 * E); f.setValueAtTime(11000, end - 4 * E); f.exponentialRampToValueAtTime(900, end + .2);
+      g.gain.setValueAtTime(0, first - .01); g.gain.linearRampToValueAtTime(vol * .3, first + .003); g.gain.linearRampToValueAtTime(vol, first + 5 * E); g.gain.setValueAtTime(vol, end - 4 * E); g.gain.linearRampToValueAtTime(vol * .35, end - .02); g.gain.linearRampToValueAtTime(0, end + .22);
+      s.buffer = drums.buffer; s.loop = true; s.loopStart = start; s.loopEnd = start + two; s.connect(open).connect(g); s.start(first, start + into); s.stop(end + .25); const layer = { s, g, i, into: into / E, first }; layers.add(layer); s.onended = () => layers.delete(layer);
     },
     friend(name, i, v = 1) {
       if (!keys) return FX.silly(i, v); const chordal = begun ? TRIAD[chord()] : TRIAD.Dm, notes = []; for (let m = 62; notes.length < 8; m++) if (chordal.includes(m % 12)) notes.push(m);
@@ -207,9 +212,8 @@ export function makeAudio() {
     /** Disco for the dance floor; the usual music waits meanwhile. */
     party(on) {
       if (!ctx) return; const t = ctx.currentTime;
-      if (disco) { const { s, g } = disco; g.gain.setTargetAtTime(0, t, .12); s.stop(t + .8); disco = null; }
-      music.gain.cancelScheduledValues(t); music.gain.setTargetAtTime(on && tune ? 0 : .42, t, on ? .04 : .5);
-      if (on && tune) { const s = ctx.createBufferSource(), g = gain(.62, master); s.buffer = tune.buffer; s.connect(g); s.start(0, tune.start); disco = { s, g }; }
+      if (disco) { const { s, g } = disco; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(.62, t); g.gain.linearRampToValueAtTime(0, t + .2); s.stop(t + .22); disco = null; }
+      if (on && tune) { rest(t); const s = ctx.createBufferSource(), g = gain(.62, master); s.buffer = tune.buffer; s.connect(g); s.start(t + .06, tune.start); disco = { s, g }; } else band(t + .25, .7); // first silence, then the other one
     },
     play(name, ...a) { if (ctx && ctx.state === 'running' && !muted) FX[name](...a); },
     /** For tests: the note of the last jump and the chord of the music. */
@@ -217,7 +221,7 @@ export function makeAudio() {
     /** Ends the rhythms of the berries. */
     calm() { if (ctx) for (const { s, g } of layers) { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setTargetAtTime(0, ctx.currentTime, .08); s.stop(ctx.currentTime + .5); } layers.clear(); },
     /** For tests: the rhythms running now. */
-    get layers() { return [...layers].map(({ i, into, first, lead }) => ({ i, into, lead, beat: (first - begun) / E / 2, off: Math.abs(((first - begun) / E) - Math.round((first - begun) / E)) })); },
+    get layers() { return [...layers].map(({ i, into, first }) => ({ i, into, beat: (first - begun) / E / 2, off: Math.abs(((first - begun) / E) - Math.round((first - begun) / E)) })); },
     /** Seconds until something should land to be in time: a hair before the first eighth that is at least `min` away. */
     hop(min) { if (!begun || muted || ctx.state !== 'running') return E; const t = ctx.currentTime, k = Math.ceil(stride(t + min + .03)); return begun + (k + (k % 2 ? SWING : 0)) * E - .03 - t; },
     /** For tests: the last note of a slime ball. */

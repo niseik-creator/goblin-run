@@ -15,7 +15,7 @@ const steer = async (x, z, done, ms = 5000) => { const t = await p.touchscreen.t
 for (let i = 0; i < 3; i++) {
   await steer(0, 1.2, (s) => Math.hypot(s.x, s.z - 1.2) < .4); const a = await st(), [x, z] = await p.evaluate((i) => [__g.cast.spots[i].x, __g.cast.spots[i].z], i), want = a.there[i];
   await steer(x, z, (s) => s.id !== a.id); await wait(150); await snap(`swap_${i}`); const c = await st();
-  check(`${a.id} becomes ${want}`, c.id === want && c.there[i] === a.id, c.there.join()); check('no text on swap', !/Nu er du/.test(c.toast), c.toast);
+  check(`${a.id} becomes ${want}`, c.id === want && c.there[i] === a.id, c.there.join()); check('no text on swap', !/Nu er du/.test(c.toast), c.toast); check('Bolle keeps his clothes, the others may change', await p.evaluate(() => (getComputedStyle(document.getElementById('tex')).display === 'none') === (__g.goblin.figure.id === 'bolle')));
   await steer(x, z, () => false, 700); await wait(200); const d = await st(); check('no swap straight back, and he does not walk through', d.id === want && d.near > .8, d.near.toFixed(2)); if (!i) { await wait(900); await snap('after'); }
 }
 await p.tap('#tex'); await wait(200); check('only his own clothes change', await p.evaluate(() => { const o = __g.goblin.outfit; return __g.cast.spots.every((s) => s.g.outfit !== o); }));

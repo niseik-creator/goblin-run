@@ -17,7 +17,7 @@ header { position: absolute; top: calc(12px + var(--t)); left: calc(14px + var(-
 #snd[aria-pressed=true] .off, #snd[aria-pressed=false] .on { display: none; }
 #snd[aria-pressed=false] { color: rgba(255,255,255,.65); }
 #hud { position: absolute; top: calc(74px + var(--t)); left: 50%; transform: translateX(-50%); padding: 9px 18px; display: flex; gap: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-#hud[hidden] { display: none; }
+#hud[hidden], #tex[hidden] { display: none; }
 #gems { color: #ffe07a; }
 #toast { position: absolute; top: calc(128px + var(--t)); left: 50%; transform: translate(-50%,-8px); width: max-content; max-width: 82vw; text-align: center; font-size: 19px; text-shadow: 0 2px 8px rgba(0,0,0,.6); opacity: 0; transition: opacity .25s, transform .25s; }
 #toast.on { opacity: 1; transform: translate(-50%,0); }

@@ -105,7 +105,7 @@ const showSound = () => $('snd').setAttribute('aria-pressed', !audio.muted); sho
 let hushed = false;
 if (location.hash === '#bane') { const first = (e) => { removeEventListener('pointerdown', first, true); if (!e.target.closest?.('#snd') && !hushed && audio.muted) { audio.setMuted(false); showSound(); } }; addEventListener('pointerdown', first, true); }
 $('snd').onclick = () => { audio.setMuted(!audio.muted); hushed = audio.muted; showSound(); audio.play('click'); };
-const wear = (o) => { goblin.wear(o); goblin.outfit = o; swatch(o); }, swatch = (o) => { $('tex').style.setProperty('--dress', `conic-gradient(${o.gold} 0 25%,${o.hat} 0 50%,${o.scarf} 0 75%,${o.cloth} 0)`); };
+const wear = (o) => { goblin.wear(o); goblin.outfit = o; swatch(o); }, swatch = (o) => { $('tex').hidden = !!goblin.figure.keeps; $('tex').style.setProperty('--dress', `conic-gradient(${o.gold} 0 25%,${o.hat} 0 50%,${o.scarf} 0 75%,${o.cloth} 0)`); };
 wear(goblin.figure.outfit || FIRST);
 remember(goblin.figure);
 // The studio: the other figures stand in magic circles. Whoever he runs into takes over on the spot, and he stays behind in the circle
@@ -119,7 +119,7 @@ const fillCast = () => cast.fill(() => mode === 'studio' && !loading);
 // Every time he enters the course he runs through some outfits, and magic flies up to the button that does it. He keeps the last one.
 let tour = 0;
 function intro() {
-  clearTimeout(tour);
+  clearTimeout(tour); tour = 0; if (goblin.figure.keeps) return;
   const n = 6, change = (i) => {
     if (mode !== 'course' || disco >= 0 || won) { tour = 0; return; }
     wear(randomOutfit()); audio.play('sparkle'); magic.wind(pos.x, pos.y, pos.z, { turns: 1.2, wide: .75, life: .6, yaw: i * 2 }); if (i % 2 === 0) magic.fire('spark', pos.x, pos.y, pos.z);

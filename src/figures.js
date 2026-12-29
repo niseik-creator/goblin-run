@@ -1,5 +1,5 @@
 // The four figures. They share skeleton, movements and wardrobe; what differs is proportions, headgear, ears, nose and skin.
-// `own`: shapes and materials of his own, see bolle.js.
+// `own`: shapes and materials of his own, see bolle.js. `keeps`: he always wears the clothes he has; there is no button for new ones.
 // `tuck`: runs and jumps in his own way (see STRIDE and LEAP). `pace`: top speed. `roof` is the underside of a wide hat [height in the head, radius]: hands stay below it.
 // Lengths are added to the goblin's own measurements (figure.json), `girth` is [width, depth, forward] at a height of the shirt.
 import { curve } from './geo.js';
@@ -18,7 +18,7 @@ export const FIGURES = [
     outfit: look('#ff8d22', '#f7622c', '#fff0b0', '#36b4ff', '#7c4428', '#8c4420', 'stripes', 'stripes'),
   }),
   make({
-    id: 'bolle', name: 'Bolle', line: 'Lille og tyk', own: true, rise: -.105, up: .05, skirt: 1.1, head: 1.1, scarf: 1.13, hip: -.005, stance: .012, leg: 1.16, gait: .82, splay: 8,
+    id: 'bolle', name: 'Bolle', line: 'Lille og tyk', own: true, keeps: true, rise: -.105, up: .05, skirt: 1.1, head: 1.1, scarf: 1.13, hip: -.005, stance: .012, leg: 1.16, gait: .82, splay: 8,
     arm: { upper: .20, fore: .14, thick: 1.08, hand: .95, sleeve: [1.26, .80] }, cap: 'cone', skin: 0xf0946e, eyes: { x: .114, y: .064, k: [1.46, 1.58], c: 0xfff3b8 }, hat: BOLLE_HAT,
     shape: { headY: .515, scarfHB: .148, scarfYB: 1.312, scarfYF: 1.203, shX: .30, shY: .235, earL: .55, earX: .295, earY: .062, bootW: .86, bootH: .89, bootL: .80 }, droop: -28,
     outfit: { ...look('#2aab98', '#2aab98', '#f2c14e', '#c4508e', '#7e4218', '#8c420a', 'swirls', 'confetti'), sweet: '#d9688f', cream: '#f3e0e1', mint: '#8fd6c6', spots: ['#ec8fb4', '#f3e2a4', '#58bd9c', '#8fcf94'], dots: ['#e2629a', '#2aa6c6', '#f0c653', '#a282cc', '#f08cae', '#a6d6a0', '#f2c09a'], yarn: ['#e87090', '#cc5c9c', '#8a66ae'] },

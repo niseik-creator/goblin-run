@@ -6,13 +6,13 @@ import { berry, skin } from './fruit.js';
 import { makeFilm } from './film.js';
 import RHYTHMS from './berries.json';
 
-const BEAT = 60 / 104, PLAY = 8, MOST = (PLAY + 6) * BEAT + 1.1, AGAIN = MOST + 6, ARMS = 3, TAIL = 26, FREE = 34, COUNT = ARMS * TAIL + FREE;
+const BEAT = 60 / 104, PLAY = 8, MOST = (PLAY + 2) * BEAT + 1.1, AGAIN = MOST + 6, ARMS = 3, TAIL = 26, FREE = 34, COUNT = ARMS * TAIL + FREE;
 /** Sixteenths to beats, with the swing of the music. */
 const swung = (s) => { const at = (e) => e + (e % 2 ? .12 : 0), e = s >> 1; return (at(e) + (at(e + 1) - at(e)) / 2 * (s & 1)) / 2; };
 // What can be heard, as things: [the thing, size, what flies off it (0 a ring, 1 grains, 2 drops, 3 bubbles), colour of that]
 const LOOKS = { woodblock: ['log', 1, 1, '#ffd9a0'], melodic_tom: ['tom', .95, 0, null], taiko_drum: ['drum', 1.15, 0, null], seeds: ['rattle', 1, 1, '#ffe7a6'], beans: ['sack', 1.05, 1, '#c98a5a'], drop: ['drop', 1, 2, '#9fd8ff'], pop: ['bubble', 1, 3, '#ffe3f4'] };
 /** Per berry: its instruments, the deep ones larger, each with its own hits in beats. */
-const BANDS = RHYTHMS.map((b) => { const by = new Map(); for (const [s, sound, note, v] of b.hits) { const k = `${sound}${note}`; if (!by.has(k)) by.set(k, { sound, note, hits: [], intro: [] }); by.get(k).hits.push([swung(s), v]); } for (const [s, sound, note, v] of b.intro || []) { const near = [...by.values()].filter((q) => q.sound === sound).sort((p, q) => Math.abs(p.note - note) - Math.abs(q.note - note))[0]; near.intro.push([swung(s), v]); } const list = [...by.values()].sort((p, q) => p.note - q.note); return list.map((q, i) => ({ ...q, scale: 1.12 - .13 * i, top: Math.max(...[...q.hits, ...q.intro].map((h) => h[1])) })); });
+const BANDS = RHYTHMS.map((b) => { const by = new Map(); for (const [s, sound, note, v] of b.hits) { const k = `${sound}${note}`; if (!by.has(k)) by.set(k, { sound, note, hits: [] }); by.get(k).hits.push([swung(s), v]); } const list = [...by.values()].sort((p, q) => p.note - q.note); return list.map((q, i) => ({ ...q, scale: 1.12 - .13 * i, top: Math.max(...q.hits.map((h) => h[1])) })); });
 
 function thing(kind, colour) {
   const c = new THREE.Color(colour), pale = c.clone().lerp(new THREE.Color(0xffffff), .45), out = [], add = (g, col, o) => out.push(K.part(g, col, { rough: .75, glow: .10, ...o })), C = (a, b, h, n = 20) => new THREE.CylinderGeometry(a, b, h, n), B = (r, n = 14) => new THREE.SphereGeometry(r, n, 10);
@@ -99,15 +99,15 @@ export function makeBerries(parent, middle) {
   const film = makeFilm(), common = { t: { value: 0 }, px: { value: 800 } }, list = RHYTHMS.map((b, i) => {
     const [cx, cz] = middle(b.floor), [x, z, y] = b.spot, g = new THREE.Group(), fruit = berry(b), glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: b.colour, transparent: true, opacity: .5, depthWrite: false })), h = halo(b.colour);
     const band = BANDS[i].map((q) => { const [kind, size, mode, tint] = LOOKS[q.sound], m = new THREE.Mesh(thing(kind, b.colour), K.candy), s = spray(mode, tint || b.colour); const ring = wave(kind, b.colour); m.frustumCulled = false; m.visible = s.visible = ring.visible = false; parent.add(m, s, ring); return { ...q, kind, size: size * q.scale, m, s, ring }; });
-    fruit.castShadow = true; glow.scale.setScalar(1.45); glow.renderOrder = 2; const leaf = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: 0x7fae4a, transparent: true, opacity: .16, depthWrite: false })); leaf.scale.setScalar(.95); leaf.position.y = .3; leaf.renderOrder = 2; const picture = film.berry(i); g.add(picture, fruit, glow, leaf, charm(b.colour, common)); g.position.set(cx + x, y, cz + z); parent.add(g, h); return { i, x: cx + x, z: cz + z, y: y + 1.02, g, fruit, picture, glow, h, there: true, band, life: MOST, start: 0, lead: 0, t: 99, age: 9, slot: 0 };
+    fruit.castShadow = true; glow.scale.setScalar(1.45); glow.renderOrder = 2; const leaf = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: 0x7fae4a, transparent: true, opacity: .16, depthWrite: false })); leaf.scale.setScalar(.95); leaf.position.y = .3; leaf.renderOrder = 2; const picture = film.berry(i); g.add(picture, fruit, glow, leaf, charm(b.colour, common)); g.position.set(cx + x, y, cz + z); parent.add(g, h); return { i, x: cx + x, z: cz + z, y: y + 1.02, g, fruit, picture, glow, h, there: true, band, life: MOST, start: 0, t: 99, age: 9, slot: 0 };
   });
   const place = new THREE.Vector3(), spot = new THREE.Vector3(); let warm = false, now = 0;
   return {
     list, film, life: MOST,
     /** Shows everything for one picture, so that the graphics chip has it ready before the first berry is taken. */
     warm(on) { warm = on; },
-    /** The beat on which a berry really begins to play. With a fill of a bar, or half of one, before its rhythm: the same rule as in audio.js. */
-    begin(b, beat) { b.start = beat; b.lead = RHYTHMS[b.i].intro ? (((Math.round(beat) % 4) + 4) % 4 === 2 ? 2 : 4) : 0; b.life = (beat - now + b.lead + PLAY) * BEAT + .45; },
+    /** The beat on which the rhythm of a berry really begins. */
+    begin(b, beat) { b.start = beat; b.life = (beat - now + PLAY) * BEAT + .45; },
     /** Gives back the berry he touches, if any. */
     touch(pos) {
       for (const b of list) if (b.there && b.age > .4 && Math.hypot(pos.x - b.x, pos.z - b.z) < .78 && Math.abs(pos.y + .9 - b.y) < 1.05) {
@@ -124,11 +124,10 @@ export function makeBerries(parent, middle) {
         b.g.visible = b.there; if (b.there) { const k = Math.min(1, b.age / .6), pop = 1 - (1 - k) ** 3 + Math.sin(k * 9) * (1 - k) * .25; b.g.scale.setScalar(Math.max(.001, pop)); b.g.position.y = b.y + .07 * Math.sin(time * 1.9 + b.i * 1.7); b.picture.visible = shown; b.fruit.material = shown ? film.ghost : skin; b.picture.material.uniforms.lean.value = .05 * Math.sin(time * 1.3 + b.i); b.fruit.rotation.set(.12 * Math.sin(time * 1.3 + b.i), time * .55 + b.i, .1); b.glow.material.opacity = .42 + .14 * Math.sin(time * 2.6 + b.i); }
         const on = b.h.visible = b.t < b.life || warm; if (!on) { if (b.band[0].m.visible) for (const q of b.band) q.m.visible = q.s.visible = q.ring.visible = false; continue; } if (!known) { hat.getWorldPosition(place); known = true; }
         const u = b.h.material.uniforms, s = b.slot % 4; u.t.value = b.t; u.life.value = b.life; u.px.value = height / 2; if (b.t <= dt) u.hat.value.copy(place); else u.hat.value.lerp(place, 1 - Math.exp(-dt * 22)); u.ring.value.set(wide + .16 - s * .05 + (b.slot > 3 ? .16 : 0), .10 + s * .17, s % 2 ? -1 : 1);
-        let p = 0; const at = ((beat % 8) + 8) % 8, since = beat - b.start - b.lead, far = wide + .27 + (b.slot > 0 ? .1 * b.slot : 0), out = Math.max(0, 1 - Math.max(0, b.t - b.life + .5) / .5);
+        let p = 0; const at = ((beat % 8) + 8) % 8, since = beat - b.start, far = wide + .27 + (b.slot > 0 ? .1 * b.slot : 0), out = Math.max(0, 1 - Math.max(0, b.t - b.life + .5) / .5);
         for (const [n, q] of b.band.entries()) {
           // Which of its notes was the last, how long ago, how loud
-          let ago = 99, v = 0; for (const [h, loud] of q.hits) { const d = (at - h + 8) % 8; if (d < ago && d <= since + .001 && since - d < PLAY - .001) { ago = d; v = loud / q.top; } }
-          for (const [h, loud] of q.intro) { const d = since + 4 - h; if (h >= 4 - b.lead && d >= -.001 && d < ago) { ago = Math.max(0, d); v = loud / q.top; } } const s = ago * BEAT, k = v * Math.exp(-s * 9), go = Math.min(1, Math.max(0, (b.t - n * .1) / .95)), e = go * go * (3 - 2 * go), w = b.t * .85 * (b.slot % 2 ? -1 : 1) + n * 6.2832 / b.band.length + b.i, m = q.m;
+          let ago = 99, v = 0; for (const [h, loud] of q.hits) { const d = (at - h + 8) % 8; if (d < ago && d <= since + .001 && since - d < PLAY - .001) { ago = d; v = loud / q.top; } } { const n = since - ago; v *= Math.min(1, .45 + .22 * n, .45 + .28 * (PLAY - n)); } const s = ago * BEAT, k = v * Math.exp(-s * 9), go = Math.min(1, Math.max(0, (b.t - n * .1) / .95)), e = go * go * (3 - 2 * go), w = b.t * .85 * (b.slot % 2 ? -1 : 1) + n * 6.2832 / b.band.length + b.i, m = q.m;
           spot.set(u.hat.value.x + Math.sin(w) * far, u.hat.value.y + .30 + .14 * b.slot + .04 * Math.sin(b.t * 2.3 + n * 2), u.hat.value.z + Math.cos(w) * far); m.position.lerpVectors(u.from.value, spot, e); m.position.y += .5 * Math.sin(e * Math.PI);
           let y = 1, x = 1, turn = 0, lift = 0; const spring = v * Math.exp(-s * 7) * Math.cos(s * 26);
           if (q.kind === 'drum' || q.kind === 'tom') { y = 1 - .42 * spring; x = 1 + .24 * spring; lift = .16 * v * Math.sin(Math.min(1, s / .26) * Math.PI); } else if (q.kind === 'log') { turn = .5 * spring; lift = .12 * v * Math.sin(Math.min(1, s / .22) * Math.PI); }
