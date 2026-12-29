@@ -257,24 +257,10 @@ const FALL = {
   rx: .19, rz: .02, rp: 4, rl: .04, lx: .19, lz: -.02, lp: -4, ll: .02, toe: 8,
 };
 const mix = (a, b, w) => { const o = {}; for (const k in a) o[k] = lerp(a[k], b[k], w); return o; };
-// What the arms do differs from jump to jump: [at the top, on the way down], each as [forward, out, elbow, inward]
-const arms = (r, l, more) => ({ aRs: r[0], aRo: r[1], aRe: r[2], aRi: r[3], aLs: l[0], aLo: l[1], aLe: l[2], aLi: l[3], ...more });
-const level = { roll: 0, headRoll: 0, hatSide: 0 }, tilt = { roll: 7, headRoll: 5, hatSide: -6 };
-const wide = [4, 122, 10, 0], high = [6, 80, 24, 74], hip = [-14, 56, 50, -96];
-const JUMPS = [
-  [{}, {}],                                                                                    // right arm reaches, then both wide
-  [arms([-6, 72, 12, 0], [12, 138, 10, 0], tilt), {}],                                          // left arm reaches
-  [arms([150, 24, 8, 0], hip, { fist: 1, roll: -4, headRoll: -3 }), arms([120, 40, 14, 0], [0, 84, 20, 0], { fist: 1 })],  // right fist first, like a hero
-  [arms(hip, [150, 24, 8, 0], { fist: 1, roll: 4, headRoll: 3, hatSide: -4 }), arms([0, 84, 20, 0], [120, 40, 14, 0], { fist: 1 })], // left fist first
-  [arms(high, high, { ...level, twist: 112 }), arms([4, 104, 14, 18], [4, 104, 14, 18], { twist: 60 })], // both palms up
-  [arms(wide, wide, level), arms([4, 96, 8, 0], [4, 96, 8, 0]), 30],                             // flaps like a bird
-  [arms([74, 26, 62, -14], [-62, 30, 46, 0], { ...level, fist: 1 }), arms([-50, 40, 40, 0], [66, 36, 50, -10], { fist: 1 })],   // runs on in the air
-].map(([top, fall, flap = 0]) => ({ top: { ...TOP, ...top }, fall: { ...FALL, ...fall }, flap }));
-function jumpPose(vy, { top, fall, flap }, t) {
-  const p = vy > 2.5 ? mix(top, RISE, smooth(2.5, 6.5, vy)) : mix(fall, top, smooth(-3, 2.5, vy));
-  if (flap) { const f = flap * sin(t * 24) * (1 - smooth(3, 7, vy)); p.aRo += f; p.aLo += f; }
-  return p;
-}
+// Always the same jump, but never quite identical: a few degrees of difference, drawn anew at every take-off
+const VARY = { aRs: 8, aRo: 9, aRe: 7, aLs: 8, aLo: 9, aLe: 7, roll: 2, headRoll: 2, headYaw: 4 };
+const vary = (pose) => { const o = { ...pose }; for (const k in VARY) o[k] += VARY[k] * (Math.random() * 2 - 1); return o; };
+const jumpPose = (vy, { top, fall }) => vy > 2.5 ? mix(top, RISE, smooth(2.5, 6.5, vy)) : mix(fall, top, smooth(-3, 2.5, vy));
 const ARMS = new Set(['aRs', 'aRo', 'aRe', 'aRi', 'aLs', 'aLo', 'aLe', 'aLi', 'wrist', 'twist']);
 
 // The victory: three happy little hops with both palms in the air
@@ -358,14 +344,14 @@ export class Goblin extends THREE.Group {
     // Bind in a neutral position
     this.neutral(); this.updateMatrixWorld(true);
     for (const [o, bones] of this.skins) o.bind(new THREE.Skeleton(bones));
-    this.style = 0; this.airTime = 0; this.phase = 0; this.time = 0; this.run = 0; this.air = 0; this.arms01 = 0; this.duck = 0; this.dip = 0; this.dipTo = 0; this.gather = false; this.party = -1; this.hop = 0; this.apply(idlePose(0));
+    this.style = { top: TOP, fall: FALL }; this.phase = 0; this.time = 0; this.run = 0; this.air = 0; this.arms01 = 0; this.duck = 0; this.dip = 0; this.dipTo = 0; this.gather = false; this.party = -1; this.hop = 0; this.apply(idlePose(0));
   }
 
   neutral() { this.traverse((o) => { if (o.isBone) o.rotation.set(0, 0, 0); }); this.body.position.set(0, 0, 0); }
   setTextured(on) { this.mats.setTextured(on); this.eyes.visible = on; }
 
-  /** Take-off: picks another arm movement than last time. */
-  leap(style) { this.gather = false; this.style = style ?? (this.style + 1 + Math.floor(Math.random() * (JUMPS.length - 1))) % JUMPS.length; this.airTime = 0; }
+  /** Take-off */
+  leap() { this.gather = false; this.style = { top: vary(TOP), fall: vary(FALL) }; }
   /** Starts the victory hops. */
   cheer() { this.party = 0; this.gather = false; }
   /** Touch-down: knees give way according to the impact (0..1). */
@@ -383,8 +369,8 @@ export class Goblin extends THREE.Group {
     this.arms01 = airborne ? this.air : this.arms01 * Math.exp(-dt * lerp(6.5, 14, this.run));
     this.duck += ((this.gather ? 1 : 0) - this.duck) * ease(this.gather ? 60 : 13);
     this.dip += (this.dipTo - this.dip) * ease(40); this.dipTo *= Math.exp(-dt * 9); if (airborne) this.dipTo = 0;
-    const ground = mix(idlePose(this.time), runPose(this.phase), this.run), jump = this.jump ||= {}, style = JUMPS[this.style]; this.airTime += dt;
-    Object.assign(jump, airborne ? jumpPose(vy, style, this.airTime) : style.fall);
+    const ground = mix(idlePose(this.time), runPose(this.phase), this.run), jump = this.jump ||= {};
+    Object.assign(jump, airborne ? jumpPose(vy, this.style) : this.style.fall);
     const p = {}; for (const k in ground) p[k] = lerp(lerp(ground[k], jump[k], ARMS.has(k) ? this.arms01 : this.air), SQUAT[k], this.duck);
     if (!airborne && this.arms01 > .12 && this.run < .5) p.fist = 0;
     p.bob -= .13 * this.dip; p.headPitch += 9 * this.dip; p.pitch += 5 * this.dip; p.hat -= 9 * this.dip; p.earUp -= 10 * this.dip;
