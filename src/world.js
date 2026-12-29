@@ -118,11 +118,14 @@ export function* makeCourse() {
     for (let i = 0; i < 26; i++) { const t = i / 26 * 6.283 + rnd() * .12, r = 1.84 + .16 * Math.sin(t * 3 + 1) + .09 * Math.sin(t * 7); put(K.part(new THREE.SphereGeometry(1, 8, 6).scale(1, .55, .8), [0xc79a86, 0xe0b8a4, 0xa97766][i % 3], { rough: .9 }), A.x + Math.cos(t) * r, A.y + .02, A.z + Math.sin(t) * r, .07 + rnd() * .07, rnd() * 6); }
   });
   // The flying mushroom with its little wings
-  const flyer = new THREE.Group(), body = add(caps.lilac, K.candy, 0, -.42, 0, flyer); body.scale.setScalar(.85); group.add(flyer);
-  const wing = K.part(new THREE.SphereGeometry(.5, 18, 12).scale(.62, .05, .36).translate(.34, 0, 0), 0xfff0fa, { rough: .4, glow: .35 }), wings = [-1, 1].map((s) => { const w = add(wing, K.candy, 0, -.02, -.12, flyer); w.scale.setScalar(.95); w.userData.s = s; return w; });
-  const halo = add(new THREE.PlaneGeometry(2.6, 2.6), new THREE.ShaderMaterial({ uniforms: { t: K.U.time },
-    transparent: true, depthWrite: false, vertexShader: 'varying vec2 u;void main(){u=uv*2.-1.;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy;p.z-=.4;gl_Position=projectionMatrix*p;}',
-    fragmentShader: `uniform float t;varying vec2 u;void main(){float r=length(u),a=atan(u.y,u.x),s=.5+.5*sin(a*8.+t*1.2);gl_FragColor=vec4(mix(vec3(1.,.45,.85),vec3(1.,.92,.75),exp(-r*r*5.)),pow(max(0.,1.-r),1.6)*(.40+.35*s));}`,
+  const gold = caps.red.clone(), GC = gold.attributes.color, GY = gold.attributes.fy; // golden and lit from within, so that it stands out from all the others
+  for (let i = 0; i < GC.count; i++) { if (GC.getX(i) > GC.getY(i) * 1.7) GC.setXYZ(i, 1, .60 + .2 * GC.getY(i), .06); GY.setY(i, .42); }
+  const flyer = new THREE.Group(), body = add(gold, K.candy, 0, -.45, 0, flyer); body.scale.setScalar(.95); group.add(flyer);
+  const wing = K.merge([K.part(new THREE.SphereGeometry(.5, 20, 12).scale(.95, .62, .05), 0xffd9f1, { glow: .55, at: [.55, .24, 0], rot: [0, 0, .45] }), K.part(new THREE.SphereGeometry(.5, 18, 10).scale(.62, .44, .05), 0xffa9dc, { glow: .55, at: [.42, -.20, 0], rot: [0, 0, -.4] })]);
+  const wings = [-1, 1].map((s) => { const w = add(wing, K.candy, 0, -.12, -.10, flyer); w.userData.s = s; return w; });
+  const halo = add(new THREE.PlaneGeometry(4.2, 4.2), new THREE.ShaderMaterial({ uniforms: { t: K.U.time },
+    transparent: true, depthWrite: false, vertexShader: 'varying vec2 u;void main(){u=uv*2.-1.;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy;p.z-=.7;gl_Position=projectionMatrix*p;}',
+    fragmentShader: `uniform float t;varying vec2 u;void main(){float r=length(u),a=atan(u.y,u.x),s=.5+.5*sin(a*8.+t*1.2);gl_FragColor=vec4(mix(vec3(1.,.45,.85),vec3(1.,.92,.75),exp(-r*r*5.)),pow(max(0.,1.-r),1.6)*(.62+.38*s));}`,
   }), 0, 0, 0, flyer, false); halo.renderOrder = 1;
   const disco = { ...A, taken: false, ready: 0, flyer, dancers }; seed = kept;
 
@@ -175,7 +178,7 @@ export function* makeCourse() {
       swirl.material.uniforms.t.value = K.U.time.value = t;
       for (const [i, g] of gems.entries()) if (!g.taken) { g.mesh.rotation.y = t * 2 + i; g.mesh.position.y = g.y + Math.sin(t * 2.4 + i) * .09; }
       const on = K.U.party.value, b = K.U.beat.value; 
-      flyer.visible = !disco.taken; if (!disco.taken) { flyer.position.set(A.x + Math.sin(t * .9) * .35, A.y + 1.35 + Math.sin(t * 2.1) * .16, A.z + Math.cos(t * .7) * .25); flyer.rotation.set(Math.sin(t * 1.7) * .1, Math.sin(t * .6) * .6, Math.sin(t * 1.3) * .16); for (const w of wings) { const f = Math.sin(t * 26) * .55 + .35; w.rotation.set(0, w.userData.s > 0 ? 0 : Math.PI, f); } }
+      flyer.visible = !disco.taken; if (!disco.taken) { flyer.position.set(A.x + Math.sin(t * .9) * .35, A.y + 1.5 + Math.sin(t * 2.1) * .16, A.z + Math.cos(t * .7) * .25); flyer.rotation.set(Math.sin(t * 1.7) * .1, Math.sin(t * .6) * .6, Math.sin(t * 1.3) * .16); for (const w of wings) { const f = Math.sin(t * 15) * .5 + .25; w.rotation.set(0, w.userData.s > 0 ? f : Math.PI - f, 0); } }
       for (const d of dancers) { const q = Math.abs(Math.sin((b + d.i * .5) * Math.PI)), s = Math.sin(b * Math.PI + d.i * 1.3), idle = Math.sin(t * 1.6 + d.i) * .02; d.m.position.y = A.y - .02 + on * q * .32; const y = 1 + idle + on * (.16 * q - .12); d.m.scale.set(d.k / Math.sqrt(y), d.k * y, d.k / Math.sqrt(y)); d.m.rotation.set(0, on * s * .8, on * s * .22); }
       for (const p of pads) { p.t += dt; const q = Math.exp(-p.t * 6) * Math.cos(p.t * 24); p.cap.scale.set(1.5 + q * .22, .64 - q * .26, 1.5 + q * .22); }
     },

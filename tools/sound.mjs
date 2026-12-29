@@ -8,7 +8,7 @@ await p.tap('#m-course'); await p.waitForFunction('!__g.loading && __g.state().m
 await new Promise((r) => setTimeout(r, 1500));
 console.log(await p.evaluate(async () => {
   const a = __g.audio, music = a.peak(8000, 'music'), nature = a.peak(16000, 'nature'), o = {};
-  for (const [n, ...x] of [['step', 'grass'], ['step', 'wood'], ['step', 'stone'], ['jump'], ['land', 'grass', 1], ['gem'], ['bounce'], ['hit'], ['fall'], ['win'], ['click'], ['sparkle'], ['swirl'], ['glint']]) { a.play(n, ...x); o[n + (n === 'step' ? ':' + x[0] : '')] = (await a.peak(300, 'sfx')).peak; await new Promise((r) => setTimeout(r, n === 'win' ? 1700 : 500)); }
+  for (const [n, ...x] of [['step', 'grass'], ['step', 'wood'], ['step', 'stone'], ['jump'], ['land', 'grass', 1], ['gem'], ['bounce'], ['hit'], ['fall'], ['win'], ['click'], ['sparkle'], ['swirl'], ['wobble'], ['glint']]) { a.play(n, ...x); o[n + (n === 'step' ? ':' + x[0] : '')] = (await a.peak(300, 'sfx')).peak; await new Promise((r) => setTimeout(r, n === 'win' ? 1700 : 500)); }
   a.party(true); o.disco = (await a.peak(2500)).peak; const under = a.peak(1200, 'music'); o.musicDuringDisco = (await under).peak; a.party(false); await new Promise((r) => setTimeout(r, 1500)); o.musicAfter = (await a.peak(2000, 'music')).peak;
   // Which sounds does real play trigger?
   const c = {}, play = a.play; a.play = (n, ...x) => { const k = n + ':' + (typeof x[0] === 'string' ? x[0] : ''); c[k] = (c[k] || 0) + 1; play(n, ...x); };

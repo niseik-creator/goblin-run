@@ -268,6 +268,17 @@ const vary = (pose) => { const o = { ...pose }; for (const k in VARY) o[k] += VA
 const jumpPose = (vy, { top, fall }) => vy > 2.5 ? mix(top, RISE, smooth(2.5, 6.5, vy)) : mix(fall, top, smooth(-3, 2.5, vy));
 const ARMS = new Set(['aRs', 'aRo', 'aRe', 'aRi', 'aLs', 'aLo', 'aLe', 'aLi', 'wrist', 'twist']);
 
+/** Out of balance at an edge: tips over it (dir 1: in front of him, -1: behind him), arms going up and down like a seesaw,
+ * the hat lagging behind. Wild at first, then he nearly has it under control; traced from the video. */
+function totter(t, dir, idle) {
+  const k = .42 + .58 * Math.exp(-Math.max(0, t - 1.1) * .8), w = sin(t * 6.1) * k, late = sin(t * 6.1 - 1.1) * k, tip = .72 + .28 * sin(t * 3.7 + .6), f = dir > 0;
+  return {
+    ...idle, bob: -.05 - .02 * abs(w), hipPitch: dir * (f ? 9 : 7) * tip, pitch: dir * (f ? 15 : 12) * tip, roll: 8 * w, yaw: 5 * late, sway: .035 * w, lean: dir * .075 * tip, hipZ: dir * .03,
+    headPitch: f ? 7 + 4 * late : -9 + 4 * late, headRoll: -7 * late, headYaw: 4 * w, hat: f ? -10 : 9, hatSide: -20 * sin(t * 6.1 - 1.9) * k, earUp: Q.earUp + 7 + 6 * late, earTip: 10 * late,
+    aRs: f ? 12 + 10 * late : 34 + 26 * late, aLs: f ? 12 - 10 * late : 34 - 26 * late, aRo: 76 + 27 * w, aLo: 76 - 27 * w, aRe: 14, aLe: 14, aRi: 6, aLi: 6, fist: 0, wrist: 0, twist: 0,
+    rp: f ? -5 * tip : 9 * tip, lp: f ? -5 * tip : 9 * tip, rl: .05 * Math.max(0, w - .35), ll: .05 * Math.max(0, -w - .35),
+  };
+}
 // ---------------------------------------------------------------- party: the victory and the disco dance
 
 /** Shows key poses one after the other. Row: time, pose, hands [right, left] (0 open, 1 fist, 2 index finger up). */
@@ -423,7 +434,7 @@ export class Goblin extends THREE.Group {
   stopParty() { if (this.party >= 0) this.party = Math.max(this.party, this.act.seconds - .01); }
   /** Touch-down: knees give way according to the impact (0..1). */
   land(k) { this.dipTo = k; }
-  still() { this.gather = false; this.party = -1; this.hands = null; this.turn = this.hop = this.ease = 0; this.happy(false); this.air = this.arms01 = this.duck = this.dip = this.dipTo = 0; }
+  still() { this.gather = false; this.party = -1; this.edge = this.rim = this.tip = 0; this.hands = null; this.turn = this.hop = this.ease = 0; this.happy(false); this.air = this.arms01 = this.duck = this.dip = this.dipTo = 0; }
   /** speed: ratio of full running speed (0..1) */
   update(dt, speed, airborne = false, vy = 0) {
     this.time += dt;
@@ -441,6 +452,10 @@ export class Goblin extends THREE.Group {
     const p = {}; for (const k in ground) p[k] = lerp(lerp(ground[k], jump[k], ARMS.has(k) ? this.arms01 : this.air), SQUAT[k], this.duck);
     if (!airborne && this.arms01 > .12 && this.run < .5) p.fist = 0;
     p.bob -= .13 * this.dip; p.headPitch += 9 * this.dip; p.pitch += 5 * this.dip; p.hat -= 9 * this.dip; p.earUp -= 10 * this.dip;
+    // At an edge: the wobble fades in, and out again as soon as he steps back
+    const near = airborne ? 0 : this.edge || 0; if (near && !this.rim) { this.rimT = 0; this.side = near; } this.rim = near; if (near) this.side = near; this.rimT = (this.rimT || 0) + dt;
+    this.tip = (this.tip || 0) + ((near ? 1 : 0) - (this.tip || 0)) * ease(near ? 9 : 6); this.tilt = (this.tilt || 0) + ((this.side || 1) - (this.tilt || 0)) * ease(8);
+    if (this.tip > .01) { const q = totter(this.rimT, this.tilt > 0 ? 1 : -1, idlePose(this.time)), k = this.tip * (1 - this.run) * (1 - this.air) * Math.min(1, abs(this.tilt) * 1.3); for (const n in p) p[n] = lerp(p[n], q[n], k); }
     this.hop = 0; this.cues = NONE;
     const on = this.party >= 0; this.ease = (this.ease || 0) + ((on ? 1 : 0) - (this.ease || 0)) * ease(on ? 16 : 9);
     if (on) {

@@ -138,6 +138,11 @@ function face(dt, x = world.portal.x + .22, z = world.portal.z + .85) {
   let d = controls.yaw - heading; d = Math.atan2(Math.sin(d), Math.cos(d)); heading += d * k;
 }
 
+/** Standing still close to an edge: 1 if it is in front of him, -1 if it is behind him, 0 if there is ground both ways. */
+function brink() {
+  const n = Math.sin(heading), c = Math.cos(heading), firm = (d) => world.solids.some((s) => Math.abs(s.top - pos.y) < .75 && over(s, pos.x + n * d, pos.z + c * d));
+  for (const d of [.15, .3, .45]) { if (!firm(d)) return 1; if (!firm(-d)) return -1; } return 0;
+}
 function step(dt) {
   before.copy(pos); turned = heading;
   world.update(dt, time);
@@ -180,12 +185,14 @@ function step(dt) {
     pos.y = floor; vel.y = 0; grounded = true; carrier = on; if (!on.dz && over(on, pos.x, pos.z, -.7)) safe.copy(pos); }
   else { grounded = false; carrier = null; }
 
+  const was = goblin.edge; goblin.edge = grounded && !busy && !stun && squat <= 0 && mag < .1 && Math.hypot(vel.x, vel.z) < 1 ? brink() : 0; if (goblin.edge && !was) audio.play('wobble');
   if (mode !== 'course') return;
   for (const p of world.pads) if (vel.y <= 0 && Math.hypot(pos.x - p.x, pos.z - p.z) < p.r && pos.y < p.top) { vel.y = p.power; grounded = false; coyote = 0; p.t = 0; squat = 0; goblin.leap(); magic.fire('spark', p.x, p.top, p.z); audio.play('bounce'); }
   for (const g of world.gems) if (!g.taken && Math.hypot(pos.x - g.x, pos.z - g.z) < .75 && Math.abs(pos.y + .85 - g.y) < 1.2) { g.taken = true; g.mesh.visible = false; got++; audio.play('gem'); navigator.vibrate?.(12); }
   const d = world.disco, away = Math.hypot(pos.x - d.x, pos.z - d.z);
   if (d.taken && disco < 0 && (d.ready -= dt) < 0 && away > 2.2) d.taken = false;
-  if (!d.taken && !busy && away < 1.05 && Math.abs(pos.y - d.y) < 1.3) startDisco();
+  if (!d.taken && !busy && away < 1.05 && Math.abs(pos.y - d.y) < 1.6) startDisco();
+  if (!d.taken && away < 16 && Math.floor(time * 3) !== Math.floor((time - dt) * 3)) { const p = d.flyer.position, a = Math.random() * 6.28; magic.star(p.x + Math.cos(a) * .9, p.y + Math.random() * 1.3 - .5, p.z + Math.sin(a) * .9, .34, .8); }
   const u = world.U; groove += ((disco >= 0 && disco < DANCE.beat * 32 ? 1 : 0) - groove) * (1 - Math.exp(-dt * 4)); u.party.value = groove < .002 ? 0 : groove; if (disco >= 0) u.beat.value = disco / DANCE.beat; else if (groove > .002) u.beat.value += dt / DANCE.beat;
   const now = Math.floor(u.beat.value); if (disco >= 0 && now !== tick && disco < DANCE.beat * 32) { // magic on the beat: stars over the mushrooms, a ring from his feet
     tick = now; const q = d.dancers[(now * 3) % d.dancers.length]; magic.star(q.m.position.x, q.m.position.y + q.k + .35, q.m.position.z, .5, .7); if (now % 4 === 0 && now) magic.fire('spark', pos.x, pos.y, pos.z, .75); }
@@ -277,7 +284,7 @@ function loop(now) {
 renderer.setAnimationLoop(loop); if (location.hash === '#bane') setMode('course');
 
 if (import.meta.env.DEV || location.search.includes('debug')) window.__g = {
-  THREE, goblin, audio, camera, pos, vel, controls, renderer, scene, get drawn() { return { ...drawn, quality }; }, worlds, setMode, wear, get loading() { return !!loading; }, get heading() { return heading; }, set heading(v) { heading = v; }, state: () => ({ disco: disco >= 0, got, won, grounded, clock, mode, y: pos.y }),
+  THREE, goblin, audio, camera, pos, vel, controls, renderer, scene, get drawn() { return { ...drawn, quality }; }, worlds, setMode, wear, get loading() { return !!loading; }, brink, get heading() { return heading; }, set heading(v) { heading = v; }, state: () => ({ disco: disco >= 0, got, won, grounded, clock, mode, y: pos.y }),
   stop() { renderer.setAnimationLoop(null); }, tick(n) { for (let i = 0; i < n; i++) { time += H; step(H); } show(n * H); },
   shot(phase, h) { renderer.setAnimationLoop(null); frozen = true; heading = h; goblin.freeze(phase); show(0, true); },
 };

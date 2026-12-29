@@ -40,4 +40,10 @@ console.log('dans', await p.evaluate(() => {
   const way = [[0, -14], [-5.6, -17.8], [-9.4, -18.2], [d.x, d.z]].map(([a, b]) => go(a, b)), started = g.state().disco; run(1700); const middle = g.state().disco; run(300); const over = !g.state().disco;
   run(500); const waits = d.taken; go(-6.5, -17.9); const back = !d.taken; go(d.x, d.z); const again = g.state().disco; run(150); y = -1; run(30); return JSON.stringify({ way, started, middle, over, waits, back, again, ranAway: !g.state().disco });
 }));
+// Out of balance only at an edge: in front, behind, and not in the middle of the island or while running
+console.log('kant', await p.evaluate(() => {
+  const g = __g, G = g.controls; let y = 0; g.setMode('course'); G.read = () => { G.x = 0; G.y = y; G.jump = false; return G; };
+  const at = (x, z, h) => { g.pos.set(x, 0, z); g.vel.set(0, 0, 0); g.heading = h; for (let i = 0; i < 60; i++) g.tick(1); return g.goblin.edge; };
+  const o = { front: at(-5.35, 0, -Math.PI / 2), behind: at(-5.35, 0, Math.PI / 2), middle: at(0, 1, 0), bridge: at(0, -9, Math.PI) }; at(-5.35, 0, Math.PI / 2); G.read = () => { G.x = 1; G.y = 0; return G; }; for (let i = 0; i < 80; i++) g.tick(1); o.steppedBack = g.goblin.edge; o.left = +g.goblin.tip.toFixed(2); return JSON.stringify(o);
+}));
 await b.close();

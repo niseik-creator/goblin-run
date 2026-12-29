@@ -75,6 +75,8 @@ export function makeAudio() {
     },
     swirl() { shimmer(.6); setTimeout(() => ctx && shimmer(.5), 330); },
     glint() { const t = ctx.currentTime; [93, 98, 105].forEach((m, i) => note({ t: t + i * .05, f0: hz(m), dur: .5, vol: .06, type: 'sine', bright: 12000 })); },
+    // A small, surprised "whoa"
+    wobble() { const t = ctx.currentTime; note({ t, f0: 520, f1: 390, dur: .16, hold: .05, vol: .07, type: 'triangle', bright: 1800, attack: .02 }); note({ t: t + .17, f0: 390, f1: 560, dur: .2, hold: .06, vol: .07, type: 'triangle', bright: 1800, attack: .02 }); },
     click() { note({ f0: 700, f1: 980, dur: .07, vol: .09 }); },
     sparkle() { const t = ctx.currentTime; [81, 86, 90, 93].forEach((m, i) => note({ t: t + i * .055, f0: hz(m), dur: .16, vol: .08, bright: 5200 })); },
   };
