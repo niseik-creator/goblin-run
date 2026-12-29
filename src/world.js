@@ -210,7 +210,7 @@ export function* makeCourse() {
       for (const m of near) { const u = m.userData, on = u.box.containsPoint(camera.position) || (line.intersectBox(u.box, hit) && hit.distanceTo(camera.position) < reach); m.material = on ? u.fade : u.solid; if (u.less) m.geometry.setDrawRange(...(u.box.distanceToPoint(camera.position) > 5 + 10 * share ? u.less : u.full)); }
       K.economise(camera, share);
     },
-    slim, near, U: K.U, disco, group, solids, blocks, gems, pads, jellies, focus: K.U.focus.value, px: K.U.px, floor: -4.4, spawn: new THREE.Vector3(0, 0, 1.5), portal: { x: -11.2, y: 4.9, z: -37.6 },
+    slim, near, U: K.U, disco, group, solids, blocks, gems, pads, jellies, focus: K.U.focus.value, px: K.U.px, floor: -4.4, spawn: new THREE.Vector3(0, 0, 15), portal: { x: -11.2, y: 4.9, z: -37.6 },
     beam: { x: 18, z: -51, y: 2.4, a: 0, half: 3.95 },
     update(dt, t) {
       const z = -42.2 + Math.cos(t * .8) * 2.0, y = 3 + Math.cos(t * .8) * .35;
