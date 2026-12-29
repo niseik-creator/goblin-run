@@ -56,6 +56,15 @@ export function makeAudio() {
     const cost = (m) => Math.abs(m - goal) + (m === lead ? 5 : 0) + ((m - lead) * up < 0 ? 1.5 : 0); wish = goal; return lead = fits.reduce((a, m) => cost(m) < cost(a) ? m : a);
   }
   /** Harp and little bells running upwards from the note `m`. */
+  /** The "boink" of a jump: a soft square tone that leaps an octave up to the note m, quivers a little like a spring and rests exactly on it, in tune with the melody. */
+  function boink(m, { vol = .1, dur = .34, leap = 12 } = {}) {
+    const t = ctx.currentTime, o = ctx.createOscillator(), l = ctx.createBiquadFilter(), g = ctx.createGain(), top = hz(m), rise = dur * .34; o.type = 'square'; l.type = 'lowpass'; l.Q.value = 1.5;
+    o.frequency.setValueAtTime(hz(m - leap) * 1.06, t); o.frequency.exponentialRampToValueAtTime(hz(m - leap), t + .03); o.frequency.exponentialRampToValueAtTime(top * 1.02, t + rise);
+    for (let i = 1; i < 5; i++) o.frequency.linearRampToValueAtTime(top * (1 + (i % 2 ? -.02 : .02) * (1 - i / 4)), t + rise + i * .022);
+    l.frequency.setValueAtTime(900, t); l.frequency.exponentialRampToValueAtTime(2300, t + rise); l.frequency.exponentialRampToValueAtTime(700, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.setValueAtTime(vol, t + rise); g.gain.exponentialRampToValueAtTime(.0005, t + dur);
+    o.connect(l).connect(g).connect(sfx); o.start(t); o.stop(t + dur + .02);
+  }
   function shimmer(m, vol = .5) {
     if (!flourish) return; const s = ctx.createBufferSource(), g = gain(vol, sfx); s.buffer = flourish.buffer; s.connect(g); s.start(0, flourish.start + 1.4 * LEADS.indexOf(m), 1.36);
   }
@@ -66,7 +75,7 @@ export function makeAudio() {
       note({ f0: base, f1: base * .55, dur: .055, vol: .16 + .1 * run, type: 'triangle', bright: 1800 });
     },
     // A soft lift underneath, the magic on top
-    jump() { const m = nextNote(); note({ f0: hz(m - 24), f1: hz(m - 12), dur: .22, vol: .13, hold: .06, type: 'triangle', bright: 1100, attack: .012 }); shimmer(m, .62); },
+    jump() { const m = nextNote(); note({ f0: hz(m - 24), f1: hz(m - 12), dur: .2, vol: .12, hold: .05, type: 'triangle', bright: 1100 }); boink(m - 12); shimmer(m, .55); },
     land(surface, hard = .5) { note({ f0: 190, f1: 70, dur: .11, vol: .25 + .2 * hard, type: 'triangle', bright: 900 }); },
     gem() {
       const t = ctx.currentTime; streak = t - lastGem < 2.5 ? Math.min(streak + 1, 7) : 0; lastGem = t; // quick pickups climb
@@ -74,7 +83,7 @@ export function makeAudio() {
       note({ t, f0: hz(m), dur: .08, hold: .05, vol: .13, bright: 5200 }); note({ t: t + .075, f0: hz(m + 7), dur: .42, hold: .06, vol: .14, bright: 5200 });
       note({ t: t + .075, f0: hz(m + 19), dur: .3, vol: .05, type: 'sine', bright: 12000 });
     },
-    bounce() { note({ f0: 130, f1: 620, dur: .3, hold: .12, vol: .22, type: 'triangle', bright: 1800 }); shimmer(nextNote(), .62); },
+    bounce() { note({ f0: 130, f1: 620, dur: .3, hold: .12, vol: .2, type: 'triangle', bright: 1800 }); const m = nextNote(); boink(m - 12, { vol: .12, dur: .46 }); shimmer(m, .55); },
     hit() { const t = ctx.currentTime; note({ t, f0: 330, f1: 140, dur: .13, vol: .2, bright: 1800 }); note({ t: t + .1, f0: 220, f1: 75, dur: .22, vol: .22, bright: 1500 }); },
     fall() { const t = ctx.currentTime; [74, 71, 67, 62, 57].forEach((m, i) => note({ t: t + i * .09, f0: hz(m), f1: hz(m) * .93, dur: .12, hold: .04, vol: .13, bright: 2200 })); },
     win() {

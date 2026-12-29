@@ -66,8 +66,8 @@ let loading = null;
 /** Builds the course behind the loading screen, step by step, and draws everything once so that nothing stutters later. */
 async function loadCourse() {
   const L = $('load'), frame = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r, 0); }); });
-  const items = [...L.querySelectorAll('.it')], born = performance.now();
-  const bar = (k) => { $('bar').style.transform = `translateX(${k * 100 - 100}%)`; for (const i of items) i.classList.toggle('on', k > +i.dataset.at); L.setAttribute('aria-valuenow', Math.round(k * 100)); };
+  const items = [...L.querySelectorAll('.it')], halves = L.querySelectorAll('.half i'), born = performance.now();
+  const bar = (k) => { halves.forEach((h, i) => { h.style.transform = `rotate(${Math.min(1, Math.max(0, k * 2 - i)) * 180 - 180}deg)`; }); $('tip').style.transform = `rotate(${k * 360}deg)`; for (const i of items) i.classList.toggle('on', k > +i.dataset.at); L.setAttribute('aria-valuenow', Math.round(k * 100)); };
   bar(0); L.hidden = false; await frame(); await frame();
   try {
     const steps = makeCourse(); let q, t = performance.now();

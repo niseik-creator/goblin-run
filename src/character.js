@@ -331,7 +331,7 @@ const CHEER = {
 };
 
 // The dance: 32 beats, laid over the video picture by picture. The boots stay planted and the head stays level; the arms snap from
-// one side to the other and rest there. Index finger and thumb up, arms from side to side, a wink, a quick turn, a finger in the air.
+// one side to the other and rest there. Index finger and thumb up, arms from side to side, a quick turn, a finger in the air.
 // f0/f1: twist of the right and left forearm, f2/f3: bend of the wrists
 const BEAT = 60 / 126;
 const fore = (r, l, wr = 0, wl = 0) => ({ f0: r, f1: l, f2: wr, f3: wl });
@@ -351,7 +351,7 @@ export const DANCE = {
     const o = { ...p, aRs: p.aRs + lift, aLs: p.aLs + lift, aRe: p.aRe + lift * 1.2, aLe: p.aLe + lift * 1.2, bob: p.bob + bob, roll: p.roll + tilt, headRoll: p.headRoll - tilt, hat: p.hat - (fingers || sweeping ? 3 * sin((f - .2) * TAU) : 0), hatSide: p.hatSide + 22 * mid, earTip: p.earTip + 4 * sin(f * TAU), rl: p.rl + .13 * mid, rp: p.rp - 34 * mid, rz: p.rz - .12 * mid };
     // The hips dance too: they swing against the arms, and in small circles while the fingers are up
     const h = fingers ? -sin(r * PI) * .9 : sweeping || (r >= 3.7 && r < 4) ? clamp(p.roll / 3.5, -1, 1) : r > 13 && r < 15.6 ? .45 * sin((r - 13) * PI) : 0, thrust = fingers ? 5 * cos(f * TAU) : sweeping ? 6 * sin((f - .25) * TAU) : 0; o.hipPitch += thrust; o.pitch -= thrust; o.roll -= 9 * h; o.yaw -= 13 * h; o.sway -= .02 * h;
-    return { pose: o, hands, swing: [.062 * h, 13 * h, 9 * h], fore: [o.f0, o.f1, o.f2, o.f3], y: 0, turn: b >= 32 ? 0 : -TAU * spin, wink: r > 8.4 && r < 12.2 };
+    return { pose: o, hands, swing: [.062 * h, 13 * h, 9 * h], fore: [o.f0, o.f1, o.f2, o.f3], y: 0, turn: b >= 32 ? 0 : -TAU * spin };
   },
 };
 
@@ -429,8 +429,7 @@ export class Goblin extends THREE.Group {
   wear(o) { this.mats.wear(o); this.rich = this.eyes.visible = true; }
   setTextured(on) { this.mats.setTextured(on); this.eyes.visible = on; }
 
-  /** Laughing eyes; `wink`: only the left one is shut. */
-  happy(on, wink = false) { on = !!on; wink = !!wink; this.smile.visible = on || wink; this.smile.children[0].visible = on; this.eyes.visible = !on && !!this.rich; this.eyes.children[1].visible = !wink; }
+  happy(on) { this.smile.visible = !!on; this.eyes.visible = !on && !!this.rich; }
   /** Take-off */
   leap() { this.gather = false; this.style = { top: vary(TOP), fall: vary(FALL) }; }
   /** Starts the victory hops. */
@@ -472,7 +471,7 @@ export class Goblin extends THREE.Group {
       if (t > this.act.seconds) { this.party = -1; this.turn = 0; }
     }
     if (this.ease > .01 && this.last) for (const k in p) p[k] = lerp(p[k], this.last.pose[k], this.ease);
-    this.hands = this.ease > .5 && this.last ? this.last.hands : null; this.swing = this.last?.swing && this.ease > .01 ? this.last.swing.map((v) => v * this.ease) : null; this.fore = this.last?.fore && this.ease > .01 ? this.last.fore.map((v) => v * this.ease) : null; this.happy(on && this.last.smile, on && this.last.wink);
+    this.hands = this.ease > .5 && this.last ? this.last.hands : null; this.swing = this.last?.swing && this.ease > .01 ? this.last.swing.map((v) => v * this.ease) : null; this.fore = this.last?.fore && this.ease > .01 ? this.last.fore.map((v) => v * this.ease) : null; this.happy(on && this.last.smile);
     this.apply(p);
   }
   pose(phase) { return phase < 0 ? idlePose(0) : runPose(phase); }
