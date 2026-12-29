@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as K from './candy.js';
 import { makeAura } from './magic.js';
 
@@ -13,6 +14,9 @@ export function makeStudio() {
   const g = new THREE.Group(), s = new THREE.Mesh(new THREE.BoxGeometry(24, .4, 24), std(0xffffff));
   s.position.y = -.2; s.receiveShadow = true; g.add(s);
   const solids = [{ x: 0, z: 0, top: 0, hx: 12, hz: 12, yaw: 0, h: .4, snd: 'stone' }];
+  // A plain box to jump up on: on its edges he loses his balance, just as on the islands
+  const B = { x: 2, z: -6.4, top: 1.1, hx: 1.35, hz: 1.35, yaw: .3, h: 1.1, snd: 'stone' }, box = new THREE.Mesh(new RoundedBoxGeometry(B.hx * 2, B.h, B.hz * 2, 4, .07), std(0xa7a09e));
+  box.position.set(B.x, B.h / 2, B.z); box.rotation.y = B.yaw; box.castShadow = box.receiveShadow = true; g.add(box); solids.push(B);
   return { group: g, slab: s.material, solids, bound: 11.6, spawn: new THREE.Vector3(0, 0, 0), update() {} };
 }
 

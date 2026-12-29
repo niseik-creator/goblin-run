@@ -1,12 +1,18 @@
 <!doctype html><title>Sprites</title><body style="margin:0"><script type="module">
 // Draws the game's own models as pictures with a transparent background, for the loading screen (see tools/sprites.mjs)
-import * as THREE from 'three'; import * as K from '/src/candy.js'; import { Goblin } from '/src/character.js'; import { FIRST } from '/src/textures.js';
+import * as THREE from 'three'; import * as K from '/src/candy.js'; import { Goblin, FIGURES, FIG } from '/src/character.js'; import { FIRST } from '/src/textures.js';
 const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.shadowMap.enabled = true; document.body.append(r.domElement); K.U.focus.value.set(0, 999, 999); K.paintLawn();
 const one = (g, m = K.candy) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
 const R = 3.6, island = new THREE.Group(); island.add(one(K.meadow(R), K.turf), one(K.earth(R, 4.6, true)), K.grass(0, 0, 0, R, null)); { let s = 5; const q = () => (s = s * 16807 % 2147483647) / 2147483647, F = [0xff86b8, 0x5a8dff, 0xffb52e, 0xf25a3c, 0xc07bff].map((c) => K.flower(c)); for (let i = 0; i < 46; i++) { const a = q() * 6.3, d = Math.sqrt(q()) * 3.2, f = one(F[i % 5]); f.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); f.scale.setScalar(.7 + q() * .7); island.add(f); } }
-// Out of balance at an edge on his right: eight pictures of one flap (the loading screen tips him), all seen by the same camera
-const gob = new Goblin(), lean = new THREE.Group(), T0 = 1.15, SWAY = 2 * Math.PI / 17; gob.wear(FIRST); lean.add(gob); for (let i = 0; i < 60; i++) gob.update(1 / 60, 0); gob.edge = -2; let at = 0;
-const sway = (k) => { const to = T0 + k * SWAY / 8; while (at < to - 1e-6) { const d = Math.min(1 / 60, to - at); gob.update(d, 0); at += d; } };
+// Every figure: `sway`, eight pictures of one flap while balancing at an edge on its right (the loading screen tips it about the boot),
+// all seen by one flat camera, so that the sizes can be compared.
+const SWAY = 2 * Math.PI / 17, CELL = [3.3, 3.5, 1.55, -.12]; // width, height, pivot from the left, lowest point
+const made = {}, person = (f, kind) => made[f.id + kind] ||= (() => { const g = new Goblin(f), h = new THREE.Group(); g.wear(f.outfit || FIRST); h.add(g); for (let i = 0; i < 60; i++) g.update(1 / 60, 0); h.time = 0; return Object.assign(h, { g }); })();
+const figure = (f, kind, k) => {
+  const h = person(f, kind), g = h.g, [w, t, px, low] = CELL;
+  g.edge = -2; const to = 1.15 + k * SWAY / 8; while (h.time < to - 1e-6) { const d = Math.min(1 / 60, to - h.time); g.update(d, 0); h.time += d; } g.position.x = FIG.idle.feet + .02 + f.stance;
+  const cam = new THREE.OrthographicCamera(-px, w - px, t, 0, -20, 20); cam.position.y = low; cam.position.z = 2; return { o: h, cam, w: Math.round(w * 200), h: Math.round(t * 200) };
+};
 const gem = new THREE.Mesh(new THREE.OctahedronGeometry(.27, 0).scale(1, 1.4, 1), new THREE.MeshStandardMaterial({ color: 0xffc62e, emissive: 0xe08a00, emissiveIntensity: .38, roughness: .6, flatShading: true })); gem.rotation.y = .5;
 const ring = one(K.part(new THREE.TorusGeometry(1.35, .2, 20, 180), 0xf0446e, { rough: .25, phase: (x, y, z) => Math.atan2(y, x) * 12 + Math.atan2(z, Math.hypot(x, y) - 1.35) })), swirl = new THREE.Mesh(new THREE.CircleGeometry(1.35, 90), new THREE.ShaderMaterial({
     transparent: true, side: THREE.DoubleSide, uniforms: { t: { value: 0 } },
@@ -15,9 +21,11 @@ const ring = one(K.part(new THREE.TorusGeometry(1.35, .2, 20, 180), 0xf0446e, { 
   }));
 const L = { ring: [ring, 960, 0], swirl: [swirl, 560, 0], island: [island, 900, .30], pink: [one(K.mushroom('pink')), 360, .06], mint: [one(K.mushroom('mint')), 360, .06], blue: [one(K.mushroom('blue')), 300, .1], orange: [one(K.mushroom('orange')), 260, .1], red: [one(K.mushroom('red')), 260, .12], pop: [one(K.lollipop(0xf0446e)), 260, .05], pop2: [one(K.lollipop(0xf5871f, 5, 30, true)), 260, .05], fluff: [one(K.cotton(0xffa9cc)), 300, .1], house: [one(K.house()), 460, .08, -.55], gem: [gem, 120, .1] };
 window.draw = (n) => {
-  const [o, size, pitch, yaw = 0, k] = L[n], s = new THREE.Scene(); s.add(o, new THREE.HemisphereLight(0xcabdff, 0x8a5a78, 1.3)); const d = new THREE.DirectionalLight(0xffdcb4, 3.1); d.position.set(8, 9.6, 5.6).multiplyScalar(1.2); d.castShadow = true; d.shadow.mapSize.set(2048, 2048); d.shadow.normalBias = .02; const c = d.shadow.camera; c.left = c.bottom = -6; c.right = c.top = 6; s.add(d);
-  if (k !== undefined) sway(k);
-  o.updateMatrixWorld(true); const box = k === undefined ? new THREE.Box3().setFromObject(o) : new THREE.Box3(new THREE.Vector3(-1.1, -.1, -.4), new THREE.Vector3(1.1, 2.3, .4)), m = box.getCenter(new THREE.Vector3()), w = box.getSize(new THREE.Vector3()), rad = Math.max(w.y, Math.hypot(w.x, w.z)) * .62, D = rad / Math.sin(.12), cam = new THREE.PerspectiveCamera(.24 * 57.3, 1, .1, 400);
+  const [id, kind, k] = n.split('_'), who = FIGURES.find((f) => f.id === id), P = who && figure(who, kind, +k);
+  const [o, size, pitch, yaw = 0] = P ? [P.o] : L[n], s = new THREE.Scene(); s.add(o, new THREE.HemisphereLight(0xcabdff, 0x8a5a78, 1.3)); const d = new THREE.DirectionalLight(0xffdcb4, 3.1); d.position.set(8, 9.6, 5.6).multiplyScalar(1.2); d.castShadow = true; d.shadow.mapSize.set(2048, 2048); d.shadow.normalBias = .02; const c = d.shadow.camera; c.left = c.bottom = -6; c.right = c.top = 6; s.add(d);
+  if (P) { r.setPixelRatio(1); r.setSize(P.w, P.h); r.setClearColor(0, 0); r.render(s, P.cam); return r.domElement.toDataURL('image/png'); }
+  o.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(o), m = box.getCenter(new THREE.Vector3()), w = box.getSize(new THREE.Vector3()), rad = Math.max(w.y, Math.hypot(w.x, w.z)) * .62, D = rad / Math.sin(.12), cam = new THREE.PerspectiveCamera(.24 * 57.3, 1, .1, 400);
   cam.position.set(m.x + Math.sin(-yaw) * D * Math.cos(pitch), m.y + D * Math.sin(pitch), m.z + Math.cos(yaw) * D * Math.cos(pitch)); cam.lookAt(m); r.setPixelRatio(1); r.setSize(size * 1.5, size * 1.5); r.setClearColor(0, 0); r.render(s, cam); return r.domElement.toDataURL('image/png');
-}; for (let k = 0; k < 8; k++) L['sway' + String(k).padStart(2, 0)] = [lean, 480, .1, 0, k]; window.names = Object.keys(L); window.size = (n) => L[n][1];
+};
+window.names = [...Object.keys(L), ...FIGURES.flatMap((f) => [0, 1, 2, 3, 4, 5, 6, 7].map((k) => `${f.id}_sway_${k}`))];
 </script>

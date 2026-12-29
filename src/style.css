@@ -33,6 +33,9 @@ header { position: absolute; top: calc(12px + var(--t)); left: calc(14px + var(-
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
 /* Leaves his face free during the victory hops */
 .won #toast { top: 58%; }
+/* and leaves the figures in the studio free */
+.studio #toast { top: 63%; }
+@media (orientation: landscape) and (max-height: 560px) { .studio #toast { top: auto; bottom: calc(26px + var(--b)); max-width: 46vw; } }
 /* Loading screen of the course: the portal at the end of the course is the progress ring; its candy grows round behind a star, and a small island grows inside it. The pictures are the game's own models (tools/sprites.mjs).
    Only transform and opacity move, so the compositor keeps it running while the course is built */
 #load { --g: min(98vw, 88vh, 640px); --u: calc(var(--g) * .0068); position: absolute; inset: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 1; transition: opacity .35s;
@@ -47,39 +50,37 @@ header { position: absolute; top: calc(12px + var(--t)); left: calc(14px + var(-
 #isle .land { position: absolute; left: calc(18 * var(--u)); top: calc(43 * var(--u)); width: calc(80 * var(--u)); }
 #isle .it, #isle .gem { left: calc((var(--x) - var(--w) / 2) * var(--u)); bottom: calc((49 + var(--y)) * var(--u)); width: calc(var(--w) * var(--u)); }
 .it { transform: scale(0); transform-origin: 50% 100%; }
-.it.on { transform: none; animation: grow .55s both; }
 .it::before, .hero u { content: ""; position: absolute; left: 8%; right: 8%; bottom: calc(-1.2 * var(--u)); height: calc(3.4 * var(--u)); border-radius: 50%; background: radial-gradient(closest-side, rgba(20,24,30,.55), transparent); }
 .it img { position: relative; }
 #isle .gem { --w: 5; z-index: 7; animation: bob 1.5s var(--d) ease-in-out infinite alternate; }
 /* He balances on the edge: the strip flaps his arms, `rock` tips him about the boot he stands on */
-#isle .hero { left: calc(12.9 * var(--u)); bottom: calc(44.5 * var(--u)); width: calc(25.42 * var(--u)); height: calc(30 * var(--u)); z-index: 8; }
-.hero b { position: absolute; inset: 0; transform-origin: 36% 98%; animation: rock 2.6s infinite; will-change: transform; }
+#isle .hero { left: calc(.4 * var(--u)); bottom: calc(42.8 * var(--u)); width: calc(45.9 * var(--u)); height: calc(48.7 * var(--u)); z-index: 8; }
+.hero b { position: absolute; inset: 0; transform-origin: 47% 96.5%; animation: rock 2.6s infinite; will-change: transform; }
 .hero s { position: absolute; inset: 0; overflow: hidden; }
-.hero s::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 800%; background: url(./assets/load/sway.webp) 0 0/100% 100%; animation: flap .38s steps(8) infinite; will-change: transform; }
-.hero u { left: 8% !important; right: 36% !important; }
+.hero s::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 800%; background: var(--hero) 0 0/100% 100%; animation: flap .38s steps(8) infinite; will-change: transform; }
+.hero u { left: 32% !important; right: 38% !important; bottom: calc(.5 * var(--u)) !important; }
 /* The portal. Two halves of the candy ring turn into view one after the other, so that also the progress is moved by the compositor */
 #gate { position: relative; width: var(--g); height: var(--g); display: grid; place-items: center; }
-#gate > b, #gate > .half, .dust, #tip { position: absolute; inset: 0; }
-#gate .glow { inset: -14%; background: radial-gradient(closest-side, transparent 58%, rgba(255,120,215,.75) 71%, rgba(190,110,255,.3) 82%, transparent); animation: pulse 1.3s ease-in-out infinite alternate; }
+#gate > b, .dust, #tip { position: absolute; inset: 0; }
+#gate .glow { inset: -14%; background: radial-gradient(closest-side, transparent 58%, rgba(255,120,215,.75) 71%, rgba(190,110,255,.3) 82%, transparent); animation: pulse 3.2s ease-in-out infinite alternate; }
 #gate .swirl { inset: 9%; border-radius: 50%; background: url(./assets/load/swirl.webp) center/101% 101%; animation: turn 5s linear infinite; will-change: transform; }
-#gate .slow { inset: 9%; opacity: .45; animation: turn 9s linear infinite reverse; }
 #gate .rim { background: url(./assets/load/ring.webp) center/100% 100%; opacity: .32; filter: brightness(.42) saturate(.7); }
-.half { clip-path: inset(0 0 0 49.85%); }
-.half + .half { clip-path: inset(0 49.85% 0 0); }
-.half i { position: absolute; inset: 0; transform: rotate(-180deg); transition: transform .25s linear; will-change: transform; }
-.half b { position: absolute; inset: 0; background: url(./assets/load/ring.webp) center/100% 100%; clip-path: inset(0 0 0 49.85%); }
-.half + .half b { clip-path: inset(0 49.85% 0 0); }
-#tip { transition: transform .25s linear; will-change: transform; z-index: 3; }
-#tip b { position: absolute; left: 40%; top: -4.2%; width: 20%; height: 20%; background: radial-gradient(closest-side, #fff 0 14%, rgba(255,240,170,.9) 24%, rgba(255,150,225,.5) 48%, transparent); animation: pulse .5s ease-in-out infinite alternate; }
-#tip b::before { content: ""; position: absolute; inset: -12%; background: #fffbe0; clip-path: polygon(50% 0, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0 50%, 44% 44%); animation: turn 3s linear infinite; }
+.half { position: absolute; inset: 0 0 0 calc(50% - .5px); overflow: hidden; }
+.half + .half { inset: 0 calc(50% - .5px) 0 0; }
+.half i { position: absolute; top: 0; right: 0; width: var(--g); height: 100%; transform: rotate(-180deg); will-change: transform; }
+.half + .half i { right: auto; left: 0; }
+.half b { position: absolute; inset: 0 0 0 calc(50% - .5px); background: url(./assets/load/ring.webp) right center/var(--g) var(--g); }
+.half + .half b { inset: 0 calc(50% - .5px) 0 0; background-position: left center; }
+#tip { will-change: transform; z-index: 3; }
+#tip b { position: absolute; left: 40%; top: -4.2%; width: 20%; height: 20%; background: radial-gradient(closest-side, #fff 0 14%, rgba(255,240,170,.9) 24%, rgba(255,150,225,.5) 48%, transparent); }
+#tip b::before { content: ""; position: absolute; inset: -12%; background: #fffbe0; clip-path: polygon(50% 0, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0 50%, 44% 44%); animation: turn 12s linear infinite; }
 .dust { background: radial-gradient(circle at 53.3% 88.1%, #ffe9a0 0 0.39%, transparent 1.30%), radial-gradient(circle at 71.3% 81.3%, #ff9ad8 0 0.39%, transparent 1.30%), radial-gradient(circle at 90.5% 27.0%, #fff 0 0.15%, transparent 0.50%), radial-gradient(circle at 9.0% 44.7%, #fff 0 0.21%, transparent 0.70%), radial-gradient(circle at 46.4% 98.2%, #ffd9f2 0 0.15%, transparent 0.50%), radial-gradient(circle at 62.3% 12.6%, #ffd9f2 0 0.27%, transparent 0.90%), radial-gradient(circle at 18.0% 17.2%, #fff 0 0.27%, transparent 0.90%), radial-gradient(circle at 73.0% 16.0%, #ff9ad8 0 0.39%, transparent 1.30%), radial-gradient(circle at 50.3% 90.0%, #fff 0 0.27%, transparent 0.90%), radial-gradient(circle at 94.0% 34.0%, #fff 0 0.27%, transparent 0.90%), radial-gradient(circle at 86.9% 26.2%, #ff9ad8 0 0.27%, transparent 0.90%), radial-gradient(circle at 64.2% 89.6%, #ffe9a0 0 0.27%, transparent 0.90%), radial-gradient(circle at 12.0% 62.0%, #fff 0 0.27%, transparent 0.90%), radial-gradient(circle at 87.1% 70.8%, #ff9ad8 0 0.27%, transparent 0.90%), radial-gradient(circle at 8.3% 40.8%, #fff 0 0.27%, transparent 0.90%), radial-gradient(circle at 89.3% 49.3%, #fff 0 0.39%, transparent 1.30%), radial-gradient(circle at 22.0% 18.3%, #ffd9f2 0 0.21%, transparent 0.70%), radial-gradient(circle at 9.5% 67.3%, #ffd9f2 0 0.21%, transparent 0.70%), radial-gradient(circle at 80.4% 72.4%, #ffd9f2 0 0.21%, transparent 0.70%), radial-gradient(circle at 54.2% 5.8%, #fff 0 0.21%, transparent 0.70%), radial-gradient(circle at 30.9% 84.2%, #fff 0 0.39%, transparent 1.30%), radial-gradient(circle at 93.7% 62.1%, #ffd9f2 0 0.27%, transparent 0.90%), radial-gradient(circle at 90.2% 54.6%, #ffe9a0 0 0.21%, transparent 0.70%), radial-gradient(circle at 80.5% 13.7%, #ffd9f2 0 0.15%, transparent 0.50%), radial-gradient(circle at 14.7% 17.8%, #fff 0 0.27%, transparent 0.90%), radial-gradient(circle at 50.0% 94.2%, #ffd9f2 0 0.21%, transparent 0.70%); animation: turn 7s linear infinite; will-change: transform; z-index: 2; pointer-events: none; }
 .dust.back { inset: -9%; background: radial-gradient(circle at 12.4% 31.4%, #fff 0 0.39%, transparent 1.30%), radial-gradient(circle at 19.0% 85.1%, #ff9ad8 0 0.27%, transparent 0.90%), radial-gradient(circle at 90.0% 78.0%, #fff 0 0.39%, transparent 1.30%), radial-gradient(circle at 79.2% 75.3%, #ff9ad8 0 0.21%, transparent 0.70%), radial-gradient(circle at 32.4% 14.5%, #ff9ad8 0 0.15%, transparent 0.50%), radial-gradient(circle at 9.3% 52.4%, #fff 0 0.15%, transparent 0.50%), radial-gradient(circle at 70.9% 14.5%, #fff 0 0.39%, transparent 1.30%), radial-gradient(circle at 9.7% 55.7%, #ffe9a0 0 0.39%, transparent 1.30%), radial-gradient(circle at 91.5% 59.8%, #ffe9a0 0 0.21%, transparent 0.70%), radial-gradient(circle at 71.2% 12.0%, #fff 0 0.15%, transparent 0.50%), radial-gradient(circle at 48.9% 90.7%, #fff 0 0.21%, transparent 0.70%), radial-gradient(circle at 14.5% 70.3%, #fff 0 0.27%, transparent 0.90%), radial-gradient(circle at 82.1% 23.8%, #ff9ad8 0 0.15%, transparent 0.50%), radial-gradient(circle at 10.7% 77.4%, #ffe9a0 0 0.15%, transparent 0.50%), radial-gradient(circle at 17.5% 77.8%, #ffd9f2 0 0.21%, transparent 0.70%), radial-gradient(circle at 37.6% 91.4%, #ffe9a0 0 0.27%, transparent 0.90%), radial-gradient(circle at 5.5% 42.1%, #ffd9f2 0 0.27%, transparent 0.90%), radial-gradient(circle at 92.9% 27.4%, #ffd9f2 0 0.15%, transparent 0.50%), radial-gradient(circle at 94.0% 39.2%, #ffe9a0 0 0.15%, transparent 0.50%), radial-gradient(circle at 81.7% 26.6%, #fff 0 0.27%, transparent 0.90%), radial-gradient(circle at 81.2% 16.8%, #ff9ad8 0 0.39%, transparent 1.30%), radial-gradient(circle at 8.2% 57.4%, #fff 0 0.39%, transparent 1.30%), radial-gradient(circle at 62.0% 11.5%, #fff 0 0.21%, transparent 0.70%), radial-gradient(circle at 18.5% 24.0%, #ffe9a0 0 0.39%, transparent 1.30%); animation: turn 11s linear infinite reverse; }
 @keyframes turn { to { transform: rotate(1turn); } }
-@keyframes pulse { from { transform: scale(.94); opacity: .65; } to { transform: scale(1.05); opacity: 1; } }
+@keyframes pulse { from { transform: scale(.985); opacity: .82; } to { transform: scale(1.02); opacity: 1; } }
 @keyframes drift { to { transform: translateX(9vw); } }
 @keyframes hover { 50% { transform: translateY(-7px); } }
 @keyframes bob { to { transform: translateY(-9px) rotate(7deg); } }
-@keyframes grow { 0% { transform: scale(0); } 45% { transform: scale(.86, 1.2); } 70% { transform: scale(1.1, .9); } 100% { transform: none; } }
 @keyframes flap { to { transform: translateX(-100%); } }
 @keyframes rock { 0%, 100% { transform: rotate(-6deg); animation-timing-function: cubic-bezier(.5,0,.7,.6); } 22% { transform: rotate(-44deg); animation-timing-function: ease-in-out; } 33% { transform: rotate(-36deg); animation-timing-function: ease-in-out; } 45% { transform: rotate(-49deg); animation-timing-function: ease-in-out; } 57% { transform: rotate(-39deg); animation-timing-function: ease-in-out; } 67% { transform: rotate(-46deg); animation-timing-function: ease-in-out; } 88% { transform: rotate(3deg); animation-timing-function: ease-in-out; } }
-@media (prefers-reduced-motion: reduce) { #isle, .cloud, .gem, .it.on, .hero b, .hero s::before, .swirl, .glow, .dust, #tip b, #tip b::before { animation: none !important; } .hero b { transform: rotate(-20deg); } }
+@media (prefers-reduced-motion: reduce) { #isle, .cloud, .gem, .hero b, .hero s::before, .swirl, .glow, .dust, #tip b::before { animation: none !important; } .hero b { transform: rotate(-20deg); } }

@@ -55,8 +55,6 @@ export function makeTextures() {
     feltBump: felt([9, 9]), brimBump: felt([18, 6]), clothBump: felt([8, 5]),
     hideBump: canvas(128, 128, hide, { ...B, repeat: [7, 2] }),
 
-    // Clothes: painted by dress()
-    hatMap: canvas(1024, 1024, () => {}), brimMap: canvas(1024, 256, () => {}), clothMap: canvas(512, 512, () => {}),
     weaveBump: canvas(64, 64, (g, w, h) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? '#fff' : '#555'; g.fillRect(x * 8, y * 8, 7, 7); } }, { ...B, repeat: [14, 10] }),
     leatherMap: canvas(512, 512, (g, w, h) => {
       g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
@@ -75,6 +73,9 @@ export function makeTextures() {
 }
 
 // ---------------------------------------------------------------- wardrobe
+
+/** Every figure has its own clothes, painted by dress(). */
+export const makeClothes = () => ({ hatMap: canvas(1024, 1024, () => {}), brimMap: canvas(1024, 256, () => {}), clothMap: canvas(512, 512, () => {}) });
 
 /** hat, shirt, gold/accent, scarf, boots, belt */
 const COLOURS = [

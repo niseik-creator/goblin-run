@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { surface, arcUV, curve, chainSkin, sculpt, smin, ellipsoid, capsule, clamp, lerp, smooth } from './geo.js';
-import { makeTextures, dress, FIRST } from './textures.js';
+import { makeTextures, makeClothes, dress, FIRST } from './textures.js';
 import FIG from './figure.json';
+import { FIGURES } from './figures.js';
 
 // Measurements of body and motion, fitted against the reference material by tools/fit.mjs
-const G = FIG.shape, Q = FIG.idle, R = FIG.run;
-export { FIG };
+let G = FIG.shape, F = FIGURES[0]; // measurements of the figure being built
+const Q = FIG.idle, R = FIG.run;
+export { FIG, FIGURES };
 
 /*
  * The goblin wizard, measured from the reference recording (400 px = 1 unit, about 2.36 units tall).
@@ -14,8 +16,8 @@ export { FIG };
 const TAU = Math.PI * 2, D = Math.PI / 180;
 const { sin, cos, PI, sqrt, pow, abs, sign } = Math;
 
-function materials() {
-  const T = once('textures', makeTextures);
+function materials(skin) {
+  const T = { ...once('textures', makeTextures), ...makeClothes() };
   const m = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .78, metalness: 0, ...o });
   const M = {
     hat: m(0x6628a4, { bumpMap: T.feltBump, bumpScale: 2, roughness: .8 }),
@@ -27,13 +29,13 @@ function materials() {
     boot: m(0x4b2924, { roughness: .55 }),
     sole: m(0x7d4122, { roughness: .65 }),
     face: m(0x070707, { roughness: 1 }),
-    eye: new THREE.MeshBasicMaterial({ color: 0xffe36b }),
+    eye: new THREE.MeshBasicMaterial({ color: F.eyes.c }),
   };
   const plain = new Map(), rich = new Map([
     [M.hat, { map: T.hatMap, color: 0xffffff }],
     [M.brim, { map: T.brimMap, color: 0xffffff, bumpMap: T.weaveBump, bumpScale: .6 }],
     [M.cloth, { map: T.clothMap, color: 0xffffff, bumpMap: T.weaveBump, bumpScale: 1 }],
-    [M.skin, { map: T.skinMap, color: 0x2fc4f4 }],
+    [M.skin, { map: T.skinMap, color: skin }],
     [M.scarf, { map: T.scarfMap, color: FIRST.scarf }],
     [M.leather, { map: T.leatherMap, color: FIRST.belt, bumpMap: T.leatherMap, bumpScale: 2 }],
     [M.boot, { map: T.leatherMap, color: FIRST.boot, bumpMap: T.leatherMap, bumpScale: 2 }],
@@ -53,7 +55,7 @@ function materials() {
 
 // ---------------------------------------------------------------- geometry
 
-const HAT = curve(FIG.hat);
+const HATS = new Map(), HAT = (s) => { let c = HATS.get(F); if (!c) HATS.set(F, c = curve(F.hat || FIG.hat)); return c(s); };
 const hatSkew = curve([[0, 0], [.16, 0], [.30, .012], [.42, .026], [.62, .024], [1, .05]]); // the crown leans a little to its left
 function hatGeometry() {
   const e = 1e-3;
@@ -62,7 +64,7 @@ function hatGeometry() {
     let ty = a[0] - b[0], tz = a[1] - b[1]; const l = Math.hypot(ty, tz) || 1; ty /= l; tz /= l;
     const c = clamp((v - .94) / .06), r = r0 * sqrt(Math.max(0, 1 - c * c)) + 1e-4, push = c * r0;
     const th = u * TAU, x = sin(th) * r, n = cos(th) * r;
-    return [x + hatSkew(s)[0], y + ty * push + n * -tz, z + tz * push + n * ty];
+    return [x + (F.cap === 'wizard' ? hatSkew(s)[0] : 0), y + ty * push + n * -tz, z + tz * push + n * ty];
   });
 }
 const min1 = (x) => Math.min(1, x);
@@ -99,6 +101,8 @@ function scarfGeometry() {
   });
 }
 
+/** Gives the shirt and the belt the figure's own waist, belly and length. */
+const form = ([x, y, z]) => { if (!F.girth) return [x, y, z]; const [w, d, f] = F.girth(y); return [x * w, y < .815 ? .815 + (y - .815) * F.skirt : .815 + (y - .815) * (1 + F.up / .4), z * d + f]; };
 const TUNIC = curve(FIG.tunic);
 function tunicGeometry() {
   return surface(64, 40, (u, v) => {
@@ -111,13 +115,13 @@ function tunicGeometry() {
     y += k * .012 * sin(th * 5 + .6);
     const fold = 1 + smooth(.72, 1, s) * .022 * sin(th * 5 + 1);
     const back = 1 + .13 * Math.max(0, -cos(th)) * smooth(.6, 1, s); // the hem flares out at the back
-    return [sin(th) * rx * fold, y, cos(th) * rz * fold * back];
+    return form([sin(th) * rx * fold, y, cos(th) * rz * fold * back]);
   });
 }
 function beltGeometry() {
   return surface(56, 12, (u, v) => {
     const th = u * TAU, a = v * TAU, cy = sign(sin(a)) * pow(abs(sin(a)), .6), cx = sign(cos(a)) * pow(abs(cos(a)), .6);
-    return [sin(th) * (G.beltX + cx * .021 - cy * .006), .815 + cy * G.beltH, cos(th) * (G.beltZ + cx * .021 - cy * .006)];
+    return form([sin(th) * (G.beltX + cx * .021 - cy * .006), .815 + cy * G.beltH, cos(th) * (G.beltZ + cx * .021 - cy * .006)]);
   });
 }
 
@@ -126,19 +130,21 @@ function sleeveGeometry() {
   return surface(28, 18, (u, v) => {
     const th = u * TAU, out = v < .72, s = out ? v / .72 : 1 - (v - .72) / .28 * .75;
     const r = SLEEVE(s)[0] - (out ? 0 : .02);
-    return [sin(th) * r, .07 - s * G.sleeveL + (s > .98 && !out ? -.004 : 0), cos(th) * r];
+    const [w, l] = F.arm.sleeve;
+    return [sin(th) * r * w, .07 - s * G.sleeveL * l + (s > .98 && !out ? -.004 : 0), cos(th) * r * w];
   });
 }
 
-const UP = () => G.upper, FORE = .20;
+const UP = () => F.arm.upper, FORE = () => F.arm.fore;
+const EARS = { round: [[0, .10], [.15, .135], [.4, .165], [.62, .155], [.8, .115], [.92, .065], [1, .003]], elf: [[0, .05], [.15, .075], [.35, .085], [.6, .06], [.85, .025], [1, .003]] };
 function earGeometry() {
-  const L = G.earL, W = curve(FIG.ear);
+  const L = G.earL, W = curve(EARS[F.ears] || FIG.ear);
   return chainSkin(surface(36, 36, (u, v) => {
     const th = u * TAU, w = W(v)[0], c = cos(th), s = sin(th), t = lerp(G.earT, .030, v) * sqrt(Math.min(1, (1 - v) / .05 + .02));
     let z = s * t;
     if (s > 0) z -= G.earFold * Math.exp(-(((c - .30) / .30) ** 2)) * smooth(0, .16, v) * smooth(.92, .55, v) + t * .30 * smooth(.3, .9, c);
     return [c * w + .035 * sin(v * PI), v * L, z + .035 * c * c * (w / .128) + .05 * v * v];
-  }), (x, y) => smooth(.17, .42, y));
+  }), (x, y) => smooth(.31 * L, .77 * L, y));
 }
 
 // Boot, origin at the ankle, sole at y = -.33
@@ -174,7 +180,7 @@ const cuffGeometry = () => surface(36, 12, (u, v) => {
 const chain = (x, y, z, pts) => { let d = 9; for (let i = 1; i < pts.length; i++) d = Math.min(d, capsule(x, y, z, pts[i - 1], pts[i], pts[i - 1][3], pts[i][3])); return d; };
 /** kind: 0 open hand, 1 fist, 2 fist with the index finger stretched */
 function armGeometry(kind) {
-  const w = UP() + FORE, A = [[0, .02, 0, .060], [0, -.10, 0, .073], [0, -UP(), 0, .083], [0, -w + .03, 0, .086]];
+  const w = UP() + FORE(), k = F.arm.thick, A = [[0, .02, 0, .060 * k], [0, -.10, 0, .073 * k], [0, -UP(), 0, .083 * k], [0, -w + .03, 0, .086 * lerp(1, k, .7)]];
   const open = (x, y, z, d) => {
     d = smin(d, ellipsoid(x - .002, y + .06, z, .080, .105, .086), .04); let f = 9;
     for (const [q, l] of [[.050, .96], [-.004, 1], [-.058, .92]])
@@ -192,8 +198,24 @@ function armGeometry(kind) {
     if (kind === 3) return smin(d, chain(x, y, z, [[-.01, -.02, .070, .046], [-.055, -.075, .125, .040], [-.095, -.135, .165, .034], [-.115, -.185, .185, .028]]), .02); // thumb out as well
     return smin(d, chain(x, y, z, [[-.01, -.02, .078, .044], [-.068, -.06, .114, .038], [-.102, -.11, .090, .031]]), .018);
   };
-  const g = sculpt((x, y, z) => (kind ? fist : open)(x, y + w, z, chain(x, y, z, A)), [-.16, -w - (kind === 1 ? .26 : .42), -.155], [.14, .10, kind === 3 ? .235 : .175], .018);
+  const g = sculpt((x, y, z) => (kind ? fist : open)(x, y + w, z, chain(x, y, z, A)), [-.16 * Math.max(1, k * .8), -w - (kind === 1 ? .26 : .42), -.155], [.14, .10, kind === 3 ? .235 : .175], .018);
   return chainSkin(g, (x, y) => smooth(-UP() + .09, -UP() - .09, y) + smooth(-w + .075, -w - .055, y));
+}
+
+/** Pale gills under the mushroom cap, from the head out to the rim. */
+const gillGeometry = () => { const [y0, , r1] = HAT(0); return surface(144, 10, (u, v) => { const th = u * TAU, r = lerp(.26, r1 + .012, v), rib = (u * 144 % 2 < 1 ? .012 : -.012) * sin(v * PI); return [sin(th) * r, y0 + .035 + .10 * (1 - v) + rib - .035 * v * v, cos(th) * r]; }); };
+/** Rolled-up knitted edge of the woolly hat. */
+const cuffRoll = () => surface(96, 24, (u, v) => { const th = u * TAU, a = v * TAU, ca = sign(cos(a)) * pow(abs(cos(a)), .6), sa = sign(sin(a)) * pow(abs(sin(a)), .6); return [sin(th) * (.358 + ca * .05), .205 + sa * .072, cos(th) * (.358 + ca * .05)]; });
+const pompom = () => { const g = new THREE.IcosahedronGeometry(.135, 5), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + .085 * sin(x * 74 + y * 31) * sin(y * 69 + z * 37) * sin(z * 71 + x * 29) + .05 * sin(x * 38) * sin(y * 41) * sin(z * 36); p.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); return g; };
+const noseGeometry = (kind) => kind === 'long'
+  ? surface(24, 24, (u, v) => { const th = u * TAU, r = (.058 - .026 * v + .016 * Math.exp(-(((v - .9) / .12) ** 2))) * sqrt(Math.max(0, 1 - pow(v, 9))) + 1e-4; return [sin(th) * r, .03 - .10 * v * v + cos(th) * r, .27 + .40 * v]; })
+  : new THREE.SphereGeometry(.088, 24, 18).scale(1.12, .92, .85).translate(0, -.028, .365);
+/** One side of the wings: a large upper and a small lower leaf, paler towards the edge. */
+function wingGeometry() {
+  const leaf = (len, wide, angle, drop) => surface(28, 16, (u, v) => { const t = u * TAU, r = v, a = angle, x0 = (cos(t) * .5 * r + .5) * len, y0 = sin(t) * r * wide * (.55 + .45 * cos(t - .5)), c = cos(a), n = sin(a); return [x0 * c - y0 * n, drop + x0 * n + y0 * c, -.05 * x0 * x0 + (.006 * (1 - r))]; });
+  const parts = [leaf(1.08, .24, .20, .0), leaf(.74, .20, -.55, -.08)], pos = [], col = [], idx = [], nor = []; let base = 0;
+  for (const g of parts) { const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(0, 0, -1); const e = pow(uv.getY(i), 2.2), vein = .12 * pow(abs(sin(uv.getX(i) * PI * 7)), 12) * uv.getY(i); col.push(lerp(.72, .10, e) + vein, lerp(.95, .72, e) + vein, lerp(.92, .74, e)); } for (const k of g.index.array) idx.push(k + base); base += p.count; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); return g;
 }
 
 // ---------------------------------------------------------------- animation, traced frame by frame
@@ -212,7 +234,7 @@ export const FOOTFALLS = [4 / CYCLE, 4 / CYCLE + .5];
 
 const legAt = (ph) => LEG((((ph % 1) + 1) % 1) * CYCLE);
 /** Ankle height that puts the lowest point of a pitched boot `lift` above the ground. */
-const ankleY = (deg, lift) => {
+const ankleY = (deg, lift, G) => {
   const a = deg * D; let lo = 9;
   for (const [y, z] of [[SOLE_Y, -.19], [SOLE_Y, .30], [-.30, .365], [-.29, -.235], [-.2, .35]]) lo = Math.min(lo, y * G.bootH * cos(a) + z * G.bootL * sin(a));
   return lift - lo;
@@ -356,9 +378,10 @@ export const DANCE = {
 };
 
 export class Goblin extends THREE.Group {
-  constructor(mats) {
-    super();
-    const M = this.mats = mats || materials();
+  /** `figure`: one of FIGURES */
+  constructor(figure = FIGURES[0]) {
+    super(); F = this.figure = figure; G = this.shape = { ...FIG.shape, ...F.shape };
+    const M = this.mats = materials(F.skin);
     const node = (parent, x = 0, y = 0, z = 0) => { const o = new THREE.Bone(); o.position.set(x, y, z); parent.add(o); return o; };
     const mesh = (geo, mat, parent, cast = true) => { const o = new THREE.Mesh(geo, mat); o.castShadow = cast; o.receiveShadow = true; parent.add(o); return o; };
     this.skins = [];
@@ -374,25 +397,28 @@ export class Goblin extends THREE.Group {
     // geometry in the hips' space; the skirt follows the hips and the shirt the chest
     skinned(chainSkin(inv(tunicGeometry()), (x, y) => smooth(-.1, .14, y)), M.cloth, hips, [hips, chest]);
     skinned(chainSkin(inv(beltGeometry()), () => .42), M.leather, hips, [hips, chest]);
-    this.scarf = node(chest, 0, .4, 0);
+    this.scarf = node(chest, 0, .4 + F.up, 0);
     mesh(arcUV(scarfGeometry(), 96).translate(0, -1.215, 0), M.scarf, this.scarf);
 
     // head, hat and ears
-    const head = this.head = node(chest, 0, G.headY, 0);
+    const head = this.head = node(chest, 0, G.headY + F.up, 0);
     const skull = new THREE.SphereGeometry(.335, 48, 32), sp = skull.attributes.position;
     for (let i = 0; i < sp.count; i++) if (sp.getY(i) < 0) sp.setY(i, sp.getY(i) * .5); // flat below, hidden by the scarf
     mesh(skull.translate(0, .03, 0), M.face, head);
     this.eyes = new THREE.Group(); head.add(this.eyes); this.eyes.visible = false;
-    for (const s of [-1, 1]) { const e = mesh(new THREE.SphereGeometry(.036, 16, 12).scale(1, 1.3, .5), M.eye, this.eyes, false); e.position.set(s * .1, .02, .318); e.rotation.y = s * .33; e.receiveShadow = false; }
+    const E = F.eyes; for (const s of [-1, 1]) { const e = mesh(new THREE.SphereGeometry(.036, 16, 12).scale(E.k[0], E.k[1], .5), M.eye, this.eyes, false); e.position.set(s * E.x, E.y, .318); e.rotation.y = s * .33; e.receiveShadow = false; }
+    if (F.nose) mesh(noseGeometry(F.nose), M.skin, head);
     // Laughing eyes for the party: two little arches
     this.smile = new THREE.Group(); head.add(this.smile); this.smile.visible = false; const glad = new THREE.MeshBasicMaterial({ color: 0xffffff });
     for (const s of [-1, 1]) { const e = mesh(new THREE.TorusGeometry(.052, .0135, 8, 16, PI * .86).rotateZ(PI * .07).scale(1, .85, 1), glad, this.smile, false); e.position.set(s * .108, .0, .318); e.rotation.set(-.05, s * .33, -s * .12); e.receiveShadow = false; }
-    mesh(arcUV(brimGeometry(), 72), M.brim, head);
-    mesh(bandGeometry(), M.leather, head);
+    if (F.cap === 'wizard') { mesh(arcUV(brimGeometry(), 72), M.brim, head); mesh(bandGeometry(), M.leather, head); }
+    if (F.cap === 'mushroom') mesh(gillGeometry(), new THREE.MeshStandardMaterial({ color: 0xffe9d2, roughness: .9, side: THREE.DoubleSide, emissive: 0xffc9b0, emissiveIntensity: .16 }), head);
+    if (F.cap === 'beanie') mesh(arcUV(cuffRoll(), 96), M.scarf, head);
     const joints = [0, .36, .58, .78].map((s) => HAT(s)); let prev = head, pp = [0, 0];
     this.hat = joints.map(([y, z]) => { prev = node(prev, 0, y - pp[0], z - pp[1]); pp = [y, z]; return prev; });
     const hg = hatGeometry(), uv = hg.attributes.uv;
-    skinned(chainSkin(hg, (x, y, z, i) => { const s = uv.getY(i) / .94; return smooth(.2, .45, s) + smooth(.45, .66, s) + smooth(.66, .9, s); }), M.hat, head, this.hat);
+    skinned(chainSkin(hg, (x, y, z, i) => { const s = uv.getY(i) / .94; return F.cap === 'mushroom' ? 0 : smooth(.2, .45, s) + smooth(.45, .66, s) + smooth(.66, .9, s); }), M.hat, head, this.hat);
+    if (F.cap === 'beanie') { const [y, z] = HAT(1), [y3, z3] = HAT(.78); mesh(pompom(), M.scarf, this.hat[3]).position.set(0, y - y3 + .085, z - z3); }
 
     this.ears = [-1, 1].map((s) => {
       const root = new THREE.Group(); root.position.set(s * G.earX, G.earY, 0); root.scale.x = s; head.add(root);
@@ -401,21 +427,26 @@ export class Goblin extends THREE.Group {
     });
 
     // arms
-    const openG = once(`open${G.upper}`, () => armGeometry(0)), fistG = once(`fist${G.upper}`, () => armGeometry(1)), pointG = once(`point${G.upper}`, () => armGeometry(2)), pairG = once(`pair${G.upper}`, () => armGeometry(3)), sleeveG = sleeveGeometry();
+    const openG = once(`open${F.id}`, () => armGeometry(0)), fistG = once(`fist${F.id}`, () => armGeometry(1)), pointG = once(`point${F.id}`, () => armGeometry(2)), pairG = once(`pair${F.id}`, () => armGeometry(3)), sleeveG = sleeveGeometry();
     this.arms = [-1, 1].map((s) => {
-      const root = new THREE.Group(); root.position.set(s * G.shX, G.shY, 0); root.scale.x = s; chest.add(root);
-      const a = node(root), b = node(a, 0, -UP(), 0), h = node(b, 0, -FORE, 0);
+      const root = new THREE.Group(); root.position.set(s * G.shX, G.shY + F.up, 0); root.scale.x = s; chest.add(root);
+      const a = node(root), b = node(a, 0, -UP(), 0), h = node(b, 0, -FORE(), 0);
       mesh(sleeveG, M.cloth, a);
       return { a, b, h, open: skinned(openG, M.skin, a, [a, b, h]), fist: skinned(fistG, M.skin, a, [a, b, h]), point: skinned(pointG, M.skin, a, [a, b, h]), pair: skinned(pairG, M.skin, a, [a, b, h]), s };
     });
 
     // legs
-    const legG = new THREE.CylinderGeometry(G.legR, .088, 1, 24, 1).translate(0, -.5, 0), bootG = once('boot', bootGeometry), soleG = soleGeometry(), cuffG = cuffGeometry();
+    const legG = new THREE.CylinderGeometry(G.legR * F.leg, .088 * F.leg, 1, 24, 1).translate(0, -.5, 0), bootG = once('boot', bootGeometry), soleG = soleGeometry(), cuffG = cuffGeometry();
     this.legs = [-1, 1].map((s) => {
       const leg = mesh(legG, M.skin, this), foot = new THREE.Group(); this.add(foot);
       mesh(bootG, M.boot, foot); mesh(cuffG, M.boot, foot); mesh(soleG, M.sole, foot);
       return { leg, foot, s };
     });
+
+    if (F.wings) {
+      const g = wingGeometry(), m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .5, emissive: 0x7fe8e0, emissiveIntensity: .38 });
+      this.wings = [-1, 1].map((s) => { const w = new THREE.Group(); w.position.set(s * .05, .24 + F.up, -.215); w.scale.x = s; chest.add(w); const o = mesh(g, m, w); o.receiveShadow = false; return w; });
+    }
 
     this.apply(idlePose(0)); this.updateMatrixWorld(true);
     // Bind in a neutral position
@@ -447,7 +478,7 @@ export class Goblin extends THREE.Group {
     this.run += (smooth(0, .55, speed) - this.run) * (1 - Math.exp(-dt * 17));
     this.air += ((airborne ? 1 : 0) - this.air) * (1 - Math.exp(-dt * 16));
     if (this.run < .02 && speed < .02) this.phase = .22; // first step starts from a passing pose
-    this.phase = (this.phase + dt / RUN_CYCLE_SECONDS * lerp(.62, 1, clamp(speed)) * (airborne ? .35 : 1)) % 1;
+    this.phase = (this.phase + dt / RUN_CYCLE_SECONDS * lerp(.62, 1, clamp(speed)) * (airborne ? .35 : 1) / this.figure.gait) % 1; // longer legs, slower steps
     // Arms sink slowly from the open landing pose when he stands still
     const ease = (r) => 1 - Math.exp(-dt * r);
     this.arms01 = airborne ? this.air : this.arms01 * Math.exp(-dt * lerp(6.5, 14, this.run));
@@ -478,24 +509,25 @@ export class Goblin extends THREE.Group {
   freeze(phase) { this.phase = phase; this.apply(phase < 0 ? idlePose(0) : runPose(phase)); }
 
   apply(p) {
-    const rot = (o, x, y, z, ord = 'YXZ') => o.rotation.set(x * D, y * D, z * D, ord);
-    this.body.position.set(p.sway, p.bob, p.lean);
+    const F = this.figure, G = this.shape, rot = (o, x, y, z, ord = 'YXZ') => o.rotation.set(x * D, y * D, z * D, ord);
+    this.body.position.set(p.sway, p.bob + F.rise, p.lean);
     const swing = this.swing || [0, 0, 0]; rot(this.hips, p.hipPitch, p.hipYaw + swing[1], swing[2]); this.hips.position.x = swing[0];
     rot(this.chest, p.pitch, p.yaw, p.roll);
     rot(this.scarf, p.headPitch * .5, p.headYaw * .5, p.headRoll * .35);
     rot(this.head, p.headPitch, p.headYaw, p.headRoll);
     // Breathing: the chest swells, everything attached to it keeps its size and is only carried along
     const bx = 1 + .035 * p.breath, by = 1 + .016 * p.breath, bz = 1 + .055 * p.breath;
-    this.chest.scale.set(bx, by, bz); this.head.scale.set(1 / bx, 1 / by, 1 / bz); this.scarf.scale.set(1 / bx, 1 / by, 1 / bz);
+    this.chest.scale.set(bx, by, bz); this.head.scale.set(F.head / bx, F.head / by, F.head / bz); this.scarf.scale.set(F.scarf / bx, 1 / by, F.scarf / bz);
+    if (this.wings) { const t = this.time, air = this.air || 0, a = lerp(16 + 13 * sin(t * 3.1), 10 + 38 * sin(t * 34), air); for (const w of this.wings) w.rotation.set(0, sign(w.scale.x) * a * D, 0); }
     for (const A of this.arms) A.a.parent.scale.set(A.s / bx, 1 / by, 1 / bz);
     this.hat.forEach((h, i) => i && rot(h, p.hat * i * .5, p.hatSide * i * .5, 0));
     for (const e of this.ears) {
-      e.a.rotation.set(p.earFwd * D, G.earYaw * D, (p.earUp - 90) * D, 'YXZ');
+      e.a.rotation.set(p.earFwd * D, G.earYaw * D, (p.earUp + F.droop - 90) * D, 'YXZ');
       e.b.rotation.set(p.earTip * 1.1 * D, 0, -p.earTip * D);
     }
     for (const [i, A] of this.arms.entries()) {
       const [s, o, e, n] = i ? [p.aLs, p.aLo, p.aLe, p.aLi] : [p.aRs, p.aRo, p.aRe, p.aRi];
-      A.a.rotation.set(-s * D, 0, o * D, 'XYZ');
+      A.a.rotation.set(-s * D, 0, (o + F.splay * clamp(1 - o / 90)) * D, 'XYZ');
       A.b.rotation.set(-e * D, (p.twist + (this.fore ? this.fore[i] : 0)) * D, n * D, 'ZXY');
       A.h.rotation.set(0, 0, (p.wrist + (this.fore ? this.fore[i + 2] : 0)) * D);
       const hand = this.hands ? this.hands[i] : p.fist > .45 ? 1 : 0; A.open.visible = hand === 0; A.fist.visible = hand === 1; A.point.visible = hand === 2; A.pair.visible = hand === 3;
@@ -503,9 +535,9 @@ export class Goblin extends THREE.Group {
     const v = this._v ||= new THREE.Vector3(), q = new THREE.Vector3(0, -1, 0);
     for (const [i, L] of this.legs.entries()) {
       const [x, z, pitch, lift] = i ? [p.lx, p.lz, p.lp, p.ll] : [p.rx, p.rz, p.rp, p.rl];
-      L.foot.position.set(L.s * x, ankleY(pitch, lift), z - .02);
+      L.foot.position.set(L.s * (x + F.stance), ankleY(pitch, lift, G), z * F.gait - .02);
       L.foot.scale.set(G.bootW, G.bootH, G.bootL); L.foot.rotation.set(-pitch * D, L.s * p.toe * D, 0, 'YXZ');
-      L.leg.position.set(L.s * lerp(.15, x, .35) + swing[0] + p.sway * .8, .70 + p.bob, p.hipZ + z * .12);
+      L.leg.position.set(L.s * (lerp(.15, x, .35) + F.hip) + swing[0] + p.sway * .8, .70 + p.bob + F.rise, p.hipZ + z * F.gait * .12);
       v.set(0, .02, -.045).applyEuler(L.foot.rotation).add(L.foot.position).sub(L.leg.position);
       L.leg.scale.y = v.length(); L.leg.quaternion.setFromUnitVectors(q, v.normalize());
     }

@@ -5,11 +5,11 @@ import magicUrl from './assets/magic.mp3';
 /** Music (a recording of sampled instruments, see tools/music.py), soft birdsong and classic platform-game effects. */
 const rand = (a, b) => a + Math.random() * (b - a);
 const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
-const KEY = 'goblin-run-muted', LOOP = 40 * 8 * (60 / 126 / 2);   // 40 bars at 126 bpm
+const LOOP = 40 * 8 * (60 / 126 / 2);   // 40 bars at 126 bpm
 
 export function makeAudio() {
   let ctx = null, master, sfx, music, nature, nextBird = 0, foot = 0, streak = 0, lastGem = 0;
-  let muted = false; try { muted = localStorage.getItem(KEY) === '1'; } catch { /* storage blocked */ }
+  let muted = true; // every visit begins in silence
   const get = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => null), file = get(themeUrl), extra = [get(discoUrl), get(magicUrl)];
   let tune = null, flourish = null, disco = null, begun = 0, at = -1, lastJump = 0, wish = 0, lead = 74;
 
@@ -117,7 +117,7 @@ export function makeAudio() {
     get tune() { return { lead, chord: chord(), fits: TRIAD[chord()].includes(lead % 12) }; },
     get muted() { return muted; },
     setMuted(m) {
-      muted = m; try { localStorage.setItem(KEY, m ? '1' : '0'); } catch { /* storage blocked */ }
+      muted = m;
       if (!m) wake(); if (ctx) master.gain.setTargetAtTime(m ? 0 : .9, ctx.currentTime, .05);
     },
     /** For tests: highest level over ms milliseconds, and the share of the time that is silent. */

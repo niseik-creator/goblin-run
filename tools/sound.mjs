@@ -19,4 +19,5 @@ console.log(await p.evaluate(async () => {
 }));
 await p.screenshot({ path: process.argv[2] + '/snd.png' });
 await p.tap('#snd'); await new Promise((r) => setTimeout(r, 700)); console.log('muted peak', await p.evaluate(() => __g.audio.peak(500)));
-await b.close();
+await Promise.race([b.close(), new Promise((r) => setTimeout(r, 3000))]); // the browser does not always report that it has closed
+process.exit(0);

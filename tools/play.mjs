@@ -48,4 +48,5 @@ console.log('kant', await p.evaluate(() => {
   const at = (x, z, h) => { g.pos.set(x, 0, z); g.vel.set(0, 0, 0); g.heading = h; for (let i = 0; i < 60; i++) g.tick(1); return g.goblin.edge; };
   const o = { front: at(-5.35, 0, -Math.PI / 2), behind: at(-5.35, 0, Math.PI / 2), left: at(-5.35, 0, Math.PI), right: at(-5.35, 0, 0), middle: at(0, 1, 0), bridge: at(0, -9, Math.PI) }; at(-5.35, 0, Math.PI / 2); G.read = () => { G.x = 1; G.y = 0; return G; }; for (let i = 0; i < 80; i++) g.tick(1); o.steppedBack = g.goblin.edge; o.rest = +g.goblin.tip.toFixed(2); return JSON.stringify(o);
 }));
-await b.close();
+await Promise.race([b.close(), new Promise((r) => setTimeout(r, 3000))]); // the browser does not always report that it has closed
+process.exit(0);
