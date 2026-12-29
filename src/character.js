@@ -231,19 +231,19 @@ function wingGeometry(k) {
 function wingMaterial() {
   const W = 1024, H = 512, c = document.createElement('canvas'), q = c.getContext('2d'); c.width = W; c.height = H; q.lineCap = q.lineJoin = 'round';
   for (const k of [0, 1]) {
-    const mid = k ? H * .75 : H * .25, at = ([x, y]) => [(.02 + x * .96) * W, mid - y * .235 * H], line = (pts, w, a) => { q.beginPath(); pts.forEach((p, i) => q[i ? 'lineTo' : 'moveTo'](...at(p))); q.lineWidth = w; q.strokeStyle = `rgba(22,104,122,${a})`; q.stroke(); };
-    const skin = q.createLinearGradient(0, 0, W, 0); skin.addColorStop(0, 'rgba(120,226,222,.42)'); skin.addColorStop(.35, 'rgba(176,244,240,.22)'); skin.addColorStop(1, 'rgba(206,240,255,.26)'); q.fillStyle = skin; q.fillRect(0, k * H / 2, W, H / 2);
+    const mid = k ? H * .75 : H * .25, at = ([x, y]) => [(.02 + x * .96) * W, mid - y * .235 * H], line = (pts, w, a) => { q.beginPath(); pts.forEach((p, i) => q[i ? 'lineTo' : 'moveTo'](...at(p))); q.lineWidth = w; q.strokeStyle = `rgba(10,84,112,${a})`; q.stroke(); };
+    const skin = q.createLinearGradient(0, 0, W, 0); skin.addColorStop(0, 'rgba(110,240,230,.78)'); skin.addColorStop(.35, 'rgba(176,255,246,.60)'); skin.addColorStop(1, 'rgba(222,250,255,.66)'); q.fillStyle = skin; q.fillRect(0, k * H / 2, W, H / 2);
     // Long veins fan out from the root to the edge; short ones between them make the cells
     const ends = [1.75, 1.05, .55, .12, -.38, -1.0, -1.8], veins = ends.map((t) => { const [x, y] = leafAt(t, 1); return (u) => [x * u, y * (u * .55 + .45 * u * u * (3 - 2 * u)) + .05 * sin(u * PI) * sign(y)]; });
-    for (const v of veins) line(Array.from({ length: 25 }, (_, i) => v(i / 24)), 5, .85);
-    for (let i = 0; i < veins.length - 1; i++) for (let n = 0; n < 5; n++) { const u = .30 + n * .145 + (i % 2) * .07, a = veins[i](u), b = veins[i + 1](Math.min(.97, u + .03 * (n % 2 ? 1 : -1))); line([a, [(a[0] + b[0]) / 2 + .012, (a[1] + b[1]) / 2], b], 3, .68); }
-    line(Array.from({ length: 81 }, (_, i) => leafAt(i / 80 * TAU, .985)), 7, .8); line(Array.from({ length: 31 }, (_, i) => leafAt(.35 + i / 30 * 2.6, .97)), 13, .9);
+    for (const v of veins) line(Array.from({ length: 25 }, (_, i) => v(i / 24)), 7, .95);
+    for (let i = 0; i < veins.length - 1; i++) for (let n = 0; n < 5; n++) { const u = .30 + n * .145 + (i % 2) * .07, a = veins[i](u), b = veins[i + 1](Math.min(.97, u + .03 * (n % 2 ? 1 : -1))); line([a, [(a[0] + b[0]) / 2 + .012, (a[1] + b[1]) / 2], b], 4.5, .85); }
+    line(Array.from({ length: 81 }, (_, i) => leafAt(i / 80 * TAU, .98)), 10, .95); line(Array.from({ length: 31 }, (_, i) => leafAt(.35 + i / 30 * 2.6, .965)), 17, .97);
   }
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  const m = new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, roughness: .35, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .22 });
+  const m = new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, roughness: .35, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .55 });
   m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>
     { float f = 1. - abs(dot(normalize(vNormal), normalize(vViewPosition))); vec3 film = .5 + .5 * cos(6.2832 * (vMapUv.x * 1.1 + vMapUv.y * 1.6 + f * 1.4 + vec3(0., .33, .67)));
-      gl_FragColor.rgb = mix(gl_FragColor.rgb, film, .30 * (1. - smoothstep(.45, .8, diffuseColor.a))); gl_FragColor.a = min(1., gl_FragColor.a + .10 * f); }`); };
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, film, .30 * (1. - smoothstep(.8, .95, diffuseColor.a))); gl_FragColor.a = min(1., gl_FragColor.a + .10 * f); }`); };
   return m;
 }
 
