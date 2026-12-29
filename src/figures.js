@@ -1,5 +1,5 @@
 // The three figures. The first one is who a new player starts as. They share skeleton, movements and wardrobe; what differs is proportions, headgear, ears, nose and skin.
-// `own`: shapes and materials of his own, see bolle.js. `keeps`: he always wears the clothes he has; there is no button for new ones.
+// `own`: shapes and materials of his own, see bolle.js. `keeps`: he always wears the clothes he has; there is no button for new ones. `stays`: she keeps them on when the course begins, but the button works.
 // `tuck`: runs and jumps in his own way (see STRIDE and LEAP). `pace`: top speed. `roof` is the underside of a wide hat [height in the head, radius]: hands stay below it.
 // Lengths are added to the goblin's own measurements (figure.json), `girth` is [width, depth, forward] at a height of the shirt.
 import { curve } from './geo.js';
@@ -11,7 +11,7 @@ const make = (o) => ({ ...BASE, ...o });
 export const FIGURES = [
   make({
     // `wide`: how far the hat reaches, for the magic round it. `give`: how far the thighs may push the cloth. `nod`, `wrist`: added to the angle of head and hands in every pose.
-    id: 'flora', name: 'Flora', line: 'Svampefeen', own: true, rise: .05, up: .11, skirt: 1.55, head: 1, scarf: 1, hip: -.018, stance: -.006, leg: 1.08, gait: 1, splay: -30, nod: 15, wrist: 18, wide: .44, give: .10,
+    id: 'flora', name: 'Flora', line: 'Svampefeen', own: true, stays: true, rise: .05, up: .11, skirt: 1.55, head: 1, scarf: 1, hip: -.018, stance: -.006, leg: 1.08, gait: 1, splay: -30, nod: 15, wrist: 18, wide: .44, give: .10,
     arm: { upper: .235, fore: .195, thick: .92, hand: .86, sleeve: [1, 1] }, cap: 'beanie', skin: 0xcc845a, eyes: { x: .117, y: .032, k: [1, 1], c: 0xfff3b0 },
     shape: { headY: .725, shX: .235, shY: .285, earL: .345, earX: .362, earY: .037, earZ: -.075, earYaw: 0, bootW: .90, bootH: .89, bootL: .74 }, droop: 0,
     outfit: look('#3b41a8', '#4a50c0', '#ffe478', '#ff8cc8', '#353a78', '#dcaa46', 'zigzag', 'dots'), // blue with yellow dots and pink wool, chosen by the user from the wardrobe

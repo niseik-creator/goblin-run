@@ -128,10 +128,10 @@ const cast = makeCast(worlds.studio.group, goblin.figure, (f) => { const g = new
   audio.play('swirl'); audio.play('glint'); navigator.vibrate?.(20); return old;
 });
 const fillCast = () => cast.fill(() => mode === 'studio' && !loading);
-// Every time he enters the course he runs through some outfits, and magic flies up to the button that does it. He keeps the last one.
+// Every time he enters the course he runs through some outfits (not Flora, who `stays` as she is), and magic flies up to the button that does it. He keeps the last one.
 let tour = 0;
 function intro() {
-  clearTimeout(tour); tour = 0; if (goblin.figure.keeps) return;
+  clearTimeout(tour); tour = 0; if (goblin.figure.keeps || goblin.figure.stays) return;
   const n = 6, change = (i) => {
     if (mode !== 'course' || disco >= 0 || won) { tour = 0; return; }
     wear(randomOutfit()); audio.play('sparkle'); magic.wind(pos.x, pos.y, pos.z, { turns: 1.2, wide: .75, life: .6, yaw: i * 2 }); if (i % 2 === 0) magic.fire('spark', pos.x, pos.y, pos.z);
