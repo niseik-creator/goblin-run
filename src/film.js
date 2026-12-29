@@ -1,0 +1,30 @@
+// The berries exactly as in the reference videos: cut out frame by frame (tools/berrycut.py), one full turn that loops.
+// All eight share one small film, colours above and mattes below, that the graphics chip lays on cards facing the player.
+import * as THREE from 'three';
+import url from './assets/berries.mp4';
+
+const PX = .00234, W = 320 * PX, H = 380 * PX, UP = 55 * PX; // a window of the film, and how far its middle lies above that of the berry
+export function makeFilm() {
+  const v = document.createElement('video'); v.muted = v.defaultMuted = v.loop = v.playsInline = true; v.preload = 'auto'; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.setAttribute('aria-hidden', 'true'); v.tabIndex = -1; v.src = url;
+  v.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1'; document.body.append(v);
+  const map = new THREE.VideoTexture(v); map.colorSpace = THREE.NoColorSpace; map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter;
+  let wanted = true, asked = false; const play = () => { if (!wanted || asked || !v.paused || document.hidden) return; asked = true; v.play().catch(() => {}).finally(() => { asked = false; }); };
+  // A phone that saves power only starts films at a touch
+  for (const e of ['pointerup', 'touchend', 'click']) addEventListener(e, play, { capture: true, passive: true }); document.addEventListener('visibilitychange', () => (document.hidden ? v.pause() : play())); play();
+  const card = new THREE.PlaneGeometry(W, H).translate(0, UP, 0); card.boundingSphere = new THREE.Sphere(new THREE.Vector3(), .75); let next = 0;
+  return {
+    video: v,
+    /** Casts the shadow only. */
+    ghost: new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }),
+    ready: new Promise((ok) => { if (v.readyState >= 2) ok(); else for (const e of ['loadeddata', 'error']) v.addEventListener(e, ok, { once: true }); }),
+    berry(i) {
+      const m = new THREE.Mesh(card, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { map: { value: map }, at: { value: new THREE.Vector2(i % 4 / 4, i < 4 ? .75 : .5) }, lean: { value: 0 } },
+        vertexShader: 'uniform float lean;varying vec2 u;void main(){u=uv;float s=length(modelMatrix[0].xyz),a=sin(lean),b=cos(lean);vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=mat2(b,a,-a,b)*position.xy*s;gl_Position=projectionMatrix*p;}',
+        fragmentShader: 'uniform sampler2D map;uniform vec2 at;varying vec2 u;void main(){vec2 q=at+clamp(u,.006,.994)*.25;float a=smoothstep(.03,.97,texture2D(map,q-vec2(0.,.5)).g);if(a<.01)discard;gl_FragColor=vec4(texture2D(map,q).rgb,a);}' }));
+      m.renderOrder = 2.5; m.visible = false; return m;
+    },
+    /** Every frame in the grey world: keeps it running. Is there a picture? */
+    run() { wanted = true; if (v.paused && performance.now() > next) { next = performance.now() + 1000; play(); } return v.readyState >= 2 && v.videoWidth > 0; },
+    rest() { wanted = false; v.pause(); },
+  };
+}

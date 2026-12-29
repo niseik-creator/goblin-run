@@ -1,11 +1,11 @@
-// The eight berries, built after the two reference videos. Sizes were read off the pictures: PX turns their pixels into the size here.
+// The eight berries as shapes: they throw the shadows, and stand in until the film of the real ones runs (film.js). Built after the two reference videos. Sizes were read off the pictures: PX turns their pixels into the size here.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const PX = .00234, TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, GREEN = 0x7fa650;
 
 /** Felt, sugar, fruit skin, chocolate and gold in one: `surf` = matt, light fuzzy edge, metal, kind (1 sugar glints, 2 blueberry, 3 cocoa dust, 4 chocolate, 5 a bead: only the outline of the whole berry is light). */
-const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
+export const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
 skin.customProgramCacheKey = () => 'fruit';
 skin.onBeforeCompile = (s) => {
   s.vertexShader = 'attribute vec4 surf;varying vec4 vS;varying vec3 vO,vR;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvS=surf;vO=position;vR=normalMatrix*vec3(position.x,position.y*.8,position.z);');

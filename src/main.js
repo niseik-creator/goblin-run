@@ -348,7 +348,7 @@ async function boot() {
   const cover = $('start'), frame = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r, 0); }); }), away = () => { cover.classList.add('out'); setTimeout(() => cover.remove(), 500); };
   if (location.hash === '#bane') { setMode('course'); away(); renderer.setAnimationLoop(loop); return; }
   try {
-    await frame(); while (cast.next()) await frame();
+    await frame(); while (cast.next()) await frame(); await Promise.race([world.berries.film.ready, new Promise((r) => setTimeout(r, 2500))]);
     const seen = []; scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; seen.push(o); } }); world.berries.warm(true); show(0, true); world.berries.warm(false); for (const o of seen) o.frustumCulled = true; await frame(); show(0, true); await frame();
   } catch (e) { console.error(e); }
   last = performance.now(); acc = 0; renderer.setAnimationLoop(loop); away(); toast('Styr med joysticket', 2600);

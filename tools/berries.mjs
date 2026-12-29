@@ -11,6 +11,8 @@ const r = await p.evaluate(async (w) => {
   W.to(null); await wait(1500); o.push({ all: a.layers.length, loud: (await a.peak(2400)).peak, sfx: (await a.peak(2400, 'sfx')).peak, music: (await a.peak(2400, 'music')).peak, alone: o.alone }); g.setMode('course'); await wait(300); o.push({ calm: a.layers.length }); return o;
 }, `(${walk})`);
 for (const q of r.slice(0, 8)) check(`berry ${q.i}: taken on foot, ${q.things.join(' + ')}, its rhythm starts on the beat`, q.took && q.layer && q.off < .001 && q.whole === 0, JSON.stringify(q)); const last = r[8]; check('all together stay below the limit', last.loud < .95 && last.all >= 1, JSON.stringify(last)); check('silent on the course', r[9].calm === 0);
+{ const f = await p.evaluate(async () => { const g = __g, B = g.worlds.studio.berries, v = B.film.video, wait = (ms) => new Promise((r) => setTimeout(r, ms)); while (g.loading || g.state().mode !== 'course') await wait(100); await wait(300); const rest = v.paused; g.setMode('studio'); await wait(900); const a = v.currentTime; await wait(700); return { rest, runs: v.currentTime !== a && !v.paused, size: v.videoWidth + 'x' + v.videoHeight, seen: B.list.filter((b) => b.there).every((b) => b.picture.visible) }; });
+  check('the film of the berries runs in the grey world and rests on the course', f.rest && f.runs && f.seen && f.size === '1024x1216', JSON.stringify(f)); }
 // The magic, in quick time, for every figure
 for (const id of ['gnist', 'stilk', 'bolle', 'flora']) {
   await p.evaluate((i) => localStorage.setItem('goblin-figure', i), id); await p.goto('about:blank'); await p.goto(url); await p.waitForFunction('window.__g', { timeout: 20000 });
