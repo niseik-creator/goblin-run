@@ -45,7 +45,8 @@ const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')
 const shown = {}, write = (id, s) => { if (shown[id] !== s) $(id).textContent = shown[id] = s; };
 function hud() { write('gems', `◆ ${got}/${worlds.course?.gems.length || 0}`); write('clock', fmt(clock)); }
 
-function respawn(at = world.spawn) { pos.copy(at); vel.set(0, 0, 0); grounded = true; carrier = null; squat = 0; stopDisco(); goblin.still(); }
+let sunk = 0, sunk0 = 0; // how far the body still is below (or above) the step he has just taken
+function respawn(at = world.spawn) { sunk = sunk0 = 0; pos.copy(at); vel.set(0, 0, 0); grounded = true; carrier = null; squat = 0; stopDisco(); goblin.still(); }
 function restart() { clock = 0; got = 0; won = playing = false; document.body.classList.remove('won'); for (const g of worlds.course?.gems || []) { g.taken = false; g.mesh.visible = true; } safe.copy(world.spawn); hud(); }
 const PINK = new THREE.Color(0xff9fd6);
 // The disco: taking the flying mushroom starts dance and music, running or jumping ends it
@@ -159,7 +160,7 @@ function brink() {
   for (let d = .05; d < .5; d += .08) { gapAt = d; if (!firm(d, 0)) return 1; if (!firm(-d, 0)) return -1; if (!firm(0, d)) return 2; if (!firm(0, -d)) return -2; } return 0;
 }
 function step(dt) {
-  before.copy(pos); turned = heading;
+  before.copy(pos); turned = heading; sunk0 = sunk; sunk *= Math.exp(-dt * 15);
   world.update(dt, time);
   const inp = controls.read(), yaw = controls.yaw; stun = Math.max(0, stun - dt);
   if (inp.jump) { buffer = .2; inp.jump = false; }
@@ -201,6 +202,7 @@ function step(dt) {
   under = floor;
   if (vel.y <= 0 && pos.y <= floor + reach) { if (!grounded && vel.y < -2.5) audio.play('land', on.snd, Math.min(1, -vel.y / 14));
     if (!grounded && vel.y < -4) { const k = Math.min(1, -vel.y / 9); goblin.land(k); magic.fire('smoke', pos.x, floor, pos.z, k); }
+    if (!flew && carrier && carrier !== on && Math.abs(floor - y0) < .4) sunk += y0 - floor; // a low step: the body follows softly
     pos.y = floor; vel.y = 0; grounded = true; carrier = on; if (!on.dz && over(on, pos.x, pos.z, -.7)) safe.copy(pos); }
   else { grounded = false; carrier = null; }
 
@@ -267,7 +269,7 @@ function cue(c) {
 }
 /** `part`: how far the picture is between the last two steps of the physics; makes the motion even at any frame rate. */
 function show(dt, snap, part = 1) {
-  if (before.distanceToSquared(pos) > 1) at.copy(pos); else at.lerpVectors(before, pos, part);
+  if (before.distanceToSquared(pos) > 1) at.copy(pos); else { at.lerpVectors(before, pos, part); at.y += sunk0 + (sunk - sunk0) * part; }
   const turn = Math.atan2(Math.sin(heading - turned), Math.cos(heading - turned)); facing = heading - turn * (1 - part);
   goblin.position.copy(at); goblin.rotation.y = facing + goblin.turn;
   if (!frozen) {

@@ -17,7 +17,20 @@ export function makeStudio() {
   // A plain box to jump up on: on its edges he loses his balance, just as on the islands
   const B = { x: 2, z: -6.4, top: 1.1, hx: 1.35, hz: 1.35, yaw: .3, h: 1.1, snd: 'stone' }, box = new THREE.Mesh(new RoundedBoxGeometry(B.hx * 2, B.h, B.hz * 2, 4, .07), std(0xa7a09e));
   box.position.set(B.x, B.h / 2, B.z); box.rotation.y = B.yaw; box.castShadow = box.receiveShadow = true; g.add(box); solids.push(B);
-  return { group: g, slab: s.material, solids, bound: 11.6, spawn: new THREE.Vector3(0, 0, 0), update() {} };
+  // Levels to try out how the figures walk over things, all in the heights of the course
+  const grey = [0xa7a09e, 0x9a9392, 0xb4adaa].map((c) => std(c)), show = (geo, m, x, y, z, yaw = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = yaw; o.castShadow = o.receiveShadow = true; g.add(o); };
+  // Stairs up to the box
+  const c = Math.cos(B.yaw), n = Math.sin(B.yaw); [.85, .57, .29].forEach((top, i) => {
+    const u = -(B.hx + .45 + i * .9), s = { x: B.x + u * c, z: B.z - u * n, top, hx: .45, hz: 1.1, yaw: B.yaw, h: top, snd: 'stone' }; solids.push(s); show(new RoundedBoxGeometry(.9, top, 2.2, 3, .045), grey[i % 2 ? 0 : 1], s.x, top / 2, s.z, B.yaw);
+  });
+  // Soft cushions, shaped and spaced like the jelly friends
+  const dome = new THREE.LatheGeometry(Array.from({ length: 25 }, (_, i) => { const a = i / 24 * Math.PI / 2, r = Math.cos(a) ** .7; return new THREE.Vector2(.525 * r, .32 * Math.max(0, 1 - r ** 6) ** .35); }), 36), jellies = [];
+  for (let i = 0; i < 5; i++) { const x = 5.4 + i * 1.2, z = -5.6 + Math.sin(i / 4 * Math.PI) * -.5; show(dome, grey[i % 3], x, 0, z); solids.push({ x, z, r: .52, top: .32, h: .32, snd: 'grass' }); jellies.push({ x, z, ground: 0, body: { scale: { y: 1 } } }); }
+  // Round cakes with the gaps and heights of the macarons
+  [[-4.2, -4.4, .25, 1.6], [-7.0, -6.9, .5, 1.6], [-9.9, -8.7, .8, 1.55]].forEach(([x, z, top, r], i) => {
+    const e = .07, edge = Array.from({ length: 7 }, (_, k) => { const a = k / 6 * Math.PI / 2; return new THREE.Vector2(r - e + Math.cos(a) * e, top - e + Math.sin(a) * e); }); show(new THREE.LatheGeometry([new THREE.Vector2(r, 0), ...edge, new THREE.Vector2(0, top)], 56), grey[i], x, 0, z); solids.push({ x, z, r, top, h: top, snd: 'stone' });
+  });
+  return { group: g, slab: s.material, solids, jellies, bound: 11.6, spawn: new THREE.Vector3(0, 0, 0), update() {} };
 }
 
 /** Obstacle course through a candy valley. All islands double as colliders.
