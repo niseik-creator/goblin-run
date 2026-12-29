@@ -109,7 +109,7 @@ function intro() {
     wear(randomOutfit()); audio.play('sparkle'); magic.wind(pos.x, pos.y, pos.z, { turns: 1.2, wide: .75, life: .6, yaw: i * 2 }); if (i % 2 === 0) magic.fire('spark', pos.x, pos.y, pos.z);
     if (i < n) tour = setTimeout(change, 210 + i * 45, i + 1); else { tour = 0; fly(); }
   };
-  tour = setTimeout(change, 900, 0);
+  change(0); // at once, while the loading screen fades away
 }
 /** Sparks from the goblin to the outfit button. */
 function fly() {
