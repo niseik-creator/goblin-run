@@ -4,6 +4,7 @@ import { makeStudio, makeCourse, FOG } from './world.js';
 import { makeControls } from './controls.js';
 import { makeAudio } from './audio.js';
 import { makeMagic } from './magic.js';
+import './steady.js';
 import { makeTrail } from './trail.js';
 import { FIRST, randomOutfit } from './textures.js';
 import { makeGlow } from './glow.js';
@@ -27,7 +28,7 @@ const gradient = (stops) => {
 
 renderer.shadowMap.autoUpdate = false;
 // Levels for slower devices: sharpness, share of the grass, shadows for every n-th picture, glow
-const LEVELS = [{ size: 2, grass: 1, shadow: 1, glow: true }, { size: 1.6, grass: .75, shadow: 2, glow: true }, { size: 1.3, grass: .5, shadow: 2, glow: true }, { size: 1.05, grass: .3, shadow: 3, glow: false }];
+const LEVELS = [{ size: 2, grass: 1, shadow: 1, glow: true }, { size: 1.6, grass: .75, shadow: 1, glow: true }, { size: 1.3, grass: .5, shadow: 1, glow: true }, { size: 1.05, grass: .3, shadow: 1, glow: false }];
 const glow = makeGlow(renderer); let drawn = {}, quality = 0;
 const level = (n) => { quality = n; renderer.setPixelRatio(Math.min(devicePixelRatio, LEVELS[n].size)); resize(); };
 let goblin = new Goblin(remembered()); scene.add(goblin); // the chosen figure
@@ -341,7 +342,7 @@ function loop(now) {
 renderer.setAnimationLoop(loop); setTimeout(fillCast, 250); if (location.hash === '#bane') setMode('course');
 
 if (import.meta.env.DEV || location.search.includes('debug')) window.__g = {
-  THREE, trail, get goblin() { return goblin; }, cast, audio, camera, pos, vel, controls, renderer, scene, get drawn() { return { ...drawn, quality }; }, worlds, setMode, wear, get loading() { return !!loading; }, brink, get heading() { return heading; }, set heading(v) { heading = v; }, state: () => ({ disco: disco >= 0, got, won, grounded, clock, mode, y: pos.y }),
+  THREE, trail, level, get goblin() { return goblin; }, cast, audio, camera, pos, vel, controls, renderer, scene, get drawn() { return { ...drawn, quality }; }, worlds, setMode, wear, get loading() { return !!loading; }, brink, get heading() { return heading; }, set heading(v) { heading = v; }, state: () => ({ disco: disco >= 0, got, won, grounded, clock, mode, y: pos.y }),
   stop() { renderer.setAnimationLoop(null); }, tick(n) { for (let i = 0; i < n; i++) { time += H; step(H); } show(n * H); },
   shot(phase, h) { renderer.setAnimationLoop(null); frozen = true; heading = h; goblin.freeze(phase); show(0, true); },
 };
