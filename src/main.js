@@ -83,12 +83,12 @@ async function loadCourse() {
     prime(true); show(0, true); prime(false); for (const o of seen) o.frustumCulled = true; await frame(); choose(); await frame(); await frame(); await loader.finish();
   } catch (e) { console.error(e); worlds.course = null; enter('studio'); toast('Banen kunne ikke åbnes. Prøv igen.', 4000); loader.fail(); return; }
   last = performance.now(); acc = 0; loader.close(); setTimeout(worlds.course.slim, 1500);
-  toast('Saml krystallerne og find portalen!', 2600); intro();
+  intro();
 }
 function setMode(m) {
   sum = count = 0; if (loading) return loading; audio.calm();
   if (m === 'course' && !worlds.course) return loading = loadCourse().finally(() => { loading = null; });
-  enter(m); if (m === 'course') { toast('Saml krystallerne og find portalen!', 2600); intro(); }
+  enter(m); if (m === 'course') intro();
 }
 function enter(m) {
   document.body.classList.toggle('studio', m === 'studio'); mode = m; world = worlds[m]; const L = LOOK[m];

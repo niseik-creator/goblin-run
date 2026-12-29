@@ -139,7 +139,7 @@ function lock(pts, w, { thick = .5, tone = .5, deep = 0, seed = 1, nu = 7, nv = 
   const A = (u) => lerp(-.55, PI + .55, u), g = surface(nu, nv, (u, v) => { const [q, n, b, r] = F[Math.round(v * nv)], a = A(u), x = cos(a) * r, z = sin(a) * r * thick; return [q.x + b.x * x + n.x * z, q.y + b.y * x + n.y * z, q.z + b.z * x + n.z * z]; }, false);
   const uv = g.attributes.uv, no = g.attributes.normal, a = new Float32Array(uv.count * 4), d = new Float32Array(uv.count * 3), wrap = w * 2.6 / .13;
   for (let i = 0; i < uv.count; i++) {
-    const u = uv.getX(i), v = uv.getY(i), f = F[Math.round(v * nv)], up = sin(A(u)); a[i * 4] = tone; a[i * 4 + 1] = (1 - deep) * lerp(.20 - .14 * rim, 1, smooth(-.5 + .35 * rim, .62 + .16 * rim, up)) * lerp(.55, 1, smooth(0, .14, v)); a[i * 4 + 2] = u; a[i * 4 + 3] = ends ? v : min(v, .5); f[3 + 1].toArray(d, i * 3);
+    const u = uv.getX(i), v = uv.getY(i), f = F[Math.round(v * nv)], up = sin(A(u)); a[i * 4] = tone; a[i * 4 + 1] = (1 - deep) * lerp(.16, 1, smooth(-.62, 1.02 + .1 * rim, up)) * lerp(.55, 1, smooth(0, .14, v)); a[i * 4 + 2] = u; a[i * 4 + 3] = ends ? v : min(v, .5); f[3 + 1].toArray(d, i * 3);
     N.set(no.getX(i), no.getY(i), no.getZ(i)).lerp(f[5], melt).normalize().toArray(no.array, i * 3); uv.setXY(i, u * wrap + seed * .37, v * L / 1.3 + seed * .213); // neighbours share a part of their light, so that they melt together
   }
   g.setAttribute('lock', new THREE.BufferAttribute(a, 4)); g.setAttribute('along', new THREE.BufferAttribute(d, 3)); return g;
@@ -289,13 +289,15 @@ function hairOf(map) {
     s.fragmentShader = `varying vec4 vLock;varying vec3 vAlong;uniform vec3 uDark,uMid,uLight;vec3 gStrand=vec3(.5);
       float band(vec3 T,vec3 L,vec3 V,float p){float d=dot(T,normalize(L+V));return pow(max(0.,1.-d*d),p);}\n` + s.fragmentShader
       .replace('#include <map_fragment>', `{gStrand=texture2D(map,vMapUv).rgb;float k=gStrand.r,t=clamp(.55+(k-.5)*.52+(vLock.x-.5)*.35,0.,1.),a=clamp(vLock.y,0.,1.);vec3 c=mix(mix(uDark,uMid,smoothstep(.02,.46,t)),uLight,smoothstep(.46,.98,t));
-        c*=mix(vec3(.30,.19,.10),vec3(1.),smoothstep(0.,.85,a));diffuseColor.rgb=c;
+        c*=mix(vec3(.36,.245,.115),vec3(1.),a*(1.5-.5*a))*vec3(.80,.79,.80); /* shade is a deeper gold, never grey */ diffuseColor.rgb=c;
         float end=mix(.80,1.04,gStrand.b),side=min(vLock.z,1.-vLock.z)*2.;diffuseColor.a=clamp(.5+(end-vLock.w)*14.,0.,1.)*clamp(.5+(vLock.w-.13*gStrand.b*gStrand.b)*30.,0.,1.)*clamp(.5+(side-.16*gStrand.b*smoothstep(.3,.8,vLock.w))*9.,0.,1.);}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {vec3 V=normalize(vViewPosition),T=normalize(normalize(vAlong)+normal*(gStrand.r-.5)*.42+normal*(gStrand.g-.5)*.22),U=normalize((viewMatrix*vec4(.1,.62,.0,0.)).xyz+vec3(0.,0.,.75));float f=1.-abs(dot(normal,V)),a=clamp(vLock.y,0.,1.);
         totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.06,1.,.84)*(.18+pow(f,2.5)*.30*a)+vec3(1.,.84,.56)*a*a*(.30*band(T,U,V,16.)*(.78+.44*gStrand.r));}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        {vec3 w=vec3(.3,.6,.1);float l=dot(reflectedLight.indirectDiffuse,w)/max(.01,dot(diffuseColor.rgb,w));reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,diffuseColor.rgb*l*vec3(1.05,1.,.82),.8);} // the sky does not grey the gold
         #if NUM_DIR_LIGHTS>0
+        {float k=clamp((dot(normal,directionalLights[0].direction)+.75)/1.75,0.,1.);reflectedLight.directDiffuse=mix(reflectedLight.directDiffuse,diffuseColor.rgb*directionalLights[0].color*RECIPROCAL_PI*mix(vec3(.34,.27,.16),vec3(.92,.94,.96),k*k*(3.-2.*k)),.66);} // light goes round and softly through the locks
         {vec3 V=normalize(vViewPosition),T=normalize(normalize(vAlong)+normal*(gStrand.r-.5)*.5+normal*(gStrand.g-.5)*.25);float lit=clamp(reflectedLight.directDiffuse.g/max(.02,diffuseColor.g)*1.2,0.,1.),a=clamp(vLock.y,0.,1.);reflectedLight.directDiffuse+=lit*a*vec3(1.,.86,.60)*(.26*band(T,directionalLights[0].direction,V,18.)*(.72+.56*gStrand.r));}
         #endif`);
   }; return m;
