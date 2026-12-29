@@ -212,8 +212,8 @@ const noseGeometry = (kind) => kind === 'long'
   : surface(32, 28, (u, v) => { // a drop: thin between the eyes, heavy and round at the bottom
     const th = u * TAU, t = v * PI, r = .146 * sin(t) * pow(sin(t / 2), 1.5) + 1e-4, k = (1 - cos(t)) / 2; return [sin(th) * r, .135 - .285 * k, .318 + .08 * k + cos(th) * r * .95];
   });
-/** A long leg with a knee, from the hip down along -Y; `a` and `b` are the lengths of thigh and shin. */
-const longLeg = (a, b, top, low) => chainSkin(surface(20, 44, (u, v) => { const th = u * TAU, y = v * (a + b), knee = Math.exp(-(((y - a) / .075) ** 2)), calf = Math.exp(-(((y - a - b * .36) / .13) ** 2)), r = lerp(top, low, v) + .010 * knee, z = cos(th) * r; return [sin(th) * r, -y, z + (z > 0 ? .010 * knee : -.014 * calf)]; }), (x, y) => smooth(-a + .15, -a - .15, y));
+/** A long leg with a knee, from the hip down along -Y; `a` and `b` are the lengths of thigh and shin. The last bit is inside the boot and turns with it. */
+const longLeg = (a, b, top, low) => chainSkin(surface(20, 50, (u, v) => { const th = u * TAU, y = v * (a + b + .13), knee = Math.exp(-(((y - a) / .075) ** 2)), calf = Math.exp(-(((y - a - b * .36) / .13) ** 2)), r = lerp(top, low, Math.min(1, y / (a + b))) + .010 * knee, z = cos(th) * r; return [sin(th) * r, -y, z + (z > 0 ? .010 * knee : -.014 * calf)]; }), (x, y) => smooth(-a + .15, -a - .15, y) + smooth(-a - b + .045, -a - b - .045, y));
 
 /** One side of the wings: a large upper and a small lower leaf, paler towards the edge. */
 function wingGeometry() {
@@ -400,7 +400,7 @@ export class Goblin extends THREE.Group {
     const inv = (g) => g.translate(0, -.815, 0);
 
     // geometry in the hips' space; the skirt follows the hips and the shirt the chest
-    skinned(chainSkin(inv(tunicGeometry()), (x, y) => smooth(-.1, .14, y)), M.cloth, hips, [hips, chest]);
+    this.shirt = skinned(chainSkin(inv(tunicGeometry()), (x, y) => smooth(-.1, .14, y)), M.cloth, hips, [hips, chest]);
     skinned(chainSkin(inv(beltGeometry()), () => .42), M.leather, hips, [hips, chest]);
     this.scarf = node(chest, 0, .4 + F.up, 0);
     mesh(arcUV(scarfGeometry(), 96).translate(0, -1.215, 0), M.scarf, this.scarf);
@@ -443,10 +443,10 @@ export class Goblin extends THREE.Group {
     // legs
     const legG = new THREE.CylinderGeometry(G.legR * F.leg, .088 * F.leg, 1, 24, 1).translate(0, -.5, 0), bootG = once('boot', bootGeometry), soleG = soleGeometry(), cuffG = cuffGeometry();
     this.legs = [-1, 1].map((s) => {
-      const foot = new THREE.Group(); this.add(foot); let leg, shin;
-      if (F.knee) { leg = node(this); shin = node(leg, 0, -F.knee[0], 0); skinned(longLeg(...F.knee, G.legR * F.leg, .088 * F.leg), M.skin, leg, [leg, shin]); } else leg = mesh(legG, M.skin, this);
+      const foot = new THREE.Group(); this.add(foot); let leg, shin, ankle;
+      if (F.knee) { leg = node(this); shin = node(leg, 0, -F.knee[0], 0); ankle = node(shin, 0, -F.knee[1], 0); skinned(longLeg(...F.knee, G.legR * F.leg, .088 * F.leg), M.skin, leg, [leg, shin, ankle]); } else leg = mesh(legG, M.skin, this);
       mesh(bootG, M.boot, foot); mesh(cuffG, M.boot, foot); mesh(soleG, M.sole, foot);
-      return { leg, shin, foot, s };
+      return { leg, shin, ankle, foot, s };
     });
 
     if (F.wings) {
@@ -480,7 +480,7 @@ export class Goblin extends THREE.Group {
   still() { this.gather = false; this.party = -1; this.fore = this.swing = null; this.edge = this.rim = this.tip = this.over = this.slide = 0; this.whoa = false; this.hands = null; this.turn = this.hop = this.ease = 0; this.happy(false); this.air = this.arms01 = this.duck = this.dip = this.dipTo = 0; }
   /** speed: ratio of full running speed (0..1) */
   update(dt, speed, airborne = false, vy = 0) {
-    this.time += dt;
+    this.time += dt; this.dt = dt; this.vy = vy;
     this.run += (smooth(0, .55, speed) - this.run) * (1 - Math.exp(-dt * 17));
     this.air += ((airborne ? 1 : 0) - this.air) * (1 - Math.exp(-dt * 16));
     if (this.run < .02 && speed < .02) this.phase = .22; // first step starts from a passing pose
@@ -514,12 +514,40 @@ export class Goblin extends THREE.Group {
   pose(phase) { return phase < 0 ? idlePose(0) : runPose(phase); }
   freeze(phase) { this.phase = phase; this.apply(phase < 0 ? idlePose(0) : runPose(phase)); }
 
+  /** The thighs push the skirt of the shirt in front of them instead of going through it. Works on the 65 x 41 grid of tunicGeometry:
+   * every point moves straight out from the middle until it is outside the thigh; its neighbours follow, so that the cloth stays smooth.
+   * It is pushed at once but sinks back slowly, ripples while running and lifts when falling. */
+  drape(knee) {
+    const g = this.shirt.geometry, p = g.attributes.position, n = g.attributes.normal, W = 65, C = this._cloth ||= { p: p.array.slice(), n: n.array.slice(), out: new Float32Array(W), was: new Float32Array(p.count), lift: 0, speed: 0, m: new THREE.Matrix4(), a: new THREE.Vector3(), d: new THREE.Vector3() }, P = C.p, N = C.n, t = C.out;
+    this.hips.updateMatrix(); C.m.copy(this.hips.matrix); C.m.elements[12] += this.body.position.x; C.m.elements[13] += this.body.position.y; C.m.elements[14] += this.body.position.z; C.m.invert();
+    const dt = Math.min(.05, this.dt || 0), sink = dt ? Math.exp(-dt * 11) : 0, air = this.air || 0, run = (this.run || 0) * (1 - air), hem = -.249 * this.figure.skirt, T = this.time || 0;
+    const want = air * clamp(-(this.vy || 0) / 7, -.25, 1) * .085 + run * .012; C.speed += ((want - C.lift) * 210 - C.speed * 13) * dt; C.lift += C.speed * dt; this.dt = 0;
+    const legs = this.legs.map((L) => { const a = L.leg.position.clone().applyMatrix4(C.m), d = new THREE.Vector3(0, -1, 0).applyQuaternion(L.leg.quaternion).transformDirection(C.m); return { a, d }; }), R = this.shape.legR * this.figure.leg, len = knee + .06;
+    for (let j = 0; j < p.count / W; j++) {
+      const y = P[j * W * 3 + 1]; if (y > -.03) continue; const inner = j > 33, r = R + (inner ? .016 : .040), fade = smooth(-.03, -.12, y);
+      for (let i = 0; i < W; i++) {
+        const k = (j * W + i) * 3, x = P[k], z = P[k + 2], l = Math.hypot(x, z) || 1, ex = x / l, ez = z / l, deep = clamp((y + .02) / (hem + .02)), th = i / 64 * TAU; let far = deep * deep * (C.lift + run * .016 * sin(th * 3 + T * 17) + .003 * sin(th * 2 + T * 2.1));
+        for (const { a, d } of legs) { // where does the line from the middle through this point leave the thigh?
+          const ox = x - a.x, oy = P[k + 1] - a.y, oz = z - a.z, od = ox * d.x + oy * d.y + oz * d.z, ed = ex * d.x + ez * d.z, A = 1 - ed * ed, B = ox * ex + oz * ez - od * ed, Q = ox * ox + oy * oy + oz * oz - od * od - r * r, D = B * B - A * Q;
+          if (D <= 0 || A < .02) continue; const e = (-B + sqrt(D)) / A, h = od + e * ed; if (e > far && h > 0) far = e * smooth(len + .10, len, h);
+        }
+        t[i] = far * fade; const w = j * W + i; if (C.was[w] * sink > t[i]) t[i] = C.was[w] * sink;
+      }
+      for (let q = 0; q < 2; q++) { for (let i = 0; i < W * 2; i++) { const a = i % 64, b = (i + 1) % 64; t[b] = Math.max(t[b], t[a] * .86); } for (let i = W * 2; i > 0; i--) { const a = i % 64, b = (i + 63) % 64; t[b] = Math.max(t[b], t[a] * .86); } } t[64] = t[0]; C.was.set(t, j * W);
+      for (let i = 0; i < W; i++) { const k = (j * W + i) * 3, l = Math.hypot(P[k], P[k + 2]) || 1, ex = P[k] / l, ez = P[k + 2] / l, s = (t[(i + 1) % 64] - t[(i + 63) % 64]) * 3.2; p.array[k] = P[k] + ex * t[i]; p.array[k + 2] = P[k + 2] + ez * t[i]; n.array[k] = N[k] - ez * s; n.array[k + 2] = N[k + 2] + ex * s; }
+    }
+    p.needsUpdate = n.needsUpdate = true;
+  }
+
   /** Thigh and shin reach from the hip to the ankle (d away); the knee points forwards and a little out. */
   bend(L, d, [a, b]) {
     const l = d.length(), k = Math.max(1, l / (a + b) * 1.002), n = l / k, u = d.divideScalar(l), w = new THREE.Vector3(L.s * .22, 0, 1); w.addScaledVector(u, -w.dot(u)).normalize();
     const c = clamp((a * a + n * n - b * b) / (2 * a * n), -1, 1), s = sqrt(1 - c * c), y = u.clone().multiplyScalar(-c).addScaledVector(w, -s), z = w.clone().multiplyScalar(c).addScaledVector(u, -s), x = new THREE.Vector3().crossVectors(y, z);
     L.leg.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); L.leg.scale.y = k; L.shin.rotation.set(PI - Math.acos(clamp((a * a + b * b - n * n) / (2 * a * b), -1, 1)), 0, 0);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(L.shin.quaternion).applyQuaternion(L.leg.quaternion); return Math.atan2(-up.z, up.y) / D; // the pitch at which the boot continues the shin
   }
+  /** The end of the leg turns with the boot. */
+  tread(L) { L.ankle.quaternion.copy(L.leg.quaternion).multiply(L.shin.quaternion).invert().multiply(L.foot.quaternion); }
 
   apply(p) {
     const F = this.figure, G = this.shape, rot = (o, x, y, z, ord = 'YXZ') => o.rotation.set(x * D, y * D, z * D, ord);
@@ -548,13 +576,21 @@ export class Goblin extends THREE.Group {
     const v = this._v ||= new THREE.Vector3(), q = new THREE.Vector3(0, -1, 0);
     for (const [i, L] of this.legs.entries()) {
       const [x, z, pitch, lift] = i ? [p.lx, p.lz, p.lp, p.ll] : [p.rx, p.rz, p.rp, p.rl];
-      let up = lift; if (F.knee) { const g = (((this.phase || 0) + i * .5) * CYCLE - 9 + CYCLE * 2) % CYCLE / 14.5; up += .15 * (this.run || 0) * (1 - (this.air || 0)) * (g < 1 ? sin(g * PI) ** 1.3 : 0) + (this.air || 0) * (i ? .03 : .17); } // long legs swing through high
-      L.foot.position.set(L.s * (x + F.stance), ankleY(pitch, up, G), z * F.gait - .02);
-      L.foot.scale.set(G.bootW, G.bootH, G.bootL); L.foot.rotation.set(-pitch * D, L.s * p.toe * D, 0, 'YXZ');
+      let up = lift;
+      if (F.knee) { // long legs: swing through high, reach forward stretched, and stretch out in the air with one knee a little bent at the top
+        const air = this.air || 0, vy = this.vy || 0, rise = smooth(1, 5, vy), fall = smooth(-1, -5, vy), g = (((this.phase || 0) + i * .5) * CYCLE - 9 + CYCLE * 2) % CYCLE / 14.5 / .74;
+        up = lerp(up + .17 * (this.run || 0) * (g < 1 ? sin(g * PI) ** 1.3 : 0), -.10 * rise - .05 * fall + (1 - rise - fall) * (i ? -.10 : .06), air);
+      }
       L.leg.position.set(L.s * (lerp(.15, x, .35) + F.hip) + swing[0] + p.sway * .8, .70 + p.bob + F.rise - low, p.hipZ + z * F.gait * .12);
-      v.set(0, .02, -.045).applyEuler(L.foot.rotation).add(L.foot.position).sub(L.leg.position);
-      if (L.shin) { this.bend(L, v, F.knee); continue; }
-      L.leg.scale.y = v.length(); L.leg.quaternion.setFromUnitVectors(q, v.normalize());
+      L.foot.scale.set(G.bootW, G.bootH, G.bootL);
+      const place = (deg) => { // boot at this pitch, leg down into it
+        L.foot.position.set(L.s * (x + F.stance), ankleY(deg, up, G), z * F.gait - .02); L.foot.rotation.set(-deg * D, L.s * p.toe * D, 0, 'YXZ');
+        v.set(0, L.shin ? 0 : -.045, -.045 * (L.shin ? G.bootL : 1)).applyEuler(L.foot.rotation).add(L.foot.position).sub(L.leg.position);
+        if (L.shin) return this.bend(L, v, F.knee);
+        L.leg.scale.y = v.length(); L.leg.quaternion.setFromUnitVectors(q, v.normalize());
+      };
+      const shin = place(pitch); if (L.shin) { const d = pitch - shin, m = clamp(d, -30, 24); if (m !== d) place(shin + lerp(d, m, .85)); this.tread(L); } // an ankle only turns so far
     }
+    if (this.shirt.skeleton) this.drape(F.knee ? F.knee[0] : .34);
   }
 }
