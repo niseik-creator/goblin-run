@@ -14,7 +14,7 @@ export const FIGURES = [
     id: 'flora', name: 'Flora', line: 'Svampefeen', own: true, rise: .05, up: .11, skirt: 1.55, head: 1, scarf: 1, hip: -.018, stance: -.006, leg: 1.08, gait: 1, splay: -30, nod: 15, wrist: 18, wide: .44, give: .10,
     arm: { upper: .235, fore: .195, thick: .92, hand: .86, sleeve: [1, 1] }, cap: 'beanie', skin: 0xcc845a, eyes: { x: .117, y: .032, k: [1, 1], c: 0xfff3b0 },
     shape: { headY: .725, shX: .235, shY: .285, earL: .345, earX: .362, earY: .037, earZ: -.075, earYaw: 0, bootW: .90, bootH: .89, bootL: .74 }, droop: 0,
-    outfit: { ...look('#22a287', '#22a287', '#ecd98c', '#cc6284', '#5d3548', '#a5673c', 'zigzag', 'dots'), red: '#d8596c', pom: '#d8607c', sole: '#96603f' },
+    outfit: look('#3b41a8', '#4a50c0', '#ffe478', '#ff8cc8', '#353a78', '#dcaa46', 'zigzag', 'dots'), // blue with yellow dots and pink wool, chosen by the user from the wardrobe
   }),
   make({
     id: 'bolle', name: 'Bolle', line: 'Lille og tyk', own: true, keeps: true, rise: -.105, up: .05, skirt: 1.1, head: 1.1, scarf: 1.13, hip: -.005, stance: .012, leg: 1.16, gait: .82, splay: 8,
