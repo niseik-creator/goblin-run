@@ -134,7 +134,7 @@ function fly() {
     for (let j = 0; j <= 10; j++) { const t = j / 10, q = 1 - t, w = Math.sin(t * Math.PI) * side, X = q * q * x0 + 2 * q * t * bx + t * t * x1 + w, Y = q * q * y0 + 2 * q * t * by + t * t * y1; e.push({ transform: `translate(${X - size / 2}px,${Y - size / 2}px) scale(${j ? 1 - .45 * t : .2}) rotate(${t * 180}deg)`, opacity: j === 0 ? 0 : j === 10 ? 0 : 1 }); }
     document.body.append(s); s.animate(e, { duration: 850 + 350 * k, delay: i * 22, easing: 'cubic-bezier(.45,0,.5,1)', fill: 'both' }).onfinish = () => s.remove();
   }
-  audio.play('swirl'); setTimeout(() => { if (mode !== 'course') return; T.classList.add('hey'); audio.play('glint'); toast('Tryk på Nyt tøj og skift stil!', 3200); setTimeout(() => T.classList.remove('hey'), 3700); }, calm ? 0 : 950);
+  audio.play('swirl'); setTimeout(() => { if (mode !== 'course') return; T.classList.add('hey'); audio.play('glint'); setTimeout(() => T.classList.remove('hey'), 3700); }, calm ? 0 : 950);
 }
 $('tex').onclick = () => { clearTimeout(tour); tour = 0; $('tex').classList.remove('hey'); wear(randomOutfit()); audio.play('sparkle'); if (grounded) magic.fire('spark', pos.x, pos.y, pos.z); };
 
