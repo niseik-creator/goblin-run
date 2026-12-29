@@ -81,6 +81,9 @@ export function makeAudio() {
   for (const k in TUNES) { const T = TUNES[k]; T.goals = [...T.line.replaceAll(' ', '')].map((c) => SCALE[parseInt(c, 12)]); T.at = -1; T.last = T.wish = 0; }
   let sung = null, late = 0; const layers = new Set();
   /** Where the music is, counted in steps: whole numbers on the eighths as they are played, swing included. */
+  // The clock of the sound goes in jumps of up to 40 ms on some phones. Between them this one goes on evenly, so that his feet do too
+  let even = 0, seen = 0;
+  const clock = () => { const c = ctx.currentTime, p = performance.now() / 1000, d = p - seen, e = even + d, off = c - e; seen = p; return even = d > .25 || Math.abs(off) > .12 ? c : e + off * (1 - Math.exp(-d * 2)); };
   const stride = (t) => { const e = (t - begun) / E, bar = Math.floor(e / 2) * 2, q = e - bar; return bar + (q < 1 + SWING ? q / (1 + SWING) : 1 + (q - 1 - SWING) / (1 - SWING)); };
   /** The moment for the sound of a step: his boot lands a hair early, and the sound waits for the beat. */
   function onBeat(wait = .05) { const t = ctx.currentTime; if (!begun) return t; const k = Math.round(stride(t)), at = begun + (k + (k % 2 ? SWING : 0)) * E; const when = at > t && at < t + wait ? at : t; late = when - at; return when; }
@@ -229,9 +232,9 @@ export function makeAudio() {
     /** For tests: the note of the last step on a musical floor. */
     get sung() { return sung; },
     /** The music counted in steps, a moment ahead, for his feet to follow; null while it is silent. */
-    get stride() { return begun && !muted && ctx.state === 'running' ? stride(ctx.currentTime + .02) : null; },
+    get stride() { return begun && !muted && ctx.state === 'running' ? stride(clock() + .02) : null; },
     /** Beats since the music began, as heard right now; null while it is silent. */
-    get beats() { return begun && !muted && ctx.state === 'running' ? (ctx.currentTime - (ctx.outputLatency || 0) - begun) * BPM / 60 : null; },
+    get beats() { return begun && !muted && ctx.state === 'running' ? (clock() - (ctx.outputLatency || 0) - begun) * BPM / 60 : null; },
     get muted() { return muted; },
     setMuted(m) {
       muted = m;

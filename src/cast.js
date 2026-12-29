@@ -80,6 +80,7 @@ export function makeCast(home, first, make, taken) {
         const g = s.g, dx = pos.x - s.x, dz = pos.z - s.z, d = Math.hypot(dx, dz), near = clamp((3.2 - d) / 1.8, 0, 1), ease = 1 - Math.exp(-dt * 5), u = s.uniforms;
         s.age += dt; u.t.value += dt; u.px.value = height / 2; u.near.value += (near - u.near.value) * ease; u.on.value = Math.min(1, s.age * 1.6); s.tag.material.opacity = Math.min(1, s.age * 2) * (.82 + .18 * near); s.tag.position.y = TALL[s.f.id] + .16 + s.y + .03 * Math.sin(time * 1.7 + s.x);
         if (s.air) { s.vy -= 17 * dt; s.y += s.vy * dt; if (s.y <= 0) { s.y = 0; s.air = false; g.land(.35); } }
+        if (g.unseen > 4 && !s.air) { g.time += dt; continue; } // outside the picture and its shadows: he stands still until he is about to be seen
         g.update(dt, 0, s.air, s.vy);
         // He turns to the player: first the head, then a little of the body
         const to = d < 6 ? clamp(swing(Math.atan2(dx, dz) - s.yaw), -1.5, 1.5) : 0; s.look += (to - s.look) * ease; g.rotation.y = s.yaw + s.look * .45; const h = clamp(s.look * .55, -.7, .7); g.head.rotation.y += h; g.scarf.rotation.y += h * .5;

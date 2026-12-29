@@ -12,6 +12,7 @@ import { FIRST, randomOutfit } from './textures.js';
 import { makeGlow } from './glow.js';
 import { makeCast, remembered, remember } from './cast.js';
 import { makeLoader, warm } from './loader.js';
+import { slim, spare } from './spare.js';
 
 const $ = (id) => document.getElementById(id), view = $('game');
 const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: false, powerPreference: 'high-performance' });
@@ -29,10 +30,13 @@ const gradient = (stops) => {
 };
 
 renderer.shadowMap.autoUpdate = false;
-// Levels for slower devices: sharpness, share of the grass, shadows for every n-th picture, glow
-const LEVELS = [{ size: 2, grass: 1, shadow: 1, glow: true }, { size: 1.6, grass: .75, shadow: 1, glow: true }, { size: 1.3, grass: .5, shadow: 1, glow: true }, { size: 1.05, grass: .3, shadow: 1, glow: false }];
+// Levels for slower devices: sharpness, share of the grass, shadows for every n-th picture and their sharpness, glow, the fuzz of the figures, how much the simpler shapes may show (in points)
+const LEVELS = [{ size: 2, grass: 1, shadow: 1, map: 2048, glow: true, fur: true, slack: .45 }, { size: 1.6, grass: .75, shadow: 1, map: 2048, glow: true, fur: true, slack: .6 }, { size: 1.3, grass: .5, shadow: 1, map: 1024, glow: true, fur: true, slack: .8 }, { size: 1.05, grass: .3, shadow: 2, map: 1024, glow: false, fur: false, slack: 1 }];
 const glow = makeGlow(renderer); let drawn = {}, quality = 0;
-const level = (n) => { quality = n; renderer.setPixelRatio(Math.min(devicePixelRatio, LEVELS[n].size)); resize(); };
+const fit = { studio: 0, course: 0 }; // each world keeps the level it needs
+const level = (n) => {
+  const L = LEVELS[quality = fit[mode] = n]; spare.slack = L.slack; spare.fur = L.fur; if (sun.shadow.mapSize.x !== L.map) { sun.shadow.mapSize.set(L.map, L.map); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+  renderer.setPixelRatio(Math.min(devicePixelRatio, LEVELS[n].size)); resize(); };
 let goblin = new Goblin(remembered()); scene.add(goblin); // the chosen figure
 const worlds = { studio: makeStudio(), course: null }; // the course is built the first time it is chosen
 const LOOK = {
@@ -84,16 +88,16 @@ async function loadCourse() {
     const seen = []; world.group.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; seen.push(o); } });
     world.berries.warm(true); world.balls.warm(true); prime(true); show(0, true); world.berries.warm(false); world.balls.warm(false); prime(false); for (const o of seen) o.frustumCulled = true; await frame(); choose(); await frame(); await frame(); await loader.finish();
   } catch (e) { console.error(e); worlds.course = null; enter('studio'); toast('Banen kunne ikke åbnes. Prøv igen.', 4000); loader.fail(); return; }
-  last = performance.now(); acc = 0; loader.close(); setTimeout(worlds.course.slim, 1500);
+  last = performance.now(); acc = 0; loader.close(); setTimeout(worlds.course.slim, 1500); const g = worlds.course.group; setTimeout(() => slim(g, { whole: () => true }), 800);
   intro();
 }
 function setMode(m) {
-  sum = count = 0; if (loading) return loading; audio.calm();
+  sum = count = late = probe = held = 0; from = -1; calm = .5; if (loading) return loading; audio.calm();
   if (m === 'course' && !worlds.course) return loading = loadCourse().finally(() => { loading = null; });
   enter(m); if (m === 'course') intro();
 }
 function enter(m) {
-  document.body.classList.toggle('studio', m === 'studio'); mode = m; world = worlds[m]; const L = LOOK[m];
+  document.body.classList.toggle('studio', m === 'studio'); mode = m; world = worlds[m]; if (quality !== fit[m]) level(fit[m]); const L = LOOK[m];
   for (const k in worlds) { if (worlds[k]?.group.parent) scene.remove(worlds[k].group); }
   scene.add(world.group); scene.background = L.bg; scene.fog = m === 'course' ? new THREE.Fog(FOG, 36, 165) : null;
   hemi.color.set(L.sky); hemi.groundColor.set(L.ground); hemi.intensity = L.hemi; sun.color.set(L.sun); sun.intensity = L.power;
@@ -114,7 +118,9 @@ wear(goblin.figure.outfit || FIRST);
 remember(goblin.figure);
 // The studio: the other figures stand in magic circles. Whoever he runs into takes over on the spot, and he stays behind in the circle
 let fresh = 9;
-const cast = makeCast(worlds.studio.group, goblin.figure, (f) => { const g = new Goblin(f); g.wear(g.outfit = f.outfit || FIRST); return g; }, (now, s) => {
+/** The skirt keeps all its points for the thighs to push at. */
+const trim = (g) => slim(g, { whole: (o) => o === g.shirt }); const trimmed = trim(goblin);
+const cast = makeCast(worlds.studio.group, goblin.figure, (f) => { const g = new Goblin(f); g.wear(g.outfit = f.outfit || FIRST); trim(g); return g; }, (now, s) => {
   const old = goblin; squat = 0; scene.remove(old); old.scale.setScalar(1); goblin = now; goblin.still(); goblin.phase = old.phase; goblin.run = old.run; goblin.position.copy(pos); goblin.rotation.set(0, facing, 0); scene.add(goblin); swatch(goblin.outfit); remember(goblin.figure); fresh = 0;
   magic.fire('spark', pos.x, pos.y, pos.z); magic.fire('spark', s.x, 0, s.z, .8); magic.wind(pos.x, pos.y, pos.z, { turns: 1.8, high: 2.3, wide: .8, life: 1, power: 1, yaw: heading }); magic.wind(s.x, 0, s.z, { turns: 1.8, high: 2.3, wide: .8, life: 1.15, yaw: heading + 3 }); magic.star(pos.x, pos.y + 1.5, pos.z, 1.2, .7); magic.star(s.x, 1.7, s.z, .9, .8, .12);
   audio.play('swirl'); audio.play('glint'); navigator.vibrate?.(20); return old;
@@ -328,41 +334,52 @@ function show(dt, snap, part = 1) {
   renderer.shadowMap.needsUpdate = snap || frame++ % q.shadow === 0; drawn = glow(scene, camera, mode === 'course' && q.glow);
 }
 let last = performance.now(), acc = 0; const H = 1 / 120;
-/** Measures real drawing time behind the loading screen and picks the level this device can hold. */
+/** What one picture really takes, graphics chip included: drawn at once and waited for. */
+const pixel = new Uint8Array(4), wait = () => { const gl = renderer.getContext(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); };
+/** Measures behind the loading screen and picks the level this device can hold. */
 function choose() {
-  const gl = renderer.getContext(), px = new Uint8Array(4), draw = () => { const t = performance.now(); show(0, true); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; };
-  for (;;) { draw(); const ms = [draw(), draw(), draw()].sort((x, y) => x - y)[1]; if (ms < 11.5 || quality === LEVELS.length - 1) return; level(quality + 1); }
+  const draw = () => { const t = performance.now(); show(0, true); wait(); return performance.now() - t; };
+  for (let first = 0, start = quality; ;) { draw(); const ms = [draw(), draw(), draw()].sort((x, y) => x - y)[1]; first ||= ms; if (ms < 11.5) return; if (quality === LEVELS.length - 1) { if (ms > first * .85) { level(start); held = Math.max(.034, ms * .0011); } return; } level(quality + 1); } // a plainer picture that is no quicker helps nobody
 }
-// Too slow while playing? One level down. If that does not help, the browser itself holds the pace back (battery saver): then back up again
-// In the grey world, which is lighter, only when it has been slow twice in a row
-let sum = 0, count = 0, was = 0, fixed = false, slow = 0;
+// Too slow while playing? After half a second two pictures are timed for real. If they are slow, down to a level that should hold.
+// If they are quick, the browser itself holds the pace back (battery saver): then nothing is gained, and what was taken is given back
+let sum = 0, count = 0, late = 0, probe = 0, real = 99, work = 0, from = -1, calm = 0, held = 0, pace = 0, steady = false, first = 0;
 function adapt(dt) {
-  if (fixed || document.hidden || dt > .09) { sum = count = 0; return; }
-  sum += dt; if (++count < 50) return; const ms = sum / count * 1000; sum = count = 0;
-  if (was && ms > was * .93 && ms > 18.5) { level(from); fixed = true; return; }
-  was = 0; slow = ms > 18.5 ? slow + 1 : 0; if (slow > (mode === 'studio' ? 1 : 0) && quality < LEVELS.length - 1) { slow = 0; was = ms; from = quality; level(quality + 1); }
+  if (document.hidden || dt > .25) { sum = count = late = probe = 0; return; }
+  if ((calm -= dt) > 0) return;
+  sum += dt; if (dt > .0185) late += dt; if (++count < 20 || sum < .5) return;
+  pace = sum / count; steady = late > sum * .95; const slow = pace > .0185 && late > sum * .5; sum = count = late = 0; // now and then a long picture is not a slow device
+  if (!slow) held = 0; if (!slow || pace < held * 1.25) return; if (quality === LEVELS.length - 1 && from < 0) { calm = 5; return; }
+  probe = 2; real = 99;
 }
-let from = 0;
+/** After a picture that was timed. */
+function judge(ms) {
+  real = Math.min(real, ms); if (--probe) return; real += work;
+  if (real < (steady ? 14 : 9) || (quality === LEVELS.length - 1 && real > first * .85)) { held = pace; if (from >= 0) { const n = from; from = -1; level(n); } return; } // held back by the browser, or by something the levels do not change
+  if (quality < LEVELS.length - 1) { if (from < 0) { from = quality; first = real; } level(Math.min(LEVELS.length - 1, quality + (real > 30 ? 2 : 1))); calm = .3; } else { from = -1; calm = 5; }
+}
 function loop(now) {
   if (loading) { last = now; return; }
   const dt = Math.min(.1, (now - last) / 1000); adapt(dt); last = now; acc += dt;
-  while (acc >= H) { time += H; step(H); acc -= H; }
-  show(dt, false, acc / H);
+  const t = performance.now(); while (acc >= H) { time += H; step(H); acc -= H; } work += (performance.now() - t - work) * .1;
+  if (!probe) return show(dt, false, acc / H);
+  wait(); const at = performance.now(); show(dt, false, acc / H); wait(); judge(performance.now() - at);
 }
 /** Behind the grey start screen: the other figures are built and everything is drawn once, so that the game runs from its first moment. */
 async function boot() {
   const cover = $('start'), frame = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r, 0); }); }), away = () => { cover.classList.add('out'); setTimeout(() => cover.remove(), 500); };
   if (location.hash === '#bane') { setMode('course'); away(); renderer.setAnimationLoop(loop); return; }
   try {
-    await frame(); while (cast.next()) await frame(); await Promise.race([world.berries.film.ready, new Promise((r) => setTimeout(r, 2500))]);
-    const seen = []; scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; seen.push(o); } }); world.berries.warm(true); world.balls.warm(true); prime(true); show(0, true); world.berries.warm(false); world.balls.warm(false); prime(false); for (const o of seen) o.frustumCulled = true; await frame(); show(0, true); await frame();
+    await frame(); while (cast.next()) await frame(); slim(world.group, { whole: () => true }); /* flat things show every change of the light: simpler in the shadow only */ await Promise.race([world.berries.film.ready, new Promise((r) => setTimeout(r, 2500))]);
+    await Promise.race([trimmed, new Promise((r) => setTimeout(r, 1500))]);
+    const seen = []; scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; seen.push(o); } }); world.berries.warm(true); world.balls.warm(true); prime(true); show(0, true); world.berries.warm(false); world.balls.warm(false); prime(false); for (const o of seen) o.frustumCulled = true; await frame(); choose(); await frame();
   } catch (e) { console.error(e); }
   last = performance.now(); acc = 0; renderer.setAnimationLoop(loop); away(); toast('Styr med joysticket', 2600);
 }
 const ready = boot();
 
 if (import.meta.env.DEV || location.search.includes('debug')) ready.then(() => { window.__g = {
-  THREE, trail, level, get goblin() { return goblin; }, cast, audio, camera, pos, vel, controls, renderer, scene, get drawn() { return { ...drawn, quality }; }, worlds, setMode, wear, get loading() { return !!loading; }, brink, get heading() { return heading; }, set heading(v) { heading = v; }, state: () => ({ disco: disco >= 0, got, won, grounded, clock, mode, y: pos.y }),
+  THREE, trail, level, get goblin() { return goblin; }, cast, audio, camera, pos, vel, controls, renderer, scene, get drawn() { return { ...drawn, quality }; }, worlds, setMode, wear, spare, get loading() { return !!loading; }, brink, get heading() { return heading; }, set heading(v) { heading = v; }, state: () => ({ disco: disco >= 0, got, won, grounded, clock, mode, y: pos.y }),
   stop() { renderer.setAnimationLoop(null); }, tick(n) { for (let i = 0; i < n; i++) { time += H; step(H); } show(n * H); },
   shot(phase, h) { renderer.setAnimationLoop(null); frozen = true; heading = h; goblin.freeze(phase); show(0, true); },
 }; });

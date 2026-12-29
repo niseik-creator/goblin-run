@@ -8,7 +8,7 @@ export function makeControls() {
     let dx = e.clientX - ox, dy = e.clientY - oy; const l = Math.hypot(dx, dy);
     if (l > R) { dx *= R / l; dy *= R / l; }
     knob.style.transform = `translate(${dx}px,${dy}px)`;
-    const m = Math.min(1, l / R), k = m < .14 ? 0 : (m - .14) / .86 / (l || 1);
+    const m = Math.min(1, l / R), k = m < .14 ? 0 : Math.min(1, (m - .14) / .52) / (l || 1); // full speed at two thirds of the way: a thumb rarely goes to the edge
     sx = (e.clientX - ox) * k; sy = -(e.clientY - oy) * k;
   };
   view.addEventListener('pointerdown', (e) => {
