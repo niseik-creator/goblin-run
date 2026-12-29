@@ -1,4 +1,4 @@
-// The totem pole: thirteen faces on one axle, each a link of its own that can turn alone. totemshape.js works out the shapes beside the game;
+// The totem pole: twelve faces on one axle, each a link of its own that can turn alone. totemshape.js works out the shapes beside the game;
 // here they get their material, and the star learns to jump. Every link is one draw call, with as few triangles as nobody notices.
 import * as THREE from 'three';
 import { U } from './candy.js';
@@ -41,14 +41,8 @@ function material(uTiles, uGlow) {
 }
 
 
-const KINDS = { FELT: 0, CRUMB: 5, SATIN: 6, JELLY: 9 };
-/** Puts [geometry, colour, how it is] together in one that this material can draw. */
-export function dress(parts) {
-  const P = [], N = [], C = [], K = [], D = []; for (const [g, colour, { kind = 'FELT', glitter = 0, soft = .5, relief = .5, scale = 1.1 }] of parts) { const q = g.index ? g.toNonIndexed() : g, c = new THREE.Color(colour), n = q.attributes.position.count; P.push(...q.attributes.position.array); N.push(...q.attributes.normal.array); for (let i = 0; i < n; i++) { C.push(c.r, c.g, c.b); K.push(KINDS[kind], glitter, soft, relief); D.push(0, scale); } }
-  const g = new THREE.BufferGeometry(); for (const [k, a, s] of [['position', P, 3], ['normal', N, 3], ['color', C, 3], ['tk', K, 4], ['td', D, 2]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); return g;
-}
 /** From the bottom up, with the height of each link: what stands on it begins there. */
-export const ORDER = { gorilla: 1.10, grandfather: .97, cat: .77, mushroom: .92, bear: .86, fox: .68, dino: .66, rabbit: 1.06, ape: .76, sheep: .75, cookie: .47, cloud: .56, star: 1.12 };
+export const ORDER = { gorilla: 1.10, grandfather: .97, cat: .77, mushroom: .92, bear: .86, fox: .68, dino: .66, ape: .76, sheep: .75, cookie: .47, cloud: .56, star: 1.12 };
 const AT = new THREE.Vector3(), size = new THREE.Vector2(), ERRORS = [.0013, .0035, .008, .018];
 /** `ready` resolves when all of it stands there. Until then the links are empty. */
 export function makeTotem() {
@@ -66,13 +60,13 @@ export function makeTotem() {
     w.postMessage(0);
   });
   // One plain, slim figure throws the shadow of them all: they are nearly round, so it is right at every angle
-  const rows = [[0, 0], [.62, .0], [.60, 1.05], [.62, 1.1], [.60, 2.05], [.62, 2.4], [.55, 2.85], [.42, 2.9], [.42, 3.25], [.76, 3.3], [.60, 3.67], [.52, 3.87], [.54, 4.67], [.56, 5.12], [.36, 5.37], [.34, 5.72], [.36, 5.92], [.26, 6.17], [.28, 6.76], [.45, 6.81], [.45, 6.91], [.55, 7.06], [.48, 7.71], [.56, 8.06], [.50, 8.46], [.38, 8.56], [.36, 8.96], [.56, 9.16], [.30, 9.66], [0, 9.71]].map((q) => new THREE.Vector2(...q));
+  const rows = [[0, 0], [.62, 0], [.60, 1.05], [.62, 1.1], [.60, 2.05], [.62, 2.4], [.55, 2.85], [.42, 2.9], [.42, 3.25], [.76, 3.3], [.60, 3.67], [.52, 3.87], [.54, 4.67], [.56, 5.12], [.36, 5.37], [.34, 5.72], [.36, 5.92], [.55, 6.00], [.48, 6.65], [.56, 7.00], [.50, 7.40], [.38, 7.50], [.36, 7.90], [.56, 8.10], [.30, 8.60], [0, 8.65]].map((q) => new THREE.Vector2(...q));
   const hidden = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), shadow = new THREE.Mesh(new THREE.LatheGeometry(rows, 12), hidden), starShade = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, .2, 5).rotateX(PI / 2).translate(0, .5, 0), hidden); shadow.castShadow = starShade.castShadow = true; group.add(shadow);
   const star = links.at(-1), soft = links.at(-2); star.group.add(starShade); let t = -1;
   const DIP = .26, UP = .42, DOWN = .40, HIGH = 1.1; // seconds down in the knees, up and down again; and how high
   return {
     group, links, height: y,
-    ready, star, soft, material: (glow) => material(uTiles, glow),
+    ready, star, soft,
     turn(i, angle) { (typeof i === 'number' ? links[i] : links.find((l) => l.id === i)).group.rotation.y = angle; },
     /** Squashes, springs up, spins once and lands softly. Does nothing while it is in the air. */
     jump() { if (t < 0) t = 0; return t === 0; }, get jumping() { return t >= 0 && t < DIP + UP + DOWN; },

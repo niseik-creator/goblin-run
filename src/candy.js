@@ -78,6 +78,9 @@ const SWEET = {
 };
 export const candy = patch(new THREE.MeshStandardMaterial({ vertexColors: true }), SWEET), /** The same for sets of many: one material for both would be set up anew all the time. */ crowd = patch(new THREE.MeshStandardMaterial({ vertexColors: true }), SWEET), candyFade = patch(new THREE.MeshStandardMaterial({ vertexColors: true }), SWEET, true);
 
+/** The same sweets, but this one can shine from within, through `emissive`; what is dark on it stays dark. */
+export const lamp = () => patch(new THREE.MeshStandardMaterial({ vertexColors: true }), { ...SWEET, emissive: `totalEmissiveRadiance*=smoothstep(.05,.5,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)));${SWEET.emissive}` });
+
 /** As `glow`: a fairy light that breathes with the music, in group 0 or 1. */
 const LAMP = 10;
 /** Gives a geometry its colour (constant or per vertex) and surface properties. */
@@ -295,8 +298,10 @@ export function macaron(r, c) {
 // ---------------------------------------------------------------- meadow
 
 /** A thick, soft carpet of short blades, painted from the dark bottom up to the bright tips. */
+let mown = 0; const LAWN = 23;
 const greens = new THREE.CanvasTexture(document.createElement('canvas')); greens.wrapS = greens.wrapT = THREE.RepeatWrapping; greens.colorSpace = THREE.SRGBColorSpace; greens.anisotropy = 8;
-export function paintLawn() {
+export function paintLawn() { // painted once, always the same, by the first world that needs it; the chance goes on from there in either case
+  if (mown) { seed = mown; return; } seed = LAWN;
   const Z = 1024, c = greens.image; c.width = c.height = Z; const g = c.getContext('2d'); g.fillStyle = '#4c6a2a'; g.fillRect(0, 0, Z, Z); g.lineCap = 'round';
   const wrap = (x, y, r, f) => { for (const a of [-Z, 0, Z]) for (const b of [-Z, 0, Z]) if (x + a > -r && x + a < Z + r && y + b > -r && y + b < Z + r) f(x + a, y + b); };
   const blob = (n, r0, r1, cs, al) => { for (let i = 0; i < n; i++) { const x = rnd() * Z, y = rnd() * Z, r = lerp(r0, r1, rnd()), k = cs[i % cs.length]; wrap(x, y, r, (X, Y) => { const q = g.createRadialGradient(X, Y, 0, X, Y, r); q.addColorStop(0, `rgba(${k},${al})`); q.addColorStop(1, `rgba(${k},0)`); g.fillStyle = q; g.fillRect(X - r, Y - r, r * 2, r * 2); }); } };
@@ -305,11 +310,16 @@ export function paintLawn() {
     for (let i = 0; i < n / 3; i++) { const x = rnd() * Z, y = rnd() * Z, t = PI / 2 + .7 * sin(x / Z * TAU * 2 + 2 * sin(y / Z * TAU)) + (rnd() - .5) * 1.5, l = len * (.6 + rnd() * .7); wrap(x, y, 18, (X, Y) => { g.moveTo(X, Y); g.lineTo(X + cos(t) * l, Y + sin(t) * l); }); } g.stroke();
   }
   blob(34, 50, 130, ['190,205,110', '40,72,24', '150,185,80', '52,84,28'], .24); blob(5, 12, 26, ['122,78,48'], .55);
-  greens.needsUpdate = true;
+  greens.needsUpdate = true; mown = seed;
 }
 /** Large soft light and dark patches, and the pale bloom of a lawn seen along the blades. */
 const SOFT = { head: '', vertex: '', color: 'diffuseColor.rgb*=1.+.13*sin(vW.x*1.7+1.6*sin(vW.z*1.3))*sin(vW.z*2.1+1.2*sin(vW.x*.9));', emissive: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,1.,.8)*pow(1.-max(0.,dot(normalize(vNormal),normalize(vViewPosition))),3.)*.16;' };
 export const turf = patch(new THREE.MeshStandardMaterial({ map: greens, bumpMap: greens, bumpScale: 1.2, color: new THREE.Color(1.22, 1.42, 1.1), roughness: 1 }), SOFT), turfFade = patch(turf.clone(), SOFT, true);
+/** Turf that runs out into bare ground of the colour `c`: the attribute `fade` is 1 in the lawn and 0 where it has ended. The light tips of the painted blades reach furthest. */
+export function fringe(c) {
+  const m = turf.clone(); m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -2; const k = col(c), f = (v) => v.toFixed(4);
+  return patch(m, { ...SOFT, head: 'attribute float fade;varying float vF;', vertex: 'vF=fade;', color: `${SOFT.color} float tip=clamp(dot(diffuseColor.rgb,vec3(.4,.8,.1))*2.2,0.,1.);diffuseColor.rgb=mix(vec3(${f(k.r)},${f(k.g)},${f(k.b)}),diffuseColor.rgb,smoothstep(.03,.85,vF));diffuseColor.a=smoothstep(.04,.80,vF+.40*(tip-.45)*(1.-vF))*smoothstep(0.,.12,vF);` });
+}
 /** Grassy top with a soft, shaggy lip. y = 0 is the walking surface. */
 export function meadow(r) {
   const g = bend(new THREE.LatheGeometry([[0, 0], [r * .5, 0], [r * .8, 0], [r - .16, 0], [r - .03, -.05], [r + .05, -.18], [r + .05, -.36], [r - .08, -.55]].reverse().map((q) => new THREE.Vector2(...q)), 84), (v) => { const a = Math.atan2(v.z, v.x), k = smooth(-.1, -.5, v.y); v.y -= k * (.16 + .16 * sin(a * 9) + .13 * sin(a * 23 + 1)); });
@@ -325,6 +335,17 @@ export function earth(r, depth, hang) {
     p.setXYZ(i, cx * k + (hang ? t * t * r * .16 * sin(o) : 0), -.3 - t * depth, cz * k + (hang ? t * t * r * .16 * cos(o) : 0));
   }
   return part(g, (x, y, z, k) => { const m = noise(x * 1.3, y * 1.8, z * 1.3); k.copy(A).lerp(B, smooth(-.4, .6, m - (y / depth + .5) * .7)).lerp(C, smooth(.35, .7, noise(x * 2, y * 5, z * 2 + 9)) * .6); }, { rough: .95 });
+}
+/** A flat piece of cliff, like the rock below the islands: `edge(a)` is the outline of its level top at height h, the foot stands on y = 0. `foot`: something heavy of that radius stands on it. */
+export function cliff(edge, h, foot = 0, n = 80) {
+  const o = 7.3, A = col(0x96626a), B = col(0x5e3b58), D = col(0xc4918f), P = [], I = [], rows = [[0, 0], [.34, 0], [.60, 0], [.82, 0], [.975, 0], ...Array.from({ length: 11 }, (_, i) => [1, i / 10])];
+  rows.forEach(([q, t], j) => { for (let i = 0; i < n; i++) {
+    const a = i / n * TAU, cx = cos(a), cz = sin(a), ledge = floor(t * 3.2 + .9 * noise(cx * 1.8 + o, 2, cz * 1.8)) / 3.2, crack = max(0, .22 - abs(noise(cx * 3.6 + o, t * .8, cz * 3.6))) / .22;
+    const k = j < 5 ? q : 1 + .10 * lerp(t, ledge, .75) + smooth(0, .22, t) * (.085 * noise(cx * 2.6 + o, t * 2.2, cz * 2.6) + .045 * noise(cx * 7, t * 6 + o, cz * 7) - .075 * crack) - .015 * smooth(.12, 0, t);
+    P.push(cx * edge(a) * k, j < 5 ? h - (j === 4 ? .004 : 0) : h * (1 - t) - (t ? .02 + .02 * noise(cx * 5, t * 4, cz * 5 + o) * (1 - t) : .02) - .04 * (t === 1), cz * edge(a) * k); } });
+  for (let j = 1; j < rows.length; j++) for (let i = 0; i < n; i++) { const a = (j - 1) * n + i, b = (j - 1) * n + (i + 1) % n; if (j > 1) I.push(a, b, b + n); I.push(a, b + n, a + n); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.setIndex(I); g.computeVertexNormals();
+  return part(g, (x, y, z, k) => { const r = hypot(x, z), top = smooth(h - .06, h - .01, y); k.copy(A).lerp(B, smooth(-.4, .6, noise(x * 1.9, y * 3, z * 1.9) + .55 - y / h * .8)).lerp(D, smooth(.25, .65, noise(x * 2.4, y * 7, z * 2.4 + 9)) * .6 * (1 - top) + top * (.42 + .34 * noise(x * 1.7, 3, z * 1.7))); k.multiplyScalar((1 - .42 * smooth(foot + .22, foot - .06, r) * top * (foot ? 1 : 0)) * (1 - .30 * smooth(.16, 0, y))); }, { rough: .95 });
 }
 const wind = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }), {
   dance: DANCE('clamp(transformed.y,0.,1.5)*1.6', OWN),
@@ -372,6 +393,11 @@ const bushes = [[16, .24, .46, .027, .75], [9, .15, .24, .062, 1.05]].map(([n, h
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); return g;
 });
+/** Blades at chosen places: [x, y, z, size, turn, colour]. `kind`: 0 short, 1 an arching tuft, 2 broad leaves. */
+export function sown(kind, list) {
+  const m = new THREE.InstancedMesh([tuft, ...bushes][kind], wind, list.length); list.forEach(([x, y, z, s, turn, c], i) => { O.position.set(x, y, z); O.rotation.set(0, turn, 0); O.scale.setScalar(s); O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.setColorAt(i, c); });
+  m.receiveShadow = true; m.computeBoundingSphere(); return m;
+}
 /** Groups of longer grass; every group has its own height. `ok(x, z)` tells where it may grow. */
 export function tallGrass(x, y, z, r, ok) {
   const spots = [[], []]; for (let i = 0; i < r * r * 1.5; i++) {

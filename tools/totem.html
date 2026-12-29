@@ -18,7 +18,7 @@ window.info = { ms: Math.round(made), full: sum(T.links.map((l) => l.full)), lev
 if (q.get('turn') === 'random') T.links.forEach((l, i) => T.turn(i, Math.random() * 6.283)); shot(innerWidth, innerHeight);
 /** The film: they turn one after the other, then all at once, each its own way, and the star jumps. */
 const ease = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x * 6 - 15) + 10); }; let jumps = [];
-window.film = (t, dt) => { T.links.forEach((l, i) => { if (i === 12) return; T.turn(i, (i % 2 ? -1 : 1) * Math.PI * 2 * (ease((t - .25 - i * .24) / 1.1) + ease((t - 4.7) / 2.6))); }); for (const [k, at] of [3.0, 5.6].entries()) if (t >= at && !jumps[k]) { jumps[k] = true; T.jump(); } T.step(dt); U.time.value = t; };
+window.film = (t, dt) => { T.links.forEach((l, i) => { if (l.id === 'star') return; T.turn(i, (i % 2 ? -1 : 1) * Math.PI * 2 * (ease((t - .25 - i * .24) / 1.1) + ease((t - 4.7) / 2.6))); }); for (const [k, at] of [3.0, 5.6].entries()) if (t >= at && !jumps[k]) { jumps[k] = true; T.jump(); } T.step(dt); U.time.value = t; };
 if (q.get('turn') === 'play') { let a = 0, b = performance.now(); r.setAnimationLoop((n) => { const dt = Math.min(.05, (n - b) / 1000); b = n; a += dt; if (a > 8.4) { a = 0; jumps = []; } film(a, dt); shot(innerWidth, innerHeight); }); }
 window.done = true;
 </script>

@@ -218,7 +218,7 @@ function step(dt) {
   if (grounded && carrier && mag < .1 && !busy && vel.y <= 0 && on !== carrier && over(carrier, pos.x, pos.z, .3)) { const top = topAt(carrier, pos.x, pos.z); if (Math.abs(top - y0) < .1 && top > floor) { floor = top; on = carrier; const [u, v] = inward(on, pos.x, pos.z); pos.x += u * 1.2 * dt; pos.z += v * 1.2 * dt; } }
   const reach = grounded ? .36 : 0;
   under = floor; below = on;
-  if (vel.y <= 0 && pos.y <= floor + reach) { if (flew && vel.y < -2.5 && on === world.pole?.button) { audio.beat808(world.pole.press()); world.berries.hush(); navigator.vibrate?.(25); magic.star(pos.x, floor + .4, pos.z, .9, .6); }
+  if (vel.y <= 0 && pos.y <= floor + reach) { if (flew && vel.y < -2.5 && on === world.pole?.button) { audio.beat808(world.pole.press() > 0); world.berries.hush(); }
     if (!grounded && vel.y < -2.5) audio.play('land', on.snd, Math.min(1, -vel.y / 14));
     if (!grounded && vel.y < -4) { const k = Math.min(1, -vel.y / 9); goblin.land(k); magic.fire('smoke', pos.x, floor, pos.z, k); }
     if (!flew && carrier && carrier !== on && Math.abs(floor - y0) < .4) sunk += y0 - floor; // a low step: the body follows softly
@@ -227,7 +227,7 @@ function step(dt) {
 
   const was = goblin.edge, now2 = poise(dt, grounded && !busy && !stun && squat <= 0 && mag < .1 && Math.hypot(vel.x, vel.z) < .5); goblin.edge = now2; if (now2 && !was && Math.abs(now2) === 1) audio.play('wobble');
   for (const [i, j] of world.jellies.entries()) { // every one of them has its own voice
-    if (!j.solid) continue;    const on = grounded && carrier === j.solid; if (on && !j.on) { j.t = 0; j.hard = flew ? 1 : .25; audio.play(...j.play, flew ? 1 : .5); if (flew) { navigator.vibrate?.(15); for (let k = 0; k < 5; k++) { const a = k * 1.257 + i; magic.star(j.x + Math.sin(a) * .62, j.solid.top + .15 + .1 * (k % 2), j.z + Math.cos(a) * .62, .42, .7, k * .03); } } } j.on = on;
+    if (!j.solid) continue;    const on = grounded && carrier === j.solid; if (on && !j.on) { j.t = 0; j.hard = flew ? 1 : .25; if (j.play) audio.play(...j.play, flew ? 1 : .5); if (flew) { navigator.vibrate?.(15); for (let k = 0; k < 5; k++) { const a = k * 1.257 + i; magic.star(j.x + Math.sin(a) * .62, j.solid.top + .15 + .1 * (k % 2), j.z + Math.cos(a) * .62, .42, .7, k * .03); } } } j.on = on;
   }
   {
     world.balls.step(dt, pos, vel, mode === 'studio' ? cast.spots : [], audio.hop, rung, back); if (mode === 'studio') cast.touch(pos, squat > 0); const b = disco < 0 && !won && world.berries.touch(pos);

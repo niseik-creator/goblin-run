@@ -15,16 +15,16 @@ let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 21474836
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .9, ...o });
 
 /** A jelly friend with its collider. `play`: the sound it makes, set by whoever puts it there. */
-function friend(c, x, y, z, yaw, parent) {
-  const g = new THREE.Group(), add = (geo, a, b, shade) => { const m = new THREE.Mesh(K.settle(geo, 1), K.candy); m.position.set(0, a, b); m.castShadow = m.receiveShadow = shade; g.add(m); return m; };
-  g.position.set(x, y, z); g.rotation.y = yaw; parent.add(g); add(K.jelly(c), 0, 0, true); const mouth = add(K.mouth(), .14, .505, false); mouth.rotation.x = -.12;
-  return { x, z, solid: { x, z, r: .52, top: y + .33, h: .32, snd: 'grass' }, ground: y + .01, y, body: g, mouth, t: 9, hard: 0, on: false };
+function friend(c, x, y, z, yaw, parent, size = 1, mat = K.candy) {
+  const g = new THREE.Group(), add = (geo, a, b, shade) => { const m = new THREE.Mesh(K.settle(geo, 1), mat); m.position.set(0, a, b); m.castShadow = m.receiveShadow = shade; g.add(m); return m; };
+  if (size !== 1) { const p = new THREE.Group(); p.position.set(x, y, z); p.scale.setScalar(size); parent.add(p); parent = p; } else g.position.set(x, y, z); g.rotation.y = yaw; parent.add(g); add(K.jelly(c), 0, 0, true); const mouth = add(K.mouth(), .14, .505, false); mouth.rotation.x = -.12;
+  return { x, z, solid: { x, z, r: .52 * size, top: y + .33 * size, h: .32 * size, snd: 'grass' }, ground: y + .01 + .33 * (size - 1), y, size, body: g, mouth, t: 9, hard: 0, on: false };
 }
 /** They are squashed when he lands, then they wobble; the mouth is open while they sing. */
 function wobble(list, dt, t) {
   for (const [i, j] of list.entries()) {
-    if (!j.solid) continue; j.t += dt; const q = Math.exp(-j.t * 4.2) * Math.cos(j.t * 21) * (.12 + .26 * j.hard), y = 1 - q + .02 * Math.sin(t * 2.1 + i), w = 1 / Math.sqrt(y), sing = j.t < .75 ? (.55 + .45 * Math.abs(Math.sin(j.t * 17))) * (1 - (j.t / .75) ** 4) : 0;
-    j.body.scale.set(w, y, w); j.solid.top = j.y + .325 * y; j.mouth.visible = sing > .02; j.mouth.scale.set(1.05 - .25 * sing, .25 + 1.05 * sing, 1);
+    if (!j.solid) continue; j.t += dt; const q = Math.exp(-j.t * 4.2) * Math.cos(j.t * 21) * (.12 + .26 * j.hard), y = 1 - q + .02 * Math.sin(t * 2.1 + i) - (j.bob || 0), w = 1 / Math.sqrt(y), sing = j.t < .75 ? (.55 + .45 * Math.abs(Math.sin(j.t * 17))) * (1 - (j.t / .75) ** 4) : 0;
+    j.body.scale.set(w, y, w); j.solid.top = j.y + .325 * y * j.size; j.mouth.visible = sing > .02; j.mouth.scale.set(1.05 - .25 * sing, .25 + 1.05 * sing, 1);
   }
 }
 
@@ -49,8 +49,8 @@ export function makeStudio() {
   [[-4.2, -4.4, .25, 1.6], [-7.0, -6.9, .5, 1.6], [-9.9, -8.7, .8, 1.55]].forEach(([x, z, top, r], i) => {
     const e = .07, edge = Array.from({ length: 7 }, (_, k) => { const a = k / 6 * Math.PI / 2; return new THREE.Vector2(r - e + Math.cos(a) * e, top - e + Math.sin(a) * e); }); show(new THREE.LatheGeometry([new THREE.Vector2(r, 0), ...edge, new THREE.Vector2(0, top)], 56), grey[i], x, 0, z); solids.push({ x, z, r, top, h: top, snd: 'stone' });
   });
-  // The totem pole on the left. Seen from the button it stands a little to one side, so that he does not hide the lowest faces
-  const pole = makePole(g, solids, -8.3, -1.9, .35, 2.5);
+  // The totem pole on the left, on its rock in the grass. Seen from the friend who starts it, it stands to one side, so that he does not hide the lowest faces
+  let pole; K.aside(() => { K.paintLawn(); pole = makePole(g, solids, jellies, friend, -8.3, -1.2, .50, 2.75); });
   // The musical slab on the side of the other figures: four floors, on each of which his steps play another instrument and another tune
   const W = 10, D = 12, side = std(0x8a8280);
   FLOORS.forEach((f, i) => {
@@ -62,7 +62,7 @@ export function makeStudio() {
   for (const q of solids) q.tune ||= 'grey';
   const bound = [-11.6, 12 + 2 * W - .4, -11.6, 11.6], middle = (name) => { const i = FLOORS.findIndex((f) => f.tune === name); return [12 + W * (i % 2 + .5), D * (Math.floor(i / 2) - .5)]; };
   let berries, balls; K.aside(() => { berries = makeBerries(g, middle); balls = makeBalls(g, solids, bound, middle); });
-  return { group: g, slab: s.material, pole, solids, jellies, berries, balls, bound, spawn: new THREE.Vector3(0, 0, 0), update(dt, t) { wobble(jellies, dt, t); } };
+  return { group: g, slab: s.material, pole, solids, jellies, berries, balls, bound, spawn: new THREE.Vector3(0, 0, 0), prepare(camera, share) { pole.thin(share); }, update(dt, t) { K.U.time.value = t; wobble(jellies, dt, t); } };
 }
 
 /** Obstacle course through a candy valley. All islands double as colliders.

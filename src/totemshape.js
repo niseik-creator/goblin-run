@@ -1,7 +1,7 @@
-// The shapes of the totem pole: thirteen faces on one axle, each a link of its own that can turn alone. Runs beside the game, which only
+// The shapes of the totem pole: twelve faces on one axle, each a link of its own that can turn alone. Runs beside the game, which only
 // gets finished points (see totem.js). Bodies are signed distance functions, hit by rays from the axle, with more of them in front.
 import { BufferGeometry } from 'three/src/core/BufferGeometry.js'; import { Float32BufferAttribute } from 'three/src/core/BufferAttribute.js'; import { Object3D } from 'three/src/core/Object3D.js';
-import { CylinderGeometry } from 'three/src/geometries/CylinderGeometry.js'; import { SphereGeometry } from 'three/src/geometries/SphereGeometry.js'; import { CatmullRomCurve3 } from 'three/src/extras/curves/CatmullRomCurve3.js'; import { Color } from 'three/src/math/Color.js'; import { Vector3 } from 'three/src/math/Vector3.js';
+import { SphereGeometry } from 'three/src/geometries/SphereGeometry.js'; import { CatmullRomCurve3 } from 'three/src/extras/curves/CatmullRomCurve3.js'; import { Color } from 'three/src/math/Color.js'; import { Vector3 } from 'three/src/math/Vector3.js';
 import { MeshoptSimplifier as M } from 'three/examples/jsm/libs/meshopt_simplifier.module.js';
 import { clamp, lerp, smooth, smin, ellipsoid, capsule } from './geo.js';
 
@@ -184,16 +184,6 @@ const LINKS = [
     for (let i = 0; i < 6; i++) { const a = lerp(.35, 1.9, i / 5), y = .375 + sin(a) * .315, z = cos(a) * .36 - .03; w.ball([0, min(.62, y), z], [.040, .070, .070], c, { ...o, nu: 8, nv: 6 }); } for (const [x, y, z, r] of [[-.24, .60, .10, .045], [.24, .60, .10, .045], [.32, .56, -.30, .060], [.49, .59, -.40, .054], [.65, .58, -.37, .044]]) w.ball([x, y, z], [r, r * 1.35, r * .7], c, { ...o, nu: 8, nv: 6 });
     w.both((s) => { w.eye(s * .190, .500, .076, .082, '#4f8a7a', { ahead: .5, deep: .6 }); w.pad(s * .290, .335, .052, .038, .010, '#f6bfc8', { kind: SATIN, soft: .4, na: 12, rings: 3 }); });
     laugh(w, 0, .335, .165, .150, '#f39a88'); w.both((s) => { const z = w.front(s * .115, .335); w.cord([[s * .115, .366, z + .01], [s * .112, .322, z + .022]], [.020, .004], '#fffaf0', { kind: SATIN, soft: .4, n: 4 }); w.ball([s * .20, .06, .22], [.11, .07, .12], c, { ...o, nu: 12, nv: 7 }); });
-  } },
-  { id: 'rabbit', h: 1.06, make(w) { // lilac, with mint in its ears. They stand upright under the ape's plank, which rests on a post behind them: so both can turn freely
-    const c = (x, y, z, k) => k.set('#b184e2').lerp(C('#d9a0ea'), smooth(.35, .75, cloud(x * 3 + 4, y * 3, z * 3 + 4))).lerp(C('#8fd6e2'), .8 * smooth(.62, .76, cloud(x * 2.6 + 9, y * 3.4 + 2, z * 2.6)) * smooth(.15, .45, y)), o = { kind: FELT, relief: .22, soft: .8, glitter: .10 };
-    w.body((x, y, z) => { const X = abs(x); let d = smax(ellipsoid(x, y - .30, z + .02, .50, .33, .46), -y, .07); d = smin(d, ellipsoid(x, y - .24, z - .36, .27, .19, .24), .12); return smin(d, ellipsoid(X - .27, y - .06, z - .36, .12, .075, .15), .03); }, c, { ...o, mid: .30, tall: .06, nu: 52, nv: 26 });
-    w.add(new CylinderGeometry(.235, .235, .62, w.n(14, 10), 1, true).translate(0, .77, -.10), '#c06f3e', { kind: WOOD, relief: .3, scale: .8 });
-    { const f = w.field; w.both((s) => { // long, plump and close together, leaning a little to one side
-      const lean = s * .13 - .08, bend = (k) => (x, y, z) => { const t = clamp((y + k) / (2 * k)); return [x * (.72 + .45 * sin(t * 2.6)) - lean * -.55 * t, y, z]; }, rot = [-.03, s * .16, 0], x0 = s * .150 - .015;
-      w.ball([x0, .775, .245], [.128, .285, .078], (x, y, z, k) => { c(x, y, z, k); k.lerp(C('#86dfe0'), .75 * smooth(.86, 1.04, y)); }, { ...o, rot, bend: bend(.285), nu: 18, nv: 14 }); w.ball([x0 + s * .003, .775, .312], [.078, .215, .034], (x, y, z, k) => k.set('#a6f0d2').lerp(C('#8f8be0'), smooth(.74, .58, y)), { ...o, soft: 1, rot, bend: bend(.215), nu: 14, nv: 10 }); }); w.field = f; }
-    w.both((s) => { w.eye(s * .245, .370, .072, .080, '#5b3f9a', { ahead: .4 }); w.line([[0, .235], [0, .195], [s * .04, .170], [s * .085, .188]], .009, '#6b3f96', { n: 10 }); });
-    w.pad(0, .265, .040, .028, .028, '#f08fc0', { kind: SATIN, soft: .3, na: 14 }); blush(w, .335, .240, .058, '#f29ad0');
   } },
   { id: 'ape', h: .76, make(w) { // milk chocolate, leaning on its arms on a wooden rim
     const o = { kind: CHOC, relief: .25, soft: .35, scale: 1.2 }, dark = '#74453d', skin = '#ab7466';
