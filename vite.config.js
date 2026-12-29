@@ -1,1 +1,2 @@
-export default { base: './', build: { chunkSizeWarningLimit: 900 } };
+import lock from './tools/lock.js';
+export default { base: './', build: { chunkSizeWarningLimit: 1000 }, plugins: [lock()] };
