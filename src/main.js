@@ -46,7 +46,8 @@ const shown = {}, write = (id, s) => { if (shown[id] !== s) $(id).textContent = 
 function hud() { write('gems', `◆ ${got}/${worlds.course?.gems.length || 0}`); write('clock', fmt(clock)); }
 
 let sunk = 0, sunk0 = 0; // how far the body still is below (or above) the step he has just taken
-function respawn(at = world.spawn) { sunk = sunk0 = 0; pos.copy(at); vel.set(0, 0, 0); grounded = true; carrier = null; squat = 0; stopDisco(); goblin.still(); }
+const still = { t: 0, y: 0, on: null }, pair = { x: 0, z: 0, at: -99 }, way = new THREE.Vector3();
+function respawn(at = world.spawn) { still.t = 0; sunk = sunk0 = 0; pos.copy(at); vel.set(0, 0, 0); grounded = true; carrier = null; squat = 0; stopDisco(); goblin.still(); }
 function restart() { clock = 0; got = 0; won = playing = false; document.body.classList.remove('won'); for (const g of worlds.course?.gems || []) { g.taken = false; g.mesh.visible = true; } safe.copy(world.spawn); hud(); }
 const PINK = new THREE.Color(0xff9fd6);
 // The disco: taking the flying mushroom starts dance and music, running or jumping ends it
@@ -94,7 +95,7 @@ function enter(m) {
   if (L.slab) world.slab.color.set(L.slab);
   const c = sun.shadow.camera; c.left = c.bottom = -L.shadow; c.right = c.top = L.shadow; c.near = 1; c.far = 40; c.updateProjectionMatrix();
   $('m-studio').setAttribute('aria-pressed', m === 'studio'); $('m-course').setAttribute('aria-pressed', m === 'course'); $('hud').hidden = m !== 'course';
-  magic.clear(); trail.clear(); heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; respawn(); restart(); camAt.copy(pos);
+  magic.clear(); trail.clear(); pair.at = -99; heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; respawn(); restart(); camAt.copy(pos);
   if (m === 'studio') setTimeout(fillCast, 250);
 }
 $('m-studio').onclick = () => { setMode('studio'); audio.play('click'); }; $('m-course').onclick = () => { if (!hushed && audio.muted) { audio.setMuted(false); showSound(); } setMode('course'); audio.play('click'); };
@@ -263,11 +264,25 @@ function footprint() {
   if (!carrier || carrier.dz !== undefined) return;
   goblin.updateMatrixWorld(true); const [a, b] = goblin.legs, n = Math.sin(heading), c = Math.cos(heading), ahead = (v) => (v.x - pos.x) * n + (v.z - pos.z) * c;
   a.foot.getWorldPosition(sole); b.foot.getWorldPosition(other); const left = ahead(other) > ahead(sole), p = left ? other : sole;
-  if (carrier?.dz !== undefined) return; // the raft would sail away from them
-  const X = p.x + n * .06, Z = p.z + c * .06; let rim = carrier; // where the ground goes on at the same height, the print stays flat
+  if (time - pair.at < .6 && Math.hypot(p.x - pair.x, p.z - pair.z) < .6) return; // the first short step would land on the pair he stood in
+  print(p, heading, left ? b.s : a.s, carrier, pos.y);
+}
+/** Standing still, both boots are on the ground. When he sets off, by foot or with a jump, he leaves the two prints he stood in.
+    Called before the figure is moved, so the boots are still where the last picture showed them. */
+function setOff(dt) {
+  if (grounded && !won && Math.hypot(vel.x, vel.z) < .15) { still.t += dt; still.y = pos.y; still.on = carrier; return; }
+  const { t, y, on } = still; still.t = 0;
+  if (t < .04 || won || !on || on.dz !== undefined || stun) return;
+  if (time - pair.at < 2.5 && Math.hypot(pair.x - at.x, pair.z - at.z) < .2) return; // hopping on the spot: they are there already
+  pair.x = at.x; pair.z = at.z; pair.at = time;
+  trail.clean(at.x, at.z, .72);
+  for (const leg of goblin.legs) { leg.foot.getWorldPosition(sole); way.set(0, 0, 1).transformDirection(leg.foot.matrixWorld); print(sole, Math.atan2(way.x, way.z), leg.s, on, y); }
+}
+function print(p, yaw, side, on, y) {
+  const n = Math.sin(yaw), c = Math.cos(yaw), X = p.x + n * .06, Z = p.z + c * .06; let rim = on; // where the ground goes on at the same height, the print stays flat
   if (rim) for (let i = 0; i < 12 && rim; i++) { const a = i * .5236, u = X + Math.sin(a) * .5, v = Z + Math.cos(a) * .5; if (!over(rim, u, v) && world.solids.some((s) => s !== rim && Math.abs(s.top - rim.top) < .06 && over(s, u, v, .05))) rim = null; }
-  if (world.jellies?.some((j) => Math.hypot(j.x - X, j.z - Z) < .68 && pos.y - j.ground > .15 && pos.y - j.ground < .6)) rim = null; // these are round all over
-  trail.step(X, pos.y, Z, heading, left ? b.s : a.s, rim);
+  if (world.jellies?.some((j) => Math.hypot(j.x - X, j.z - Z) < .68 && y - j.ground > .15 && y - j.ground < .6)) rim = null; // these are round all over
+  trail.step(X, y, Z, yaw, side, rim);
 }
 /** Magic and sound at certain moments of the victory and the dance */
 function cue(c) {
@@ -279,6 +294,7 @@ function cue(c) {
 }
 /** `part`: how far the picture is between the last two steps of the physics; makes the motion even at any frame rate. */
 function show(dt, snap, part = 1) {
+  if (!frozen) setOff(dt);
   if (before.distanceToSquared(pos) > 1) at.copy(pos); else { at.lerpVectors(before, pos, part); at.y += sunk0 + (sunk - sunk0) * part; }
   const turn = Math.atan2(Math.sin(heading - turned), Math.cos(heading - turned)); facing = heading - turn * (1 - part);
   goblin.position.copy(at); goblin.rotation.y = facing + goblin.turn;
@@ -325,7 +341,7 @@ function loop(now) {
 renderer.setAnimationLoop(loop); setTimeout(fillCast, 250); if (location.hash === '#bane') setMode('course');
 
 if (import.meta.env.DEV || location.search.includes('debug')) window.__g = {
-  THREE, get goblin() { return goblin; }, cast, audio, camera, pos, vel, controls, renderer, scene, get drawn() { return { ...drawn, quality }; }, worlds, setMode, wear, get loading() { return !!loading; }, brink, get heading() { return heading; }, set heading(v) { heading = v; }, state: () => ({ disco: disco >= 0, got, won, grounded, clock, mode, y: pos.y }),
+  THREE, trail, get goblin() { return goblin; }, cast, audio, camera, pos, vel, controls, renderer, scene, get drawn() { return { ...drawn, quality }; }, worlds, setMode, wear, get loading() { return !!loading; }, brink, get heading() { return heading; }, set heading(v) { heading = v; }, state: () => ({ disco: disco >= 0, got, won, grounded, clock, mode, y: pos.y }),
   stop() { renderer.setAnimationLoop(null); }, tick(n) { for (let i = 0; i < n; i++) { time += H; step(H); } show(n * H); },
   shot(phase, h) { renderer.setAnimationLoop(null); frozen = true; heading = h; goblin.freeze(phase); show(0, true); },
 };

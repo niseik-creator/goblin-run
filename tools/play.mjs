@@ -55,5 +55,12 @@ console.log('kant', await p.evaluate(() => {
   const at = (x, z, h) => { g.pos.set(x, 0, z); g.vel.set(0, 0, 0); g.heading = h; for (let i = 0; i < 60; i++) g.tick(1); return g.goblin.edge; };
   const o = { front: at(-5.35, 0, -Math.PI / 2), behind: at(-5.35, 0, Math.PI / 2), left: at(-5.35, 0, Math.PI), right: at(-5.35, 0, 0), middle: at(0, 1, 0), bridge: at(0, -9, Math.PI) }; at(-5.35, 0, Math.PI / 2); G.read = () => { G.x = 1; G.y = 0; return G; }; for (let i = 0; i < 80; i++) g.tick(1); o.steppedBack = g.goblin.edge; o.rest = +g.goblin.tip.toFixed(2); return JSON.stringify(o);
 }));
+// Setting off from a rest, also a short one, leaves exactly one print under each boot; hopping on the spot does not pile them up
+const pairs = await p.evaluate(() => {
+  const g = __g, G = g.controls; let x = 0, jump = false; g.setMode('course'); G.read = () => { G.x = x; G.y = 0; G.jump = jump; jump = false; return G; };
+  const run = (n, X = 0) => { x = X; for (let i = 0; i < n; i++) g.tick(1); }, feet = () => g.goblin.legs.map((l) => { const v = l.foot.getWorldPosition(new g.THREE.Vector3()); return [v.x, v.z, l.s]; });
+  const off = (move) => { const f = feet(), n = g.trail.list.length; move(); const l = g.trail.list; return f.every(([a, b, s]) => l.filter((q) => q[2] === s && Math.hypot(q[0] - a, q[1] - b) < .12).length === 1) && l.length <= n + 2; };
+  run(60); const o = { run: off(() => run(4, 1)) }; run(40, 1); run(42); o.again = off(() => run(4, -1)); run(20, -1); run(400); o.jump = off(() => { jump = true; run(30); }); run(150); const n = g.trail.list.length; jump = true; run(30); o.noPile = g.trail.list.length === n; return o;
+}); console.log('par', JSON.stringify(pairs)); if (!Object.values(pairs).every(Boolean)) process.exitCode = 1;
 await Promise.race([b.close(), new Promise((r) => setTimeout(r, 3000))]); // the browser does not always report that it has closed
-process.exit(0);
+process.exit(process.exitCode || 0);
