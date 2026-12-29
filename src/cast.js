@@ -3,12 +3,12 @@ import * as THREE from 'three';
 import { FIGURES } from './character.js';
 
 const STRIPS = import.meta.glob('./assets/who/*_sway.webp', { eager: true, query: '?url', import: 'default' });
-const KEY = 'goblin-figure', HINT = 'goblin-figure-hint', store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
+const KEY = 'goblin-figure', store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 const COLOUR = { gnist: 0xa86bff, stilk: 0x8fe860, bolle: 0xffa050, flora: 0xff7fc4 }, TALL = { gnist: 2.62, stilk: 3.62, bolle: 2.42, flora: 2.52 };
 const SPOTS = [[-1.62, -1.5], [0, -3.5], [1.62, -1.5]], TOUCH = .85, CLEAR = 1.5;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), swing = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-/** Raises the left hand and waves. */
-const WAVE = { seconds: 1.7, cues: [], frame: (t, idle) => ({ pose: { ...idle, aLs: 12, aLo: 148 + 17 * Math.sin(t * 13), aLe: 24, aLi: 0, roll: 4, headRoll: -6, wrist: 0, fist: 0, earUp: idle.earUp + 8 }, hands: [0, 0], y: 0, turn: 0 }) };
+/** Holds the left arm out and waves from the elbow, clear of the hat. */
+export const WAVE = { seconds: 1.7, cues: [], frame: (t, idle) => ({ pose: { ...idle, aLs: 14, aLo: 74 + 3 * Math.sin(t * 13), aLe: 10, aLi: 44 + 18 * Math.sin(t * 13), roll: 3, headRoll: -5, wrist: 0, fist: 0, earUp: idle.earUp + 8 }, hands: [0, 0], y: 0, turn: 0 }) };
 
 export const remembered = () => FIGURES.find((f) => f.id === store.get(KEY)) || FIGURES[0];
 /** Notes the choice and fetches the pictures of him for the loading screen before it needs them. */
@@ -81,6 +81,5 @@ export function makeCast(home, first, make, taken) {
         g.position.y = s.y; pop(g, s.age);
       }
     },
-    hint(ms, when, say) { if (store.get(HINT)) return; setTimeout(() => { if (store.get(HINT) || !when()) return; store.set(HINT, 1); say(); }, ms); },
   };
 }

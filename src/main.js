@@ -110,7 +110,7 @@ let fresh = 9;
 const cast = makeCast(worlds.studio.group, goblin.figure, (f) => { const g = new Goblin(f); g.wear(g.outfit = f.outfit || FIRST); return g; }, (now, s) => {
   const old = goblin; squat = 0; scene.remove(old); old.scale.setScalar(1); goblin = now; goblin.still(); goblin.phase = old.phase; goblin.run = old.run; goblin.position.copy(pos); goblin.rotation.set(0, facing, 0); scene.add(goblin); swatch(goblin.outfit); remember(goblin.figure); fresh = 0;
   magic.fire('spark', pos.x, pos.y, pos.z); magic.fire('spark', s.x, 0, s.z, .8); magic.wind(pos.x, pos.y, pos.z, { turns: 1.8, high: 2.3, wide: .8, life: 1, power: 1, yaw: heading }); magic.wind(s.x, 0, s.z, { turns: 1.8, high: 2.3, wide: .8, life: 1.15, yaw: heading + 3 }); magic.star(pos.x, pos.y + 1.5, pos.z, 1.2, .7); magic.star(s.x, 1.7, s.z, .9, .8, .12);
-  audio.play('swirl'); audio.play('glint'); navigator.vibrate?.(20); toast(`Nu er du ${goblin.figure.name}!`, 2000); return old;
+  audio.play('swirl'); audio.play('glint'); navigator.vibrate?.(20); return old;
 });
 const fillCast = () => cast.fill(() => mode === 'studio' && !loading);
 // Every time he enters the course he runs through some outfits, and magic flies up to the button that does it. He keeps the last one.
@@ -239,7 +239,7 @@ function frameCamera(dt, snap) {
   sun.target.position.copy(at); sun.position.set(at.x + 8, at.y + 9.6, at.z + 5.6);
 }
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 44 : 39; camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize(); enter('studio'); if (location.hash !== '#bane') { toast('Styr med joysticket', 2600); cast.hint(3000, () => mode === 'studio' && !loading, () => toast('Løb ind i en figur, og bliv den!', 3200)); }
+addEventListener('resize', resize); resize(); enter('studio'); if (location.hash !== '#bane') { toast('Styr med joysticket', 2600); }
 
 /** The boot that touches down is the one furthest ahead. The moving wafer gets no prints: they would hang in the air. */
 const sole = new THREE.Vector3(), other = new THREE.Vector3();

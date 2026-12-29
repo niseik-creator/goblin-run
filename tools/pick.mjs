@@ -6,7 +6,7 @@ p.on('pageerror', (e) => check('page error', false, e.message)); p.on('requestfa
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), snap = (n) => out && p.screenshot({ path: `${out}/pick_${n}.png` }), view = (width, height) => p.setViewport({ width, height, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const st = () => p.evaluate(() => ({ id: __g.goblin.figure.id, x: __g.pos.x, z: __g.pos.z, there: __g.cast.spots.map((s) => s.g?.figure.id), near: Math.min(...__g.cast.spots.map((s) => Math.hypot(__g.pos.x - s.x, __g.pos.z - s.z))), toast: document.getElementById('toast').textContent }));
 await view(390, 844); await p.goto(url); await p.waitForFunction('window.__g'); await wait(1900); await snap('start'); check('three others are there', (await st()).there.filter(Boolean).length === 3, (await st()).there.join());
-await wait(1700); check('hint', /Løb ind i en figur/.test((await st()).toast)); await snap('hint');
+await wait(1700); check('no text about swapping', !/Løb ind/.test((await st()).toast)); await snap('hint');
 for (const [w, h] of [[320, 568], [844, 390]]) { await view(w, h); await wait(400); await snap(`${w}`); }
 await view(390, 844); await wait(400);
 const fps = await p.evaluate(() => new Promise((r) => { let n = 0; const t0 = performance.now(); const f = () => { n++; performance.now() - t0 > 1500 ? r(Math.round(n / 1.5)) : requestAnimationFrame(f); }; f(); })); check('smooth with four figures', fps >= 50, `${fps} fps`);
@@ -15,7 +15,7 @@ const steer = async (x, z, done, ms = 5000) => { const t = await p.touchscreen.t
 for (let i = 0; i < 3; i++) {
   await steer(0, 1.2, (s) => Math.hypot(s.x, s.z - 1.2) < .4); const a = await st(), [x, z] = await p.evaluate((i) => [__g.cast.spots[i].x, __g.cast.spots[i].z], i), want = a.there[i];
   await steer(x, z, (s) => s.id !== a.id); await wait(150); await snap(`swap_${i}`); const c = await st();
-  check(`${a.id} becomes ${want}`, c.id === want && c.there[i] === a.id, c.there.join()); check('toast', c.toast.startsWith('Nu er du'), c.toast);
+  check(`${a.id} becomes ${want}`, c.id === want && c.there[i] === a.id, c.there.join()); check('no text on swap', !/Nu er du/.test(c.toast), c.toast);
   await steer(x, z, () => false, 700); await wait(200); const d = await st(); check('no swap straight back, and he does not walk through', d.id === want && d.near > .8, d.near.toFixed(2)); if (!i) { await wait(900); await snap('after'); }
 }
 await p.tap('#tex'); await wait(200); check('only his own clothes change', await p.evaluate(() => { const o = __g.goblin.outfit; return __g.cast.spots.every((s) => s.g.outfit !== o); }));

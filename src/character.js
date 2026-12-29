@@ -215,12 +215,36 @@ const noseGeometry = (kind) => kind === 'long'
 /** A long leg with a knee, from the hip down along -Y; `a` and `b` are the lengths of thigh and shin. The last bit is inside the boot and turns with it. */
 const longLeg = (a, b, top, low) => chainSkin(surface(20, 50, (u, v) => { const th = u * TAU, y = v * (a + b + .13), knee = Math.exp(-(((y - a) / .075) ** 2)), calf = Math.exp(-(((y - a - b * .36) / .13) ** 2)), r = lerp(top, low, Math.min(1, y / (a + b))) + .010 * knee, z = cos(th) * r; return [sin(th) * r, -y, z + (z > 0 ? .010 * knee : -.014 * calf)]; }), (x, y) => smooth(-a + .15, -a - .15, y) + smooth(-a - b + .045, -a - b - .045, y));
 
-/** One side of the wings: a large upper and a small lower leaf, paler towards the edge. */
+/** Outline of a wing leaf: along 0..1, across in units of its width. */
+const leafAt = (t, r) => [cos(t) * .5 * r + .5, sin(t) * r * (.55 + .45 * cos(t - .5))];
+/** One side of the wings: a large upper and a small lower leaf. The upper half of the picture is for the upper one. */
 function wingGeometry() {
-  const leaf = (len, wide, angle, drop) => surface(28, 16, (u, v) => { const t = u * TAU, r = v, a = angle, x0 = (cos(t) * .5 * r + .5) * len, y0 = sin(t) * r * wide * (.55 + .45 * cos(t - .5)), c = cos(a), n = sin(a); return [x0 * c - y0 * n, drop + x0 * n + y0 * c, -.05 * x0 * x0 + (.006 * (1 - r))]; });
-  const parts = [leaf(1.08, .24, .20, .0), leaf(.74, .20, -.55, -.08)], pos = [], col = [], idx = [], nor = []; let base = 0;
-  for (const g of parts) { const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(0, 0, -1); const e = pow(uv.getY(i), 2.2), vein = .12 * pow(abs(sin(uv.getX(i) * PI * 7)), 12) * uv.getY(i); col.push(lerp(.72, .10, e) + vein, lerp(.95, .72, e) + vein, lerp(.92, .74, e)); } for (const k of g.index.array) idx.push(k + base); base += p.count; }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); return g;
+  const pos = [], uvs = [], nor = [], idx = []; let base = 0;
+  for (const [k, [len, wide, a, drop]] of [[1.08, .24, .20, 0], [.74, .20, -.55, -.08]].entries()) {
+    const g = surface(40, 8, (u, v) => { const [x, y] = leafAt(u * TAU, v), x0 = x * len, y0 = y * wide; return [x0 * cos(a) - y0 * sin(a), drop + x0 * sin(a) + y0 * cos(a), -.05 * x0 * x0 + .012 * (1 - v)]; }), p = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) { const [x, y] = leafAt(uv.getX(i) * TAU, uv.getY(i)); pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(0, 0, -1); uvs.push(.02 + x * .96, (k ? .25 : .75) + y * .235); }
+    for (const n of g.index.array) idx.push(n + base); base += p.count;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); return g;
+}
+/** Insect wings: a thin clear skin with a net of veins, a strong front edge and a rainbow sheen that changes with the angle. */
+function wingMaterial() {
+  const W = 1024, H = 512, c = document.createElement('canvas'), q = c.getContext('2d'); c.width = W; c.height = H; q.lineCap = q.lineJoin = 'round';
+  for (const k of [0, 1]) {
+    const mid = k ? H * .75 : H * .25, at = ([x, y]) => [(.02 + x * .96) * W, mid - y * .235 * H], line = (pts, w, a) => { q.beginPath(); pts.forEach((p, i) => q[i ? 'lineTo' : 'moveTo'](...at(p))); q.lineWidth = w; q.strokeStyle = `rgba(22,104,122,${a})`; q.stroke(); };
+    const skin = q.createLinearGradient(0, 0, W, 0); skin.addColorStop(0, 'rgba(120,226,222,.42)'); skin.addColorStop(.35, 'rgba(176,244,240,.22)'); skin.addColorStop(1, 'rgba(206,240,255,.26)'); q.fillStyle = skin; q.fillRect(0, k * H / 2, W, H / 2);
+    // Long veins fan out from the root to the edge; short ones between them make the cells
+    const ends = [1.75, 1.05, .55, .12, -.38, -1.0, -1.8], veins = ends.map((t) => { const [x, y] = leafAt(t, 1); return (u) => [x * u, y * (u * .55 + .45 * u * u * (3 - 2 * u)) + .05 * sin(u * PI) * sign(y)]; });
+    for (const v of veins) line(Array.from({ length: 25 }, (_, i) => v(i / 24)), 5, .85);
+    for (let i = 0; i < veins.length - 1; i++) for (let n = 0; n < 5; n++) { const u = .30 + n * .145 + (i % 2) * .07, a = veins[i](u), b = veins[i + 1](Math.min(.97, u + .03 * (n % 2 ? 1 : -1))); line([a, [(a[0] + b[0]) / 2 + .012, (a[1] + b[1]) / 2], b], 3, .68); }
+    line(Array.from({ length: 81 }, (_, i) => leafAt(i / 80 * TAU, .985)), 7, .8); line(Array.from({ length: 31 }, (_, i) => leafAt(.35 + i / 30 * 2.6, .97)), 13, .9);
+  }
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  const m = new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, roughness: .35, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .22 });
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>
+    { float f = 1. - abs(dot(normalize(vNormal), normalize(vViewPosition))); vec3 film = .5 + .5 * cos(6.2832 * (vMapUv.x * 1.1 + vMapUv.y * 1.6 + f * 1.4 + vec3(0., .33, .67)));
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, film, .30 * (1. - smoothstep(.45, .8, diffuseColor.a))); gl_FragColor.a = min(1., gl_FragColor.a + .10 * f); }`); };
+  return m;
 }
 
 // ---------------------------------------------------------------- animation, traced frame by frame
@@ -308,19 +332,19 @@ function totter(t, dir, idle) {
     rp: f ? -5 * tip : 9 * tip, lp: f ? -5 * tip : 9 * tip, rl: .05 * Math.max(0, w - .35), ll: .05 * Math.max(0, -w - .35),
   };
 }
-/** An edge beside him (s: -1 his right, 1 his left): he topples out over it on one leg, flaps, pulls his arms in and swings
- * back up, as in the video. Then he stands still for a while. `roll` tips the whole body about the boot on the edge. */
+/** An edge beside him (s: -1 his right, 1 his left): he is just a little out of balance: lifts the other leg a bit, leans
+ * slightly, steadies himself with his arms and finds his feet again. Then he stands still for a while. `roll` tips the whole body about the boot on the edge. */
 const TOPPLE = 7.5;
 function topple(time, s, idle) {
   const t = (time % TOPPLE) - .2, over = smooth(.12, .62, t) ** 1.5 * (1 - smooth(2.2, 2.85, t)), hold = smooth(.45, .7, t) * (1 - smooth(1.95, 2.15, t)), tuck = smooth(1.98, 2.2, t) * (1 - smooth(3.1, 3.6, t)), fling = smooth(0, .25, t) * (1 - smooth(1.98, 2.2, t)), calm = 1 - .45 * smooth(.7, 1.9, t);
-  const flap = sin(t * 17) * calm, back = 7 * smooth(2.6, 2.95, t) * (1 - smooth(2.95, 3.4, t)), leg = smooth(.25, .65, t) * (1 - smooth(2.15, 2.6, t)), slip = smooth(0, .2, t) * (1 - smooth(.3, .6, t));
-  const out = [lerp(10, -6, hold) + 14 * flap * hold, lerp(105, 62, over) + 20 * flap * hold, 12, 4], inn = [8 - 16 * flap * hold, lerp(118, 128, over) + 22 * sin(t * 17 + 1.3) * calm * hold, 14, 4], fist = [32, 34, 84, -72];
+  const flap = sin(t * 9) * calm, back = 1.5 * smooth(2.6, 2.95, t) * (1 - smooth(2.95, 3.4, t)), leg = smooth(.25, .65, t) * (1 - smooth(2.15, 2.6, t)), slip = smooth(0, .2, t) * (1 - smooth(.3, .6, t));
+  const out = [4 + 5 * flap * hold, lerp(62, 56, over) + 9 * flap * hold, 14, 4], inn = [4 - 5 * flap * hold, lerp(66, 80, over) + 10 * sin(t * 9 + 1.3) * calm * hold, 16, 4], fist = [8, 44, 24, -14];
   const arm = (a, k) => { const base = k ? [idle.aRs, idle.aRo, idle.aRe, idle.aRi] : [idle.aLs, idle.aLo, idle.aLe, idle.aLi]; return base.map((v, i) => lerp(lerp(v, a[i], fling), fist[i], tuck)); }, right = s < 0, z = right ? 1 : -1;
-  const near = { x: Q.feet + .02 * leg, l: 0, p: -14 * slip }, far = { x: Q.feet + .27 * leg, l: .27 * leg + .05 * tuck * (1 - over), p: 8 * leg }, [r, l] = right ? [near, far] : [far, near];
+  const near = { x: Q.feet + .02 * leg, l: 0, p: -14 * slip }, far = { x: Q.feet + .07 * leg, l: .11 * leg, p: 6 * leg }, [r, l] = right ? [near, far] : [far, near];
   return {
-    pose: { ...idle, ...arms(arm(right ? out : inn, true), arm(right ? inn : out, false)), bob: idle.bob - .06 * slip - .04 * tuck, roll: z * (6 * over - 5 * tuck * (1 - over)), headRoll: -z * (16 * over + 6 * tuck * (1 - over)), headPitch: idle.headPitch - 7 * hold + 9 * tuck, headYaw: s * 8 * hold,
-      hat: idle.hat + 6 * flap * hold, hatSide: z * (14 * over - 16 * tuck), earUp: idle.earUp + 12 * hold + 5 * flap * hold, earTip: idle.earTip + 9 * flap * hold, rx: r.x, rl: r.l, rp: r.p, lx: l.x, ll: l.l, lp: l.p, fist: tuck > .5 ? 1 : 0 },
-    roll: z * (57 * over + 2.5 * sin(t * 8.5) * hold - back), slide: smooth(0, .3, t) * (1 - smooth(2.9, 3.6, t)),
+    pose: { ...idle, ...arms(arm(right ? out : inn, true), arm(right ? inn : out, false)), bob: idle.bob - .06 * slip - .04 * tuck, roll: z * (2.5 * over - 1.5 * tuck * (1 - over)), headRoll: -z * (5 * over + 1.5 * tuck * (1 - over)), headPitch: idle.headPitch - 2 * hold + 2 * tuck, headYaw: s * 5 * hold,
+      hat: idle.hat + 2 * flap * hold, hatSide: z * (6 * over - 5 * tuck), earUp: idle.earUp + 6 * hold + 2 * flap * hold, earTip: idle.earTip + 4 * flap * hold, rx: r.x, rl: r.l, rp: r.p, lx: l.x, ll: l.l, lp: l.p, fist: 0 },
+    roll: z * (7 * over + 1.6 * sin(t * 4.5) * hold - back), slide: smooth(0, .3, t) * (1 - smooth(2.9, 3.6, t)),
   };
 }
 // ---------------------------------------------------------------- party: the victory and the disco dance
@@ -450,8 +474,8 @@ export class Goblin extends THREE.Group {
     });
 
     if (F.wings) {
-      const g = wingGeometry(), m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .5, emissive: 0x7fe8e0, emissiveIntensity: .38 });
-      this.wings = [-1, 1].map((s) => { const w = new THREE.Group(); w.position.set(s * .05, .24 + F.up, -.215); w.scale.x = s; chest.add(w); const o = mesh(g, m, w); o.receiveShadow = false; return w; });
+      const g = wingGeometry(), m = wingMaterial();
+      this.wings = [-1, 1].map((s) => { const w = new THREE.Group(); w.position.set(s * .05, .24 + F.up, -.215); w.scale.x = s; chest.add(w); const o = mesh(g, m, w); o.receiveShadow = o.castShadow = false; return w; });
     }
 
     this.apply(idlePose(0)); this.updateMatrixWorld(true);
@@ -539,6 +563,16 @@ export class Goblin extends THREE.Group {
     p.needsUpdate = n.needsUpdate = true;
   }
 
+  /** Would this arm go up through the hat? Looks at elbow, wrist, palm and finger tips in the space of the head. */
+  bumps(A) {
+    const [y0, r0] = this.figure.roof, H = this.head, S = A.a.parent, v = this._b ||= new THREE.Vector3(), inv = (this._q ||= new THREE.Quaternion()).copy(H.quaternion).invert(), { upper, fore } = this.figure.arm;
+    for (const [d, bone] of [[0, 1], [fore * .5, 1], [0, 2], [.16, 2], [.33, 2]]) {
+      v.set(0, -d, 0); if (bone === 2) { v.applyQuaternion(A.h.quaternion); v.y -= fore; } v.applyQuaternion(A.b.quaternion); v.y -= upper; v.applyQuaternion(A.a.quaternion); v.x *= A.s; v.add(S.position).sub(H.position).applyQuaternion(inv).divideScalar(this.figure.head);
+      if (v.y > y0 - .05 + Math.max(0, Math.hypot(v.x, v.z) - r0 - .08) * 2.2) return true;
+    }
+    return false;
+  }
+
   /** Thigh and shin reach from the hip to the ankle (d away); the knee points forwards and a little out. */
   bend(L, d, [a, b]) {
     const l = d.length(), k = Math.max(1, l / (a + b) * 1.002), n = l / k, u = d.divideScalar(l), w = new THREE.Vector3(L.s * .22, 0, 1); w.addScaledVector(u, -w.dot(u)).normalize();
@@ -559,7 +593,7 @@ export class Goblin extends THREE.Group {
     // Breathing: the chest swells, everything attached to it keeps its size and is only carried along
     const bx = 1 + .035 * p.breath, by = 1 + .016 * p.breath, bz = 1 + .055 * p.breath;
     this.chest.scale.set(bx, by, bz); this.head.scale.set(F.head / bx, F.head / by, F.head / bz); this.scarf.scale.set(F.scarf / bx, 1 / by, F.scarf / bz);
-    if (this.wings) { const t = this.time, air = this.air || 0, a = lerp(16 + 13 * sin(t * 3.1), 10 + 38 * sin(t * 34), air); for (const w of this.wings) w.rotation.set(0, sign(w.scale.x) * a * D, 0); }
+    if (this.wings) { const t = this.time, air = this.air || 0, a = lerp(16 + 13 * sin(t * 3.1), 26 + 26 * sin(t * 34), air); for (const w of this.wings) w.rotation.set(0, sign(w.scale.x) * a * D, 0); }
     for (const A of this.arms) A.a.parent.scale.set(A.s / bx, 1 / by, 1 / bz);
     this.hat.forEach((h, i) => i && rot(h, p.hat * i * .5, p.hatSide * i * .5, 0));
     for (const e of this.ears) {
@@ -568,9 +602,10 @@ export class Goblin extends THREE.Group {
     }
     for (const [i, A] of this.arms.entries()) {
       const [s, o, e, n] = i ? [p.aLs, p.aLo, p.aLe, p.aLi] : [p.aRs, p.aRo, p.aRe, p.aRi];
-      A.a.rotation.set(-s * D, 0, (o + F.splay * clamp(1 - o / 90)) * D, 'XYZ');
-      A.b.rotation.set(-e * D, (p.twist + (this.fore ? this.fore[i] : 0)) * D, n * D, 'ZXY');
-      A.h.rotation.set(0, 0, (p.wrist + (this.fore ? this.fore[i + 2] : 0)) * D);
+      const w = (p.wrist + (this.fore ? this.fore[i + 2] : 0)) * D, tw = (p.twist + (this.fore ? this.fore[i] : 0)) * D, out = o + F.splay * clamp(1 - o / 90);
+      // k: how far the arm is taken down and folded in
+      const put = (k) => { A.a.rotation.set(-lerp(s, Math.min(s, 20), k) * D, 0, lerp(out, Math.min(out, 48), k) * D, 'XYZ'); A.b.rotation.set(-lerp(e, Math.min(e, 30), k) * D, tw, lerp(n, clamp(n, -60, 45), k) * D, 'ZXY'); A.h.rotation.set(0, 0, w); };
+      put(0); if (F.roof && this.bumps(A)) { let lo = 0, hi = 1; for (let q = 0; q < 7; q++) { const m = (lo + hi) / 2; put(m); if (this.bumps(A)) lo = m; else hi = m; } put(hi); }
       const hand = this.hands ? this.hands[i] : p.fist > .45 ? 1 : 0; A.open.visible = hand === 0; A.fist.visible = hand === 1; A.point.visible = hand === 2; A.pair.visible = hand === 3;
     }
     const v = this._v ||= new THREE.Vector3(), q = new THREE.Vector3(0, -1, 0);
