@@ -77,7 +77,7 @@ async function loadCourse() {
     const seen = []; world.group.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; seen.push(o); } });
     show(0, true); for (const o of seen) o.frustumCulled = true; await frame(); choose(); await frame(); await frame(); await loader.finish();
   } catch (e) { console.error(e); worlds.course = null; enter('studio'); toast('Banen kunne ikke åbnes. Prøv igen.', 4000); loader.fail(); return; }
-  last = performance.now(); acc = 0; loader.close();
+  last = performance.now(); acc = 0; loader.close(); setTimeout(worlds.course.slim, 1500);
   toast('Saml krystallerne og find portalen!', 2600); intro();
 }
 function setMode(m) {
@@ -216,6 +216,7 @@ function step(dt) {
   if (!d.taken && !busy && away < 1.05 && Math.abs(pos.y - d.y) < 1.6) startDisco();
   if (!d.taken && away < 16 && Math.floor(time * 3) !== Math.floor((time - dt) * 3)) { const p = d.flyer.position, a = Math.random() * 6.28; magic.star(p.x + Math.cos(a) * .9, p.y + Math.random() * 1.3 - .5, p.z + Math.sin(a) * .9, .34, .8); }
   const u = world.U; groove += ((disco >= 0 && disco < DANCE.beat * 32 ? 1 : 0) - groove) * (1 - Math.exp(-dt * 4)); u.party.value = groove < .002 ? 0 : groove; if (disco >= 0) u.beat.value = disco / DANCE.beat; else if (groove > .002) u.beat.value += dt / DANCE.beat;
+  const heard = disco >= 0 ? u.beat.value : audio.beats; let lamp = u.lamps.value + dt * 126 / 60; if (heard !== null) { const off = ((heard - lamp + 2) % 4 + 4) % 4 - 2; lamp += off * (1 - Math.exp(-dt * 5)); } u.lamps.value = lamp % 4; // glides into step with the music
   const now = Math.floor(u.beat.value); if (disco >= 0 && now !== tick && disco < DANCE.beat * 32) { // magic on the beat: stars over the mushrooms, a ring from his feet
     tick = now; for (const j of [0, 2, 5]) { const q = d.dancers[(now * 3 + j) % d.dancers.length]; magic.star(q.m.position.x, q.m.position.y + q.k + .35, q.m.position.z, .5, .7, j * .04); }
     { const q = d.dancers[(now * 5) % d.dancers.length]; magic.fire('spark', q.m.position.x, q.m.position.y, q.m.position.z, .45, now % 2); } if (now % 8 === 0) magic.wind(pos.x, pos.y, pos.z, { turns: 2.2, high: 1.9, wide: .95, life: 1.5, yaw: now }); if (now % 4 === 0 && now) magic.fire('spark', pos.x, pos.y, pos.z, .75); }

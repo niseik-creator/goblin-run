@@ -189,14 +189,28 @@ export function* makeCourse() {
   yield .97;
   for (const m of near) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); m.userData = { box: m.geometry.boundingBox.clone().translate(m.position).expandByScalar(1.1), solid: m.material, fade: m.material === K.turf ? K.turfFade : K.candyFade }; m.updateMatrix(); m.matrixAutoUpdate = false; }
   const line = new THREE.Ray(), hit = new THREE.Vector3();
+  // Simpler versions for the distance and for the shadows. They come one by one; until then, or without a worker, everything is drawn in full
+  const slim = () => {
+    let w; try { w = new Worker(new URL('./lod.js', import.meta.url), { type: 'module' }); } catch { return; } let i = 0;
+    const next = () => {
+      const m = near[i]; if (!m) return w.terminate(); const { index, attributes: { position: p, color: c, normal: n } } = m.geometry; if (!index) { i++; return next(); }
+      const q = [p, n, c].map((a) => a && new Float32Array(a.array)), a = index.array.slice(); w.postMessage({ id: i, index: a, position: q[0], normal: q[1], color: q[2] }, [a, ...q].filter(Boolean).map((v) => v.buffer));
+    };
+    w.onerror = () => w.terminate();
+    w.onmessage = ({ data: { id, low } }) => {
+      const m = near[id], g = m.geometry, old = g.index, all = new old.array.constructor(old.count + low.length); all.set(old.array); all.set(low, old.count); g.setIndex(new THREE.BufferAttribute(all, 1));
+      const full = [0, old.count], less = [old.count, low.length]; m.userData.full = full; m.userData.less = less; g.setDrawRange(...full);
+      let was; m.onBeforeShadow = () => { was = g.drawRange.start; g.setDrawRange(...less); }; m.onAfterShadow = () => g.setDrawRange(...(was ? less : full)); i = id + 1; setTimeout(next, 30);
+    }; next();
+  };
   const world = {
     /** Before each picture: which things may dissolve in front of him, and what can be left out. */
     prepare(camera, share) {
       const f = K.U.focus.value, reach = line.origin.copy(camera.position).distanceTo(f); line.direction.copy(f).sub(camera.position).normalize();
-      for (const m of near) { const u = m.userData, on = u.box.containsPoint(camera.position) || (line.intersectBox(u.box, hit) && hit.distanceTo(camera.position) < reach); m.material = on ? u.fade : u.solid; }
+      for (const m of near) { const u = m.userData, on = u.box.containsPoint(camera.position) || (line.intersectBox(u.box, hit) && hit.distanceTo(camera.position) < reach); m.material = on ? u.fade : u.solid; if (u.less) m.geometry.setDrawRange(...(u.box.distanceToPoint(camera.position) > 5 + 10 * share ? u.less : u.full)); }
       K.economise(camera, share);
     },
-    U: K.U, disco, group, solids, blocks, gems, pads, jellies, focus: K.U.focus.value, px: K.U.px, floor: -4.4, spawn: new THREE.Vector3(0, 0, 1.5), portal: { x: -11.2, y: 4.9, z: -37.6 },
+    slim, near, U: K.U, disco, group, solids, blocks, gems, pads, jellies, focus: K.U.focus.value, px: K.U.px, floor: -4.4, spawn: new THREE.Vector3(0, 0, 1.5), portal: { x: -11.2, y: 4.9, z: -37.6 },
     beam: { x: 18, z: -51, y: 2.4, a: 0, half: 3.95 },
     update(dt, t) {
       const z = -42.2 + Math.cos(t * .8) * 2.0, y = 3 + Math.cos(t * .8) * .35;

@@ -17,7 +17,7 @@ export function noise(x, y, z = 0) {
 }
 
 /** Shared uniforms: time and the player's position (props between camera and player dissolve). */
-export const U = { time: { value: 0 }, focus: { value: new THREE.Vector3() }, tall: { value: 0 }, px: { value: 800 }, party: { value: 0 }, beat: { value: 0 } };
+export const U = { time: { value: 0 }, focus: { value: new THREE.Vector3() }, tall: { value: 0 }, px: { value: 800 }, party: { value: 0 }, beat: { value: 0 }, lamps: { value: 0 } };
 const HASH = 'float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}';
 // Clears the view from the camera to the player and round his head, so that it never sticks into a roof or a branch
 const FADE = `{ vec3 ab=uFocus-cameraPosition; float k=dot(vW-cameraPosition,ab)/dot(ab,ab); vec3 e=vW-cameraPosition-ab*clamp(k,0.,1.);e.y-=clamp(e.y,0.,uTall);float d=length(e);
@@ -42,7 +42,7 @@ let patched = 0;
 function patch(m, { vertex = '', head = '', color = '', emissive = '', rough = '', dance = '' }, fade = false) {
   const id = `candy${patched++}`; m.customProgramCacheKey = () => id;
   m.onBeforeCompile = (s) => {
-    s.uniforms.uTime = U.time; s.uniforms.uFocus = U.focus; s.uniforms.uTall = U.tall; s.uniforms.uParty = U.party; s.uniforms.uBeat = U.beat;
+    s.uniforms.uTime = U.time; s.uniforms.uFocus = U.focus; s.uniforms.uTall = U.tall; s.uniforms.uParty = U.party; s.uniforms.uBeat = U.beat; s.uniforms.uLamps = U.lamps;
     s.vertexShader = `uniform float uTime,uParty,uBeat;uniform vec3 uFocus;varying vec3 vW;${head}\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       ${vertex}
       ${dance}
@@ -51,7 +51,7 @@ function patch(m, { vertex = '', head = '', color = '', emissive = '', rough = '
         q=instanceMatrix*q;
       #endif
       vW=(modelMatrix*q).xyz; }`);
-    s.fragmentShader = `uniform float uTime,uParty,uBeat;uniform vec3 uFocus;uniform float uTall;varying vec3 vW;${head.replace(/attribute[^;]*;/g, '')}${HASH}\n` + s.fragmentShader
+    s.fragmentShader = `uniform float uTime,uParty,uBeat,uLamps;uniform vec3 uFocus;uniform float uTall;varying vec3 vW;${head.replace(/attribute[^;]*;/g, '')}${HASH}\n` + s.fragmentShader
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${fade ? FADE : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${color}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${rough}`)
@@ -72,11 +72,14 @@ const SWEET = {
     vec3 V=normalize(vViewPosition);float f=pow(1.-max(0.,dot(normalize(vNormal),V)),2.5);vec3 R=inverseTransformDirection(reflect(-V,normalize(vNormal)),viewMatrix);
     totalEmissiveRadiance+=(1.-vY.x)*(.03+.6*f)*mix(vec3(.45,.25,.4),vec3(.62,.6,1.),smoothstep(-.1,.5,R.y))*.55*min(vec3(1.),diffuseColor.rgb*5.+.12);
     totalEmissiveRadiance+=(1.-vY.x)*smoothstep(.62,.8,R.y)*smoothstep(.25,.4,R.x)*(1.-smoothstep(.55,.7,R.x))*.35;
-    totalEmissiveRadiance+=diffuseColor.rgb*(vY.y+vY.z*(.10+.55*f)); totalEmissiveRadiance+=vY.z*f*step(.62,h3(floor(vW*120.)))*vec3(.55,.45,.6);
+    float shine=vY.y;if(shine>9.){float w=.5+.5*cos(1.5708*(uLamps-2.*floor(shine-9.5)));shine=.10+1.9*w*w;diffuseColor.rgb*=.42+.58*w;} // fairy lights: every other one swells on the first beat, the rest on the third
+    totalEmissiveRadiance+=diffuseColor.rgb*(shine+vY.z*(.10+.55*f)); totalEmissiveRadiance+=vY.z*f*step(.62,h3(floor(vW*120.)))*vec3(.55,.45,.6);
     if(uParty>.001)totalEmissiveRadiance+=vD*uParty*diffuseColor.rgb*(.03+.20*pow(1.-fract(uBeat),2.))*vec3(1.,.72,.92); }`,
 };
-export const candy = patch(new THREE.MeshStandardMaterial({ vertexColors: true }), SWEET), candyFade = patch(new THREE.MeshStandardMaterial({ vertexColors: true }), SWEET, true);
+export const candy = patch(new THREE.MeshStandardMaterial({ vertexColors: true }), SWEET), /** The same for sets of many: one material for both would be set up anew all the time. */ crowd = patch(new THREE.MeshStandardMaterial({ vertexColors: true }), SWEET), candyFade = patch(new THREE.MeshStandardMaterial({ vertexColors: true }), SWEET, true);
 
+/** As `glow`: a fairy light that breathes with the music, in group 0 or 1. */
+const LAMP = 10;
 /** Gives a geometry its colour (constant or per vertex) and surface properties. */
 export function part(geo, c, { glitter = 0, swirl = 0, phase = null, rough = .85, glow = 0, fuzz = 0, flat = false, at, rot, scale } = {}) {
   if (flat) { geo = geo.index ? geo.toNonIndexed() : geo; geo.computeVertexNormals(); }
@@ -252,7 +255,7 @@ export function house() {
   const C = [.50, -.38]; put(bend(new THREE.CylinderGeometry(.27, .33, .85, 9, 4), (v) => { const k = 1 + .09 * sin(v.y * 14 + v.x * 6); v.x *= k; v.z *= k; }), 0x3f2850, { rough: .8, at: [C[0], 3.02, C[1]] }); put(new THREE.CylinderGeometry(.33, .30, .11, 9), 0x2b1b3c, { at: [C[0], 3.46, C[1]] }); put(new THREE.CylinderGeometry(.12, .17, .42, 8), 0x3f8f90, { at: [C[0] + .02, 3.70, C[1]] });
   out.push(branch([[C[0] + .02, 3.85, C[1]], [C[0] - .07, 4.15, C[1] + .02], [C[0] + .03, 4.42, C[1]], [C[0] + .20, 4.56, C[1]], [C[0] + .26, 4.80, C[1]], [C[0] + .16, 4.98, C[1]]], .10, .035, 14, 0x1f1626));
   for (const [x, y, dx, dy] of [[-.05, 4.2, -.16, .14], [.05, 4.4, -.10, .2], [.2, 4.55, .17, .02], [.25, 4.8, .15, .12]]) out.push(branch([[C[0] + x, y, C[1]], [C[0] + x + dx * .6, y + dy * .3, C[1]], [C[0] + x + dx, y + dy, C[1]]], .04, .012, 5, 0x1f1626));
-  for (let i = 0; i < 11; i++) ball(.045 + .015 * (i % 2), [0xffc6dc, 0xfff0c4, 0xc4e4ff][i % 3], [C[0] + .15 * sin(i * 1.9) + .012 * i, 3.62 + i * .115, C[1] + .15 * cos(i * 1.9)], { glow: .8 });
+  for (let i = 0; i < 11; i++) ball(.045 + .015 * (i % 2), [0xffc6dc, 0xfff0c4, 0xc4e4ff][i % 3], [C[0] + .15 * sin(i * 1.9) + .012 * i, 3.62 + i * .115, C[1] + .15 * cos(i * 1.9)], { glow: LAMP + i % 2 });
   // Lean-to on the left: dark red boards, striped posts, a thick straw roof with a red cap
   box(.92, .86, 1.15, 0x6e2438, { at: [-1.46, .43, -.12] }); for (let i = 0; i < 5; i++) box(.02, .8, .02, 0x4c1828, { at: [-1.84 + i * .19, .42, .465] });
   for (const x of [-1.86, -1.46, -1.08]) out.push(cane(.05, .8, { at: [x, .44, .50] }));
@@ -427,7 +430,7 @@ export function stream(pts, half, r) {
   const o = new THREE.Mesh(g, water), at = path.getSpacedPoints(50); o.receiveShadow = true; o.covers = (x, z, d = 0) => at.some((p) => hypot(p.x - x, p.z - z) < half + d); return o;
 }
 /** Same prop many times, spread through the valley outside the course. */
-export function scatter(geo, n, s0, s1, sink = .05, mat = candy) {
+export function scatter(geo, n, s0, s1, sink = .05, mat = crowd) {
   const m = new THREE.InstancedMesh(geo, mat, n); let i = 0, guard = 0;
   while (i < n && guard++ < 9000) {
     const x = 4 + (rnd() - .5) * 170, z = -27 + (rnd() - .5) * 190, d = hypot(x - 4, (z + 27) / 1.35); if (d < 21 || rnd() < (d - 40) / 90 || Math.min(abs(x - river(z)), abs(x - river2(z))) < 5.6) continue;
@@ -486,5 +489,5 @@ export function festive() {
 export function lights(a, b, n = 16) {
   const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), at = (t) => A.clone().lerp(B, t).add(new THREE.Vector3(0, -sin(t * PI) * A.distanceTo(B) * .12, 0)), C = [0xffd36b, 0xff6b8b, 0x7fe0ff, 0xffa94d, 0xb0ff8a];
   const out = [part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([0, .25, .5, .75, 1].map(at)), 24, .015, 4), 0x3a2a3a)];
-  for (let i = 1; i < n; i++) { const p = at(i / n); out.push(part(new THREE.SphereGeometry(.075, 8, 6), C[i % 5], { glow: 1.6, at: [p.x, p.y - .08, p.z] })); } return merge(out);
+  for (let i = 1; i < n; i++) { const p = at(i / n); out.push(part(new THREE.SphereGeometry(.09, 8, 6), C[i % 5], { glow: LAMP + i % 2, at: [p.x, p.y - .08, p.z] })); } return merge(out);
 }

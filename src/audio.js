@@ -136,6 +136,8 @@ export function makeAudio() {
     play(name, ...a) { if (ctx && ctx.state === 'running' && !muted) FX[name](...a); },
     /** For tests: the note of the last jump and the chord of the music. */
     get tune() { return { lead, chord: chord(), fits: TRIAD[chord()].includes(lead % 12) }; },
+    /** Beats since the music began, as heard right now; null while it is silent. */
+    get beats() { return begun && !muted && ctx.state === 'running' ? (ctx.currentTime - (ctx.outputLatency || 0) - begun) * 126 / 60 : null; },
     get muted() { return muted; },
     setMuted(m) {
       muted = m;
