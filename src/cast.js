@@ -4,7 +4,7 @@ import { FIGURES } from './character.js';
 
 const STRIPS = import.meta.glob('./assets/who/*_sway.webp', { eager: true, query: '?url', import: 'default' });
 const KEY = 'goblin-figure', store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
-const COLOUR = { gnist: 0xa86bff, stilk: 0x8fe860, bolle: 0xffa050, flora: 0xff7fc4 }, TALL = { gnist: 2.62, stilk: 3.62, bolle: 2.42, flora: 2.52 };
+const COLOUR = { gnist: 0xa86bff, stilk: 0x8fe860, bolle: 0xffa050, flora: 0xff7fc4 }, TALL = { gnist: 2.62, stilk: 3.62, bolle: 2.76, flora: 2.52 };
 // Side by side in the far right corner, turned towards the camera: nearer to it they would stand in the way of the player
 const SPOTS = [[6.2, -9.6], [8.3, -9.6], [10.4, -9.6]], TOUCH = .85, CLEAR = 1.5;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), swing = (a) => Math.atan2(Math.sin(a), Math.cos(a));
