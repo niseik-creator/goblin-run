@@ -137,7 +137,7 @@ function step(dt) {
 }
 
 function frameCamera(dt, snap) {
-  const portrait = camera.aspect < 1, C = mode === 'studio' ? { d: 7.9, h: 3.75, look: .86 } : { d: 8.8, h: 3.4, look: 1.7 };
+  const portrait = camera.aspect < 1, C = mode === 'studio' ? { d: 7.9, h: 3.75, look: .86 } : { d: 9.5, h: 2.45, look: 1.45 };
   near += ((won ? 1 : 0) - near) * (snap ? 1 : 1 - Math.exp(-dt * 3.5));
   const far = (portrait ? 1.06 : 1) * (1 - .34 * near), k = snap ? 1 : 1 - Math.exp(-dt * 5.5);
   desired.copy(pos); if (!grounded && mode === 'course') desired.y = Math.max(-3, pos.y);

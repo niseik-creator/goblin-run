@@ -18,7 +18,7 @@ export function noise(x, y, z = 0) {
 export const U = { time: { value: 0 }, focus: { value: new THREE.Vector3() }, px: { value: 800 } };
 const HASH = 'float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}';
 const FADE = `{ vec3 ab=uFocus-cameraPosition; float k=dot(vW-cameraPosition,ab)/dot(ab,ab); float d=length(vW-cameraPosition-ab*clamp(k,0.,1.));
-  float keep=k<.9&&vW.y>uFocus.y-.55?smoothstep(.7,1.7,d):1.; if(keep<.99&&fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))>keep*.92+.05)discard; }`;
+  float keep=k<.9&&vW.y>uFocus.y-.55?smoothstep(.45,1.05,d):1.; if(keep<.99&&fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))>keep*.92+.05)discard; }`;
 function patch(m, { vertex = '', head = '', color = '', emissive = '', rough = '' }) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uTime = U.time; s.uniforms.uFocus = U.focus;
@@ -41,15 +41,16 @@ function patch(m, { vertex = '', head = '', color = '', emissive = '', rough = '
 /** fx = glitter, swirl arms (or -1 for stripes), disc u, disc v (stripes: cos and sin of the phase); fy = roughness, glow, fuzz */
 export const candy = patch(new THREE.MeshStandardMaterial({ vertexColors: true }), {
   head: 'attribute vec4 fx;attribute vec3 fy;varying vec4 vX;varying vec3 vY;', vertex: 'vX=fx;vY=fy;',
-  color: `if(vX.y<-.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.93,.88),smoothstep(-.12,.12,vX.w));if(vX.y>.5){float r=length(vX.zw),s=sin(atan(vX.w,vX.z)*vX.y+r*10.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.90,.78),smoothstep(.1,.45,s)*.9);diffuseColor.rgb*=.80+.28*smoothstep(-1.,.3,sin(atan(vX.w,vX.z)*vX.y+r*10.+1.1));}
-    diffuseColor.rgb*=.95+.1*h3(floor(vW*170.));`,
+  color: `if(vX.y<-.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.93,.88),smoothstep(-.12,.12,vX.w));if(vX.y>.5){float r=length(vX.zw),s=sin(atan(vX.w,vX.z)*vX.y+mix(12.,21.,step(4.5,vX.y))*pow(r,.6)),soft=step(4.5,vX.y);
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(1.,.93,.87),vec3(1.,.80,.50),soft),smoothstep(mix(-.1,.35,soft),mix(.3,1.,soft),s)*mix(.9,.75,soft));diffuseColor.rgb*=.80+.22*smoothstep(-1.,.2,s);}
+    diffuseColor.rgb*=1.+(.10+.22*vY.z)*(h3(floor(vW*150.))-.5);`,
   rough: 'roughnessFactor=vY.x;',
-  emissive: `{ vec3 g=vW*46.,c=floor(g);float h=h3(c)*step(length(fract(g)-.5),.42);
-    totalEmissiveRadiance+=step(1.-.13*vX.x,h)*(.3+.7*pow(.5+.5*sin(uTime*2.5+h*900.),3.))*mix(vec3(1.,.62,.86),vec3(.95,.95,1.),fract(h*77.));
+  emissive: `{ float far=step(13.,vViewPosition.z);vec3 g=vW*mix(92.,42.,far),c=floor(g);float h=h3(c)*step(length(fract(g)-.5),.45);
+    totalEmissiveRadiance+=step(1.-.11*vX.x,h)*(1.-.45*far)*(.25+.75*pow(.5+.5*sin(uTime*2.5+h*900.),3.))*mix(vec3(1.,.62,.86),vec3(.95,.95,1.),fract(h*77.));
     vec3 V=normalize(vViewPosition);float f=pow(1.-max(0.,dot(normalize(vNormal),V)),2.5);vec3 R=inverseTransformDirection(reflect(-V,normalize(vNormal)),viewMatrix);
-    totalEmissiveRadiance+=(1.-vY.x)*(.03+.6*f)*mix(vec3(.45,.25,.4),vec3(.62,.6,1.),smoothstep(-.1,.5,R.y))*.55;
+    totalEmissiveRadiance+=(1.-vY.x)*(.03+.6*f)*mix(vec3(.45,.25,.4),vec3(.62,.6,1.),smoothstep(-.1,.5,R.y))*.55*min(vec3(1.),diffuseColor.rgb*5.+.12);
     totalEmissiveRadiance+=(1.-vY.x)*smoothstep(.62,.8,R.y)*smoothstep(.25,.4,R.x)*(1.-smoothstep(.55,.7,R.x))*.35;
-    totalEmissiveRadiance+=diffuseColor.rgb*(vY.y+vY.z*(.10+.55*f)); }`,
+    totalEmissiveRadiance+=diffuseColor.rgb*(vY.y+vY.z*(.10+.55*f)); totalEmissiveRadiance+=vY.z*f*step(.62,h3(floor(vW*120.)))*vec3(.55,.45,.6); }`,
 });
 
 /** Gives a geometry its colour (constant or per vertex) and surface properties. */
@@ -84,26 +85,26 @@ function bend(g, fn) {
 
 // Colours: top, middle and rim of the cap, glitter, spots; and which of the three shapes it has
 export const CAPS = {
-  pink: [0xf2609a, 0xee4a88, 0xe23a78, .12, 1, 'tall'], mint: [0x3fb795, 0x4fc4a0, 0x8fdcc0, .8, .5, 'bell'], blue: [0x5a5fd0, 0x3f86dd, 0xc583dd, 1, 0, 'fat'], lilac: [0xa77be0, 0xc68be6, 0xf0a8dc, .7, 0, 'fat'],
+  pink: [0xf57fae, 0xf06a9f, 0xe0558c, .12, 1, 'tall'], mint: [0x46bd9e, 0x58cbaa, 0x8fdcc0, .8, .5, 'bell'], blue: [0x5862cc, 0x3f95e2, 0xd08ae0, 1, 0, 'fat'], lilac: [0xa77be0, 0xc68be6, 0xf0a8dc, .7, 0, 'fat'],
   orange: [0xf08a2e, 0xf79d3c, 0xffc680, .8, .4, 'fat'], red: [0xd8344a, 0xe0455a, 0xf07a86, .3, 1, 'fat'], peach: [0xf58f86, 0xf7a08c, 0xffc3a8, .15, 1, 'tall'],
 };
 const SHAPES = {
   // outline of the cap [share of the radius, share of the height], measured in the picture
-  tall: { W: .43, cap: .35, rim: .65, r: [.17, .135, .118, .115], lean: .02, out: [[0, 1], [.2, .975], [.42, .88], [.64, .70], [.83, .45], [.95, .21], [1, .03], [.985, -.09], [.93, -.13], [.87, -.09]], gill: [[.87, -.09], [.6, .10], [.24, .20]], skirt: .47 },
+  tall: { W: .315, cap: .27, rim: .73, r: [.128, .10, .088, .085], lean: .02, out: [[0, 1], [.2, .975], [.42, .90], [.64, .75], [.83, .52], [.95, .26], [1, .03], [.985, -.09], [.93, -.13], [.87, -.09]], gill: [[.87, -.09], [.6, .10], [.24, .20]], skirt: .57 },
   fat: { W: .64, cap: .53, rim: .47, r: [.27, .215, .18, .185], lean: .02, out: [[0, 1], [.24, .98], [.48, .89], [.71, .72], [.90, .46], [.99, .18], [.985, -.03], [.9, -.17], [.74, -.21], [.6, -.17]], gill: [[.6, -.17], [.45, -.08], [.24, -.02]] },
-  bell: { W: .32, cap: .34, rim: .66, r: [.095, .078, .062, .056], lean: .075, out: [[0, 1], [.13, .97], [.29, .86], [.50, .65], [.72, .42], [.90, .20], [1, .02], [.98, -.09], [.91, -.12], [.85, -.08]], gill: [[.85, -.08], [.55, .06], [.17, .12]] },
+  bell: { W: .32, cap: .37, rim: .63, r: [.095, .078, .062, .056], lean: .075, out: [[0, 1], [.15, .98], [.32, .89], [.53, .72], [.74, .48], [.91, .23], [1, .02], [.98, -.09], [.91, -.12], [.85, -.08]], gill: [[.85, -.08], [.55, .06], [.17, .12]] },
 };
 /** Radius in which nobody can walk below the cap, for a mushroom of height 1. */
-export const reach = (kind) => (CAPS[kind][5] === 'fat' ? .46 : CAPS[kind][5] === 'tall' ? .18 : .1);
+export const reach = (kind) => (CAPS[kind][5] === 'fat' ? .46 : CAPS[kind][5] === 'tall' ? .13 : .1);
 /** Toadstool of height 1. */
 export function mushroom(kind = 'pink', { seg = 36, q = 1 } = {}) {
   const [a, m, b, glitter, dots, shape] = CAPS[kind], F = SHAPES[shape], A = col(a), Mi = col(m), B = col(b), out = [], n = q < .5 ? 1 : 1 + q, at = ([x, y]) => [x * F.W, F.rim + y * F.cap];
   const bow = (y) => F.lean * (sin(y * 3.1 - .4) - sin(-.4)), shift = (g) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + bow(Math.min(p.getY(i), F.rim))); return g; };
   const wob = (v) => { const t = Math.atan2(v.z, v.x), y = (v.y - F.rim) / F.cap, k = 1 + .02 * sin(t * 3 + 1) + .012 * sin(t * 5) + (shape === 'fat' && q > .5 ? .012 * sin(t * 44) * smooth(.3, -.05, y) : 0); v.x *= k; v.z *= k; v.y += .012 * sin(t * 2 + 2) * smooth(.5, 0, y); };
   out.push(part(shift(bend(lathe(F.out.map(at), shape === 'fat' && q > .5 ? seg * 2 : seg, n), wob)), (x, y, z, k) => { const h = (y - F.rim) / F.cap; k.copy(B).lerp(Mi, smooth(-.12, .3, h)).lerp(A, smooth(.35, .85, h)); }, { glitter, rough: .9, fuzz: .4 }));
-  const g2 = q < 1 ? seg : seg * 2; out.push(part(shift(new THREE.LatheGeometry([...F.gill].reverse().map((e) => new THREE.Vector2(...at(e))), g2)), (x, y, z, k) => k.set(0xffe2c4).multiplyScalar(floor((Math.atan2(z, x - bow(F.rim)) / TAU + 1) * g2 + .5) % 2 ? .66 : 1), { glow: .16 }));
+  const g2 = q < 1 ? seg : seg * 2; out.push(part(shift(new THREE.LatheGeometry([...F.gill].reverse().map((e) => new THREE.Vector2(...at(e))), g2)), (x, y, z, k) => k.set(0xffe2c4).multiplyScalar(floor((Math.atan2(z, x - bow(F.rim)) / TAU + 1) * g2 + .5) % 2 ? .5 : 1.05), { glow: .3 }));
   const top = F.rim + F.cap * .16, stem = F.r.map((e, i) => [e, [-.02, .22, .62, 1][i] * top]);
-  out.push(part(shift(bend(lathe(stem, q < .5 ? 7 : 10 + q * 12, q < .5 ? 1 : 3), (v) => { const t = Math.atan2(v.z, v.x), k = 1 + (q > .5 ? .035 * noise(cos(t) * 2.5, v.y * 9, sin(t) * 2.5) + .012 * sin(t * 13) : 0) + .05 * sin(t * 4) * smooth(.12, 0, v.y); v.x *= k; v.z *= k; })), (x, y, z, k) => k.set(0xfff0d8).lerp(col(0xdcb795), smooth(.10, 0, y) * .6 + smooth(top - .12, top, y) * .5), { rough: .95 }));
+  out.push(part(shift(bend(lathe(stem, q < .5 ? 7 : 10 + q * 12, q < .5 ? 1 : 3), (v) => { const t = Math.atan2(v.z, v.x), k = 1 + (q > .5 ? .035 * noise(cos(t) * 2.5, v.y * 9, sin(t) * 2.5) + .012 * sin(t * 13) : 0) + .05 * sin(t * 4) * smooth(.12, 0, v.y); v.x *= k; v.z *= k; })), (x, y, z, k) => k.set(0xfff0d8).lerp(col(0xdcb795), smooth(.10, 0, y) * .6 + smooth(top - .12, top, y) * .5), { rough: .95, glow: .10 }));
   if (F.skirt && q >= .5) out.push(part(shift(bend(new THREE.CylinderGeometry(F.r[2] * .98, F.r[2] * 1.32, .085, q < 1 ? 18 : 40, q < 1 ? 1 : 3, true).translate(0, F.skirt, 0), (v) => { const t = Math.atan2(v.z, v.x), d = smooth(F.skirt + .04, F.skirt - .05, v.y); v.y -= d * .022 * abs(sin(t * 4.5)); const k = 1 + d * .05 * sin(t * 9); v.x *= k; v.z *= k; })), 0xffe6cc));
   if (dots) for (const [i, [t, e, w]] of [[.2, .16, .115], [1.35, .42, .13], [2.5, .5, .1], [3.5, .36, .12], [4.7, .47, .135], [5.6, .5, .085], [.45, .74, .12], [1.75, .78, .085], [2.95, .78, .125], [4.1, .75, .09], [5.15, .8, .12], [6.0, .84, .07]].entries()) {
     if (q < .5 && i > 6) continue; let j = 0; while (F.out[j + 1][0] < e) j++; const [x0, y0] = F.out[j], [x1, y1] = F.out[j + 1], p = at([e, lerp(y0, y1, (e - x0) / (x1 - x0))]), tilt = Math.atan2((y0 - y1) * F.cap, (x1 - x0) * F.W);
@@ -113,7 +114,7 @@ export function mushroom(kind = 'pink', { seg = 36, q = 1 } = {}) {
 }
 /** Lollipop about 1 high. `wide` ones are flat ovals on two short sticks. */
 export function lollipop(color, arms = 3, seg = 30, wide = false) {
-  const disc = bend(new THREE.SphereGeometry(.24, seg, seg * .6 | 0), (v) => { const e = hypot(v.x, v.y) / .24; v.z *= .34; if (seg > 20) v.z *= 1 + .16 * sin(Math.atan2(v.y, v.x) * arms + e * 10); });
+  const disc = bend(new THREE.SphereGeometry(.24, seg, seg * .6 | 0), (v) => { const e = hypot(v.x, v.y) / .24; v.z *= .34; if (seg > 20) v.z *= 1 + (arms > 4 ? .26 : .16) * sin(Math.atan2(v.y, v.x) * arms + (arms > 4 ? 21 : 12) * e ** .6); });
   if (wide) return merge([part(disc, color, { swirl: arms, rough: .22, glitter: .15, at: [0, .62, 0], scale: [1.95, 1.55, 1.7] }), ...[-.1, .12].map((x) => part(new THREE.CylinderGeometry(.03, .034, .42, 10), 0xfff0dc, { at: [x, .14, x * .3], rot: [0, 0, x * .3], rough: .5 }))]);
   return merge([part(new THREE.CylinderGeometry(.02, .022, .8, 8), 0xfff4ea, { at: [0, .36, 0], rough: .5 }), part(disc, color, { swirl: arms, rough: .22, at: [0, .92, 0] })]);
 }
@@ -123,18 +124,25 @@ export function cotton(tint = 0xffb3d2, { step = .075, o = rnd() * 60 } = {}) {
   const L = [[0, .42, -.05, .50], [.42, .36, .12, .40], [-.45, .34, .05, .42], [.1, .26, .45, .36], [-.2, .62, -.05, .30], [.24, .60, -.12, .29], [.74, .20, .18, .27], [-.76, .18, .22, .28], [-.36, .20, .50, .28], [.46, .18, .48, .27], [0, .22, -.5, .36], [.55, .2, -.36, .3], [-.55, .2, -.36, .32]].map(([x, y, z, q], i) => [x + .07 * sin(o + i * 2), y, z + .07 * cos(o + i * 3), q * (1 + .12 * sin(o * 2 + i * 5))]);
   const g = sculpt((x, y, z) => { let d = 9; for (const [a, b, c, q] of L) d = smin(d, hypot(x - a, (y - b) * 1.12, z - c) - q, .045); return max(d - .035 * noise(x * 5 + o, y * 5, z * 5) - .014 * noise(x * 14, y * 14 + o, z * 14), -.06 - y); }, [-1.15, -.1, -1], [1.15, 1.05, 1], step);
   const P = col(tint), W = col(0xfff8fa), B = col(0xc9dcff);
-  return part(rounder(g), (x, y, z, k) => { const m = noise(x * 1.7 + o, y * 1.7, z * 1.7 + o) + .3 * noise(x * 5, y * 5 + o, z * 5); k.copy(W).lerp(P, smooth(-.12, .5, m)).lerp(B, smooth(.25, .65, -m) * .75); }, { rough: 1, fuzz: .5, glitter: .3 });
+  return part(rounder(g), (x, y, z, k) => { const m = noise(x * 1.7 + o, y * 1.7, z * 1.7 + o) + .3 * noise(x * 5, y * 5 + o, z * 5); k.copy(W).lerp(P, smooth(.02, .75, m)).lerp(B, smooth(.25, .65, -m) * .75); }, { rough: 1, fuzz: .5, glitter: .3 });
 }
 /** Melted chocolate, about 1 high: roots that twist down from a folded top, with openings between them. */
-export function chocolate({ step = .052, o = rnd() * 50 } = {}) {
-  const S = [], N = 13, tips = []; for (let i = 0; i < N; i++) {
-    const a = i / N * TAU + .25 * sin(o + i * 4), tw = .55 + .25 * sin(o + i), R = .68 + .15 * sin(o * 2 + i * 2.7), w = .075 + .02 * sin(o + i * 5), at = (t) => { const r = .13 + (R - .13) * t ** 1.9, b = a + tw * t + .16 * sin(t * 7 + i * 2 + o); return [cos(b) * r, .93 - .93 * t ** .82 + .05 * sin(t * PI) * (i % 2), sin(b) * r]; };
-    tips.push([at(.62), a + tw * .62]); let p = at(0); for (let k = 1; k <= 6; k++) { const n = at(k / 6); S.push([p, n, w * (1 + .15 * k / 6), w * (1.05 + .5 * k / 6)]); p = n; }
-  }
-  for (let i = 0; i < 3; i++) { const [c, a] = tips[(i * 4 + 1) % N]; let p = null; for (let k = 0; k <= 7; k++) { const b = k * .75, r = .085 * (1 - k * .06), n = [c[0] + cos(a) * (r * sin(b) + .02), c[1] + r * (1 - cos(b)), c[2] + sin(a) * (r * sin(b) + .02)]; if (p) S.push([p, n, .036, .034]); p = n; } }
-  let p = null; for (let k = 0; k <= 9; k++) { const b = k * .8 + o, r = .15 - k * .014, n = [cos(b) * r, .95 + .006 * k, sin(b) * r]; if (p) S.push([p, n, .055, .055]); p = n; }
-  const g = sculpt((x, y, z) => { let d = capsule(x, y, z, [0, .84, 0], [0, .02, 0], .15, .36); for (const [a, b, u, v] of S) { const m = max(abs(x - (a[0] + b[0]) / 2) - .3, abs(z - (a[2] + b[2]) / 2) - .3, abs(y - (a[1] + b[1]) / 2) - .3); if (m > d) continue; d = smin(d, capsule(x, y, z, a, b, u, v), .03); } return max(d, -.08 - y); }, [-1.02, -.12, -1.02], [1.02, 1.12, 1.02], step);
-  const D = col(0x2c120b), H = col(0x5a2a18); return part(rounder(g), (x, y, z, k) => k.copy(D).lerp(H, smooth(-.4, .7, noise(x * 5, y * 5, z * 5)) * .8), { rough: .16 });
+export function chocolate({ step = .04, o = rnd() * 50 } = {}) {
+  const S = [], N = 24, add = (pts, r0, r1) => { for (let k = 1; k < pts.length; k++) S.push([pts[k - 1], pts[k], lerp(r0, r1, (k - 1) / (pts.length - 1)), lerp(r0, r1, k / (pts.length - 1))]); };
+  const polar = (a, q, y) => [cos(a) * q, y, sin(a) * q], line = (n, fn) => Array.from({ length: n + 1 }, (_, k) => fn(k / n));
+  // Folds that run down the sides, close together, wavering and ending at different distances
+  for (let i = 0; i < N; i++) { const a = i / N * TAU + .12 * sin(o + i * 4), R = .58 + .13 * sin(o * 2 + i * 2.7) + (i % 5 ? 0 : .12), w = .05 + .018 * sin(o + i * 5); add(line(8, (t) => polar(a + .35 * t + .2 * sin(t * 6 + i * 1.7 + o) * smooth(0, .3, t), .17 + (R - .17) * (.62 * t + .38 * t ** 3) + .02 * sin(t * 9 + i), .92 * (1 - t))), w * .9, w * 1.4); }
+  // Three loops standing out from the side, each with a curl on its shoulder
+  for (let i = 0; i < 3; i++) { const a = o + i * 2.15, h = .62 - .1 * i; add([[.2, h - .06], [.34, h + .02], [.46, h + .02], [.56, h - .08], [.62, h - .24], [.66, h - .42], [.72, -.04]].map(([q, y], k) => polar(a + .05 * k, q, y)), .06, .075); add(line(9, (t) => { const b = t * 6.4, q = .085 * (1 - t * .55); return polar(a + .16, .52 + q * sin(b), h - .03 + q * (1 - cos(b))); }), .042, .03); }
+  // Folded top
+  add(line(12, (t) => polar(t * 9 + o, .17 * (1 - t * .85), .93 + .05 * t)), .06, .045);
+  const body = [[.92, .17], [.6, .29], [.3, .42], [0, .54]], hole = [[o + .5, .58, .085], [o + 2.9, .5, .075], [o + 4.7, .34, .10]].map(([a, y, q]) => [polar(a, .0, y + .02), polar(a, .8, y - .12), q]);
+  const g = sculpt((x, y, z) => {
+    const q = .06 + hypot(x, z); let k = 0; while (k < 2 && y < body[k + 1][0]) k++; const [y0, r0] = body[k], [y1, r1] = body[k + 1]; let d = max((q - lerp(r1, r0, Math.min(1, (y - y1) / (y0 - y1)))) * .85, y - .94);
+    for (const [a, b, c] of hole) d = max(d, -capsule(x, y, z, a, b, c));
+    for (const [a, b, u, v] of S) { const m = max(abs(x - (a[0] + b[0]) / 2), abs(y - (a[1] + b[1]) / 2), abs(z - (a[2] + b[2]) / 2)) - .26; if (m > d) continue; d = smin(d, capsule(x, y, z, a, b, u, v), .012); } for (const [a, b, c] of hole.slice(0, 2)) d = max(d, -capsule(x, y, z, a, b, c * .8)); return max(d, -.08 - y);
+  }, [-1.02, -.12, -1.02], [1.02, 1.12, 1.02], step);
+  const D = col(0x2a110b), H = col(0x643020); return part(rounder(g), (x, y, z, k) => k.copy(D).lerp(H, smooth(-.4, .7, noise(x * 5, y * 5, z * 5)) * .8), { rough: .26 });
 }
 /** A tube that gets thinner towards its end. */
 function branch(pts, r0, r1, seg = 22, c = 0x3a2230) {
@@ -156,7 +164,7 @@ export const mound = (c = 0x5b3f78) => { const A = col(c), B = A.clone().multipl
 
 /** Gingerbread house, about 3.6 high: steep icing roof with scalloped tiles, lit windows and a small wing. */
 export function house() {
-  const out = [], wall = 0x8f4a35, ice = 0xfff2ee, S = [0xff4f79, 0x4fc3ff, 0xffd23f, 0x7fdc6a, 0xb070ff], put = (g, c, o) => out.push(part(g, c, o)), box = (w, h, d, c, o) => put(new THREE.BoxGeometry(w, h, d), c, o), ball = (r, c, at, o = {}) => put(new THREE.SphereGeometry(r, 10, 7), c, { rough: .3, at, ...o });
+  const out = [], wall = 0x8f4a35, ice = 0xfff2ee, S = [0xff4f79, 0x4fc3ff, 0xffd23f, 0x7fdc6a, 0xb070ff], put = (g, c, o) => out.push(part(g, c, o)), box = (w, h, d, c, o) => put(new THREE.BoxGeometry(w, h, d), c, o), ball = (r, c, at, o = {}) => put(new THREE.SphereGeometry(r, 8, 5), c, { rough: .3, at, ...o });
   const shape = (pts) => new THREE.Shape(pts.map((p) => new THREE.Vector2(...p))), arch = (w, h) => { const q = new THREE.Shape(); q.moveTo(-w, 0); q.lineTo(w, 0); q.lineTo(w, h - w); q.absarc(0, h - w, w, 0, PI); return q; }, slab = (sh, d, c, o) => put(new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false, curveSegments: 14 }), c, o);
   slab(shape([[-1, 0], [1, 0], [1, 1.1], [0, 3.0], [-1, 1.1]]), 1.9, wall, { at: [0, 0, -.95] });
   // Roof: rows of overlapping, rounded tiles; each row sits a little below the previous one
@@ -212,35 +220,37 @@ export function meadow(r) {
 }
 /** Earth and rock below an island: a bank standing in the valley, or a hanging cone. */
 export function earth(r, depth, hang) {
-  const o = rnd() * 40, rows = hang ? 13 : 8, g = new THREE.CylinderGeometry(1, 1, 1, 30, rows, false).translate(0, -.5, 0), A = col(0x84525a), B = col(0x4a2c48), C = col(0xa8757a), p = g.attributes.position;
+  const o = rnd() * 40, rows = hang ? 18 : 10, g = new THREE.CylinderGeometry(1, 1, 1, 46, rows, false).translate(0, -.5, 0), A = col(0x96626a), B = col(0x5e3b58), C = col(0xc4918f), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i), t = -p.getY(i), a = Math.atan2(z, x), cx = cos(a), cz = sin(a), step = floor(t * 5 + .8 * noise(cx * 1.5 + o, 0, cz * 1.5)) / 5;
-    const k = hypot(x, z) > .5 ? (hang ? r * (.98 * (1 - lerp(t, step, .45)) ** 1.05 + .01) : r * (lerp(.95, 1.08, t * t) - .10 * sin(t * PI))) * (1 + (hang ? .34 : .16) * noise(cx * 2.4 + o, t * 5, cz * 2.4) * smooth(-.05, .25, t) + .10 * noise(cx * 6, t * 11 + o, cz * 6)) : 0;
+    const k = hypot(x, z) > .5 ? (hang ? r * (.98 * (1 - lerp(t, step, .45)) ** 1.05 + .01) : r * (lerp(.95, 1.08, t * t) - .10 * sin(t * PI))) * (1 + (hang ? .34 : .16) * noise(cx * 2.4 + o, t * 5, cz * 2.4) * smooth(-.05, .25, t) + .20 * (.35 - abs(noise(cx * 3.5, t * 7 + o, cz * 3.5))) * smooth(0, .12, t) + .07 * noise(cx * 9, t * 16 + o, cz * 9)) : 0;
     p.setXYZ(i, cx * k + (hang ? t * t * r * .16 * sin(o) : 0), -.3 - t * depth, cz * k + (hang ? t * t * r * .16 * cos(o) : 0));
   }
-  return part(g, (x, y, z, k) => { const m = noise(x * 1.3, y * 1.8, z * 1.3); k.copy(A).lerp(B, smooth(-.4, .6, m - (y / depth + .5) * .7)).lerp(C, smooth(.35, .7, noise(x * 2, y * 5, z * 2 + 9)) * .5); }, { flat: true, rough: .95 });
+  return part(g, (x, y, z, k) => { const m = noise(x * 1.3, y * 1.8, z * 1.3); k.copy(A).lerp(B, smooth(-.4, .6, m - (y / depth + .5) * .7)).lerp(C, smooth(.35, .7, noise(x * 2, y * 5, z * 2 + 9)) * .6); }, { rough: .95 });
 }
 const wind = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }), {
   vertex: 'vec3 ip=(instanceMatrix*vec4(0.,0.,0.,1.)).xyz;float w=sin(uTime*1.7+ip.x*.8+ip.z*.6)*.10;transformed.x+=w*position.y*9.*position.y;', head: '',
   emissive: 'normal=normalize(vNormal);', // blades are lit like the lawn, whichever side is seen
 });
 const tuft = (() => {
-  const P = [], C = [], N = [], I = []; const lo = col(0x568f2f), hi = col(0xa9c451);
-  for (let i = 0; i < 7; i++) { const a = i * 2.4, r = .02 + .085 * sqrt(i / 7), h = .075 + .07 * hash(i, 3), x = cos(a) * r, z = sin(a) * r, b = a + 1.3, w = .015, n = P.length / 3; P.push(x - cos(b) * w, -.02, z - sin(b) * w, x + cos(b) * w, -.02, z + sin(b) * w, x + cos(a) * .07, h, z + sin(a) * .07); C.push(lo.r, lo.g, lo.b, lo.r, lo.g, lo.b, hi.r, hi.g, hi.b); for (let k = 0; k < 3; k++) N.push(0, 1, 0); I.push(n, n + 1, n + 2); }
+  const P = [], C = [], N = [], I = []; const lo = col(0x5f9834), hi = col(0xa6bf58);
+  for (let i = 0; i < 6; i++) { const a = i * 2.4, r = .02 + .10 * sqrt(i / 6), h = .045 + .04 * hash(i, 3), x = cos(a) * r, z = sin(a) * r, b = a + 1.3, w = .014, n = P.length / 3; P.push(x - cos(b) * w, -.02, z - sin(b) * w, x + cos(b) * w, -.02, z + sin(b) * w, x + cos(a) * .045, h, z + sin(a) * .045); C.push(lo.r, lo.g, lo.b, lo.r, lo.g, lo.b, hi.r, hi.g, hi.b); for (let k = 0; k < 3; k++) N.push(0, 1, 0); I.push(n, n + 1, n + 2); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); return g;
 })();
-export function grass(x, y, z, r) {
-  const n = Math.round(PI * r * r * 26), m = new THREE.InstancedMesh(tuft, wind, n), c = new THREE.Color();
-  for (let i = 0; i < n; i++) { const a = rnd() * TAU, q = sqrt(rnd()) * (r + .02); O.position.set(x + cos(a) * q, y - max(0, q - r + .16) * .4, z + sin(a) * q); O.rotation.set(0, rnd() * TAU, 0); O.scale.setScalar(.65 + rnd() * .65); O.updateMatrix(); m.setMatrixAt(i, O.matrix); const k = .82 + .3 * noise(O.position.x * .7, O.position.z * .7) * .6 + rnd() * .16; m.setColorAt(i, c.setRGB(k, k, k * .95)); }
+export function grass(x, y, z, r, open = null) {
+  const n = Math.round(PI * r * r * (z > -20 ? 36 : 22)), m = new THREE.InstancedMesh(tuft, wind, n), c = new THREE.Color();
+  for (let i = 0; i < n; i++) { const a = rnd() * TAU, q = sqrt(rnd()) * (r + .02); O.position.set(x + cos(a) * q, y - max(0, q - r + .16) * .4, z + sin(a) * q); O.rotation.set(0, rnd() * TAU, 0); O.scale.setScalar(open?.(O.position.x, O.position.z) ? 0 : .65 + rnd() * .65); O.updateMatrix(); m.setMatrixAt(i, O.matrix); const k = .82 + .3 * noise(O.position.x * .7, O.position.z * .7) * .6 + rnd() * .16; m.setColorAt(i, c.setRGB(k, k, k * .95)); }
   m.receiveShadow = true; m.computeBoundingSphere(); return m;
 }
 /** One open flower lying in the meadow, .17 in radius: broad petals that nearly touch, and a big seeded centre. */
-export function flower(color, petals = 5) {
-  const n = petals * 6, P = [], I = [], A = col(color), D = A.clone().multiplyScalar(.62), R = [0, .3, .68, 1];
-  for (const q of R) for (let i = 0; i < n; i++) { const a = i / n * TAU, e = abs(cos(a * petals / 2)), r = .172 * q * lerp(1, .52 + .48 * e ** .4, q), y = .018 + .035 * q * (1 - .5 * q) - .012 * (1 - e) * q + .006 * sin(a * petals * 3) * q; P.push(cos(a) * r, y, sin(a) * r); }
+export function flower(color, petals = 5, tilt = .6) {
+  const n = petals * 8, P = [], I = [], A = col(color), D = A.clone().multiplyScalar(.62), R = [0, .3, .68, 1];
+  for (const q of R) for (let i = 0; i < n; i++) { const a = i / n * TAU, e = abs(cos(a * petals / 2)), r = .172 * q * lerp(1, .60 + .40 * e ** .45, q), y = .018 + .035 * q * (1 - .5 * q) - .012 * (1 - e) * q + .006 * sin(a * petals * 3) * q; P.push(cos(a) * r, y, sin(a) * r); }
   for (let k = 0; k < 3; k++) for (let i = 0; i < n; i++) { const a = k * n + i, b = k * n + (i + 1) % n; if (k) I.push(a, b, a + n); I.push(b, b + n, a + n); }
   const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setIndex(I); q.computeVertexNormals(); const N = q.attributes.normal; if (N.getY(n * 2) < 0) { for (let i = 0; i < I.length; i += 3) [I[i + 1], I[i + 2]] = [I[i + 2], I[i + 1]]; q.setIndex(I); q.computeVertexNormals(); }
-  return merge([part(q, (x, y, z, k) => { const t = Math.atan2(z, x); k.copy(D).lerp(A, smooth(.02, .09, hypot(x, z)) * (.86 + .14 * cos(t * petals * 4))); }, { rough: .85, fuzz: .25, at: [0, .10, 0] }), part(bend(new THREE.SphereGeometry(.042, 9, 6), (v) => { v.y *= .75; }), color === 0xffb52e ? 0xe8641e : 0xffb21e, { at: [0, .125, 0] }), part(new THREE.CylinderGeometry(.008, .01, .13, 4), 0x4c8a2c, { at: [0, .05, 0] })]);
+  const head = [part(q, (x, y, z, k) => { const t = Math.atan2(z, x); k.copy(D).lerp(A, smooth(.02, .09, hypot(x, z)) * (.86 + .14 * cos(t * petals * 4))); }, { rough: .85, at: [0, .10, 0], glow: .12 }), part(bend(new THREE.SphereGeometry(.042, 9, 6), (v) => { v.y *= .75; }), color === 0xffb52e ? 0xe8641e : 0xffb21e, { at: [0, .125, 0] })];
+  for (const g of head) g.translate(0, -.1, 0).rotateX(tilt).translate(0, .115, 0);
+  return merge([...head, part(new THREE.CylinderGeometry(.008, .01, .13, 4), 0x4c8a2c, { at: [0, .05, 0] })]);
 }
 
 // ---------------------------------------------------------------- valley, sky and everything that floats
@@ -258,12 +268,26 @@ export function valley() {
     head: 'varying float vR;varying vec3 vRb;', vertex: 'vR=0.;vRb=vec3(0.);',
     color: `float ra=vW.x-river(vW.z),rb=vW.x-river2(vW.z);float q=abs(ra)<abs(rb)?ra:rb;float wv=sin(vW.z*.42+uTime*.7+sin(vW.x*.5+uTime*.2)*1.2)*.55+sin(vW.z*1.1-uTime*.9+vW.x*.7)*.16;
       float u=clamp((q+wv)/3.7*.5+.5,0.,1.);float wet=1.-smoothstep(3.3,3.75,abs(q+wv*.4));
-      vec3 rain=clamp(abs(mod(u*5.1+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.);rain=mix(rain,vec3(1.),.08)*(.8+.25*sin(q*5.+wv*6.+vW.z*.5));
-      float bank=smoothstep(3.3,3.8,abs(q))*(1.-smoothstep(4.,5.2,abs(q)));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.08,.10),bank);diffuseColor.rgb=mix(diffuseColor.rgb,rain*rain*.8,wet);`,
-    emissive: 'totalEmissiveRadiance+=rain*rain*wet*.5+wet*step(.985,h3(floor(vec3(vW.xz*11.+vec2(0.,uTime*2.),1.))))*.8;',
+      vec3 rain=clamp(abs(mod(u*5.1+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.);rain=mix(rain,vec3(.95,.93,1.),.22)*(.82+.2*sin(q*5.+wv*6.+vW.z*.5));
+      float bank=smoothstep(3.3,3.8,abs(q))*(1.-smoothstep(4.,5.2,abs(q)));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.08,.10),bank);diffuseColor.rgb=mix(diffuseColor.rgb,rain*.72,wet);`,
+    emissive: 'totalEmissiveRadiance+=rain*wet*.12+wet*step(.98,h3(floor(vec3(vW.xz*16.+vec2(0.,uTime*2.),1.))))*.8;',
   });
   const f = m.onBeforeCompile; m.onBeforeCompile = (s) => { f(s); s.fragmentShader = RIVER + s.fragmentShader; };
   const o = new THREE.Mesh(g, m); o.receiveShadow = true; return o;
+}
+/** Rainbow stream on top of an island: a ribbon along the points [x, z], running over the edge of radius r. */
+const water = patch(new THREE.MeshStandardMaterial({ roughness: .22 }), {
+  head: 'attribute vec2 st;varying vec2 vS;', vertex: 'vS=st;',
+  color: `float q=vS.x+.05*sin(vS.y*2.3+uTime*.8)+.03*sin(vS.y*5.1-uTime);float u=clamp(q*.5+.5,0.,1.);vec3 rain=clamp(abs(mod((1.-u)*5.1+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.);
+    rain=mix(rain,vec3(.95,.93,1.),.06)*(.85+.18*sin(q*26.+sin(vS.y*1.7+uTime*.5)*3.));float wet=1.-smoothstep(.80,.86,abs(vS.x));diffuseColor.rgb=mix(vec3(.13,.05,.07),rain,wet);`,
+  emissive: 'totalEmissiveRadiance+=rain*wet*.10+wet*.9*step(.972,h3(vec3(floor(vec2(vS.x*.8,vS.y-uTime*.12)*34.),1.)))*(1.-smoothstep(.2,.5,length(fract(vec2(vS.x*.8,vS.y-uTime*.12)*34.)-.5)));',
+});
+export function stream(pts, half, r) {
+  const path = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z))), n = 60, m = 10, P = [], Q = [], I = [], L = path.getLength();
+  for (let i = 0; i <= n; i++) { const p = path.getPointAt(i / n), t = path.getTangentAt(i / n); for (let j = 0; j <= m; j++) { const u = j / m * 2 - 1, x = p.x - t.z * u * half, z = p.z + t.x * u * half, e = abs(u); P.push(x, .012 + .05 * smooth(.84, .93, e) * (1 - smooth(.95, 1, e)) - max(0, hypot(x, z) - r + .16) * 1.6, z); Q.push(u, i / n * L); if (i && j) { const a = (i - 1) * (m + 1) + j; I.push(a - 1, a, a + m, a, a + m + 1, a + m); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('st', new THREE.Float32BufferAttribute(Q, 2)); g.setIndex(I); g.computeVertexNormals();
+  if (g.attributes.normal.getY(5 + (m + 1) * 30) < 0) { for (let i = 0; i < I.length; i += 3) [I[i], I[i + 1]] = [I[i + 1], I[i]]; g.setIndex(I); g.computeVertexNormals(); }
+  const o = new THREE.Mesh(g, water), at = path.getSpacedPoints(50); o.receiveShadow = true; o.covers = (x, z, d = 0) => at.some((p) => hypot(p.x - x, p.z - z) < half + d); return o;
 }
 /** Same prop many times, spread through the valley outside the course. */
 export function scatter(geo, n, s0, s1, sink = .05) {
@@ -277,11 +301,12 @@ export function scatter(geo, n, s0, s1, sink = .05) {
 
 /** The gradient and the nebula are painted once into a small texture; only the stars are alive. */
 export function sky(fog) {
-  const W = 512, H = 160, Y0 = -.1, data = new Uint8Array(W * H * 4), c = new THREE.Color(), k = new THREE.Color(), top = [new THREE.Color(.010, .024, .125), new THREE.Color(.075, .028, .25)], mid = [new THREE.Color(.014, .07, .29), new THREE.Color(.21, .085, .50)];
+  const W = 512, H = 160, Y0 = -.1, data = new Uint8Array(W * H * 4), c = new THREE.Color(), k = new THREE.Color(), stops = [[0, 0x9aa6dc, 0xb49cdc], [.05, 0x6ea4d8, 0xa898dc], [.08, 0x4a8cca, 0x8c8ed8], [.12, 0x2f68ac, 0x6272c6], [.16, 0x1f5290, 0x3f56a6], [.22, 0x123468, 0x22397a], [.36, 0x0b2350, 0x152656], [1, 0x071434, 0x0b1238]].map(([h, l, q]) => [h, col(l), col(q)]);
   for (let j = 0; j < H; j++) { const y = Y0 + (1 - Y0) * (j / (H - 1)) ** 1.6, r = sqrt(max(0, 1 - y * y)); for (let i = 0; i < W; i++) {
-    const a = i / W * TAU - PI, x = cos(a) * r, z = sin(a) * r, side = smooth(-.12, .5, x + .1 * noise(x * 3, y * 3, z * 3)), cl = noise(x * 4, y * 7, z * 4) * .6 + noise(x * 9, y * 16, z * 9) * .4;
-    c.copy(mid[0]).lerp(mid[1], side).lerp(k.copy(top[0]).lerp(top[1], side), smooth(.07, .30, y)).lerp(k.copy(fog), (1 - smooth(-.01, .10, y)) * .92);
-    const m = smooth(.0, .55, cl) * (1 - smooth(.08, .4, y)) * .3; c.r += .36 * m; c.g += .13 * m; c.b += .36 * m; c.convertLinearToSRGB();
+    const a = i / W * TAU - PI, x = cos(a) * r, z = sin(a) * r, side = smooth(-.3, .35, x + .15 * noise(x * 3, y * 3, z * 3)), cl = noise(x * 4, y * 9, z * 4) * .6 + noise(x * 9, y * 20, z * 9) * .4;
+    let n = 0; while (n < stops.length - 2 && y > stops[n + 1][0]) n++; const [h0, l0, r0] = stops[n], [h1, l1, r1] = stops[n + 1], t = max(0, Math.min(1, (y - h0) / (h1 - h0)));
+    c.copy(l0).lerp(l1, t).lerp(k.copy(r0).lerp(r1, t), side).lerp(k.copy(fog), 1 - smooth(-.02, .03, y));
+    const m = smooth(.05, .6, cl) * smooth(0, .05, y) * (1 - smooth(.08, .20, y)); c.r += (.06 + .22 * side) * m; c.g += .07 * m; c.b += .16 * m; c.convertLinearToSRGB();
     data.set([c.r, c.g, c.b, 1].map((v) => Math.min(255, v * 255 + (v < 1 ? rnd() : 0))), (j * W + i) * 4);
   } }
   const map = new THREE.DataTexture(data, W, H); map.wrapS = THREE.RepeatWrapping; map.minFilter = map.magFilter = THREE.LinearFilter; map.needsUpdate = true;
@@ -291,7 +316,7 @@ export function sky(fog) {
     fragmentShader: `uniform sampler2D map;varying vec3 d;void main(){vec3 v=normalize(d);float j=pow(max(0.,(v.y+.1)/1.1),.625);float a=atan(v.z,v.x)/6.2831853+.5;
       gl_FragColor=vec4(textureLod(map,vec2(a+.5/512.,j*(159./160.)+.5/160.),0.).rgb,1.);}`,
   }));
-  const n = 1500, P = new Float32Array(n * 3), Q = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const y = .05 + .95 * rnd() ** 1.5, a = rnd() * TAU, r = sqrt(1 - y * y); P.set([cos(a) * r, y, sin(a) * r], i * 3); Q.set([rnd() ** 5, rnd()], i * 2); }
+  const n = 2200, P = new Float32Array(n * 3), Q = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const y = .05 + .95 * rnd() ** 1.5, a = rnd() * TAU, r = sqrt(1 - y * y); P.set([cos(a) * r, y, sin(a) * r], i * 3); Q.set([rnd() ** 5, rnd()], i * 2); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('q', new THREE.BufferAttribute(Q, 2));
   const stars = new THREE.Points(g, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: { t: U.time, px: U.px },
