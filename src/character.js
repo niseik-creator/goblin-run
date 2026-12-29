@@ -317,24 +317,6 @@ const PROUD = {
   rx: .27, lx: .27, toe: 24,
 };
 const NONE = [], FISTS = [1, 1];
-// The other victory: three happy little hops with both palms in the air
-const PALMS = {
-  ...RISE, hipPitch: 0, pitch: -2, headPitch: -20, hat: 6, earUp: 48, earTip: 8, earFwd: 12, ...both(6, 78, 24, 74), wrist: 0, twist: 112,
-  rx: .205, rz: .03, rp: -12, rl: .02, lx: .205, lz: .03, lp: -12, ll: .02, toe: 15,
-};
-const HOPS = [[.28, .80], [1.02, 1.60], [1.98, 2.56]];
-const HOORAY = {
-  seconds: 3.1, cues: HOPS.map(([, b]) => [b, 'land']),
-  frame(t, idle) {
-    let up = 0, down = 0, y = 0;
-    HOPS.forEach(([a, b], i) => {
-      const f = clamp((t - a) / (b - a)); y += 4 * f * (1 - f) * .34;
-      up = Math.max(up, smooth(a - .04, a + .2, t) * (1 - smooth(b - .16, b + .08, t)));
-      down = Math.max(down, smooth(a - .26, a - .08, t) * (1 - smooth(a - .04, a + .06, t)) * (i ? 1 : .5), smooth(b - .02, b + .08, t) * (1 - smooth(b + .14, b + .42, t)) * .85);
-    });
-    return { pose: mix(mix(idle, SQUAT, down), PALMS, up), hands: null, y, turn: 0 };
-  },
-};
 const CHEER = {
   seconds: 4.9, cues: [[1.04, 'lift'], [2.42, 'land'], [2.95, 'pose']],
   frame(t) {
@@ -442,7 +424,7 @@ export class Goblin extends THREE.Group {
   /** Take-off */
   leap() { this.gather = false; this.style = { top: vary(TOP), fall: vary(FALL) }; }
   /** Starts the victory hops. */
-  cheer() { this.party = 0; this.act = this.lastWin === CHEER ? HOORAY : CHEER; this.lastWin = this.act; this.gather = false; return this.act.seconds; }
+  cheer() { this.party = 0; this.act = CHEER; this.gather = false; return this.act.seconds; }
   /** Starts the disco dance, DANCE.seconds long. */
   dance() { this.party = 0; this.act = DANCE; this.gather = false; }
   /** Lets go of a dance or victory; the pose fades out. */

@@ -40,6 +40,8 @@ console.log('dans', await p.evaluate(() => {
   const way = [[0, -14], [-5.6, -17.8], [-9.4, -18.2], [d.x, d.z]].map(([a, b]) => go(a, b)), started = g.state().disco; run(1700); const middle = g.state().disco; run(300); const over = !g.state().disco;
   run(500); const waits = d.taken; go(-6.5, -17.9); const back = !d.taken; go(d.x, d.z); const again = g.state().disco; run(150); y = -1; run(30); return JSON.stringify({ way, started, middle, over, waits, back, again, ranAway: !g.state().disco });
 }));
+// The same victory every time: a spin in the air and a pose
+console.log('sejr', await p.evaluate(() => { const g = __g, o = []; for (let i = 0; i < 3; i++) { g.setMode('course'); g.pos.set(-11.2, 4.95, -36.9); g.vel.set(0, 0, 0); let turn = 0, smile = false; for (let k = 0; k < 600; k++) { g.tick(1); turn = Math.max(turn, g.goblin.turn); smile ||= g.goblin.smile.visible; } o.push([g.state().won, +turn.toFixed(1), smile]); } return JSON.stringify(o); }));
 // Out of balance only at an edge: in front, behind, and not in the middle of the island or while running
 console.log('kant', await p.evaluate(() => {
   const g = __g, G = g.controls; let y = 0; g.setMode('course'); G.read = () => { G.x = 0; G.y = y; G.jump = false; return G; };
