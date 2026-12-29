@@ -32,4 +32,12 @@ console.log(await p.evaluate(() => {
   go(-2.9, -45, { jumpAt: 2.6 }); go(-5.7, -43, { jumpAt: 2.8 }); go(-8, -40.5, { jumpAt: 3 }); go(-8.6, -37.6, { jumpAt: 3 }); const done = go(-11.2, -37.4, { r: .1 });
   return JSON.stringify({ done, state: g.state(), log });
 }));
-await snap('m6'); await b.close();
+await snap('m6');
+// The glade: the flying mushroom starts the dance, running away ends it, and it comes back
+console.log('dans', await p.evaluate(() => {
+  const g = __g, G = g.controls, d = g.worlds.course.disco; g.setMode('course'); let x = 0, y = 0; G.read = () => { G.x = x; G.y = y; G.jump = false; return G; };
+  const go = (X, Z, r = .3) => { let n = 0; while (n++ < 900) { const a = X - g.pos.x, b = Z - g.pos.z, l = Math.hypot(a, b); if (l < r || g.state().disco) break; x = a / l; y = -b / l; g.tick(1); } x = y = 0; return n < 900; }, run = (n) => { for (let i = 0; i < n; i++) g.tick(1); };
+  const way = [[0, -14], [-5.6, -17.8], [-9.4, -18.2], [d.x, d.z]].map(([a, b]) => go(a, b)), started = g.state().disco; run(1700); const middle = g.state().disco; run(300); const over = !g.state().disco;
+  run(500); const waits = d.taken; go(-6.5, -17.9); const back = !d.taken; go(d.x, d.z); const again = g.state().disco; run(150); y = -1; run(30); return JSON.stringify({ way, started, middle, over, waits, back, again, ranAway: !g.state().disco });
+}));
+await b.close();

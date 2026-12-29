@@ -1,4 +1,6 @@
 import themeUrl from './assets/theme.mp3';
+import discoUrl from './assets/disco.mp3';
+import magicUrl from './assets/magic.mp3';
 
 /** Music (a recording of sampled instruments, see tools/music.py), soft birdsong and classic platform-game effects. */
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -8,7 +10,8 @@ const KEY = 'goblin-run-muted', LOOP = 40 * 8 * (60 / 126 / 2);   // 40 bars at 
 export function makeAudio() {
   let ctx = null, master, sfx, music, nature, nextBird = 0, foot = 0, streak = 0, lastGem = 0;
   let muted = false; try { muted = localStorage.getItem(KEY) === '1'; } catch { /* storage blocked */ }
-  const file = fetch(themeUrl).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => null);
+  const get = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => null), file = get(themeUrl), extra = [get(discoUrl), get(magicUrl)];
+  let tune = null, flourish = null, disco = null, turnNo = 0;
 
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
   function build() {
@@ -22,6 +25,9 @@ export function makeAudio() {
       // The file has .3 s of the loop repeated at both ends, so this window is seamless whatever the decoder pads
       s.loopStart = .15; s.loopEnd = .15 + LOOP; s.connect(music); s.start(0, .34);
     }).catch((e) => console.warn('music', e));
+    // Where the sound really begins: decoders differ in how much silence they leave in front
+    const ready = (data) => data && new Promise((ok, no) => ctx.decodeAudioData(data, ok, no)).then((buffer) => { const d = buffer.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < .02) i++; return { buffer, start: Math.max(0, i / buffer.sampleRate - .004) }; });
+    extra[0].then(ready).then((q) => { tune = q; }).catch((e) => console.warn('disco', e)); extra[1].then(ready).then((q) => { flourish = q; }).catch((e) => console.warn('magic', e));
   }
 
   /** A clean note. Square and triangle waves go through a low-pass, which keeps them round instead of harsh. */
@@ -40,13 +46,18 @@ export function makeAudio() {
     nextBird = t + rand(6, 14);
   }
 
+  /** Harp and little bells running upwards, three versions in turn. */
+  function shimmer(vol = .5, rate = 1) {
+    if (!flourish) return; const s = ctx.createBufferSource(), g = gain(vol, sfx); s.buffer = flourish.buffer; s.playbackRate.value = rate; s.connect(g); s.start(0, flourish.start + 1.6 * (turnNo++ % 3), 1.55);
+  }
   const FX = {
     // Little pitter-patter: soft wooden taps, left and right foot differ
     step(surface = 'grass', run = 1) {
       const base = { grass: 300, wood: 430, stone: 560 }[surface] * (foot++ % 2 ? 1.19 : 1);
       note({ f0: base, f1: base * .55, dur: .055, vol: .16 + .1 * run, type: 'triangle', bright: 1800 });
     },
-    jump() { note({ f0: 250, f1: 760, dur: .2, vol: .17, hold: .08, bright: 2400 }); },
+    // A soft lift underneath, the magic on top
+    jump() { note({ f0: 220, f1: 700, dur: .24, vol: .15, hold: .06, type: 'triangle', bright: 1600, attack: .012 }); shimmer(.62); },
     land(surface, hard = .5) { note({ f0: 190, f1: 70, dur: .11, vol: .25 + .2 * hard, type: 'triangle', bright: 900 }); },
     gem() {
       const t = ctx.currentTime; streak = t - lastGem < 2.5 ? Math.min(streak + 1, 7) : 0; lastGem = t; // quick pickups climb
@@ -54,7 +65,7 @@ export function makeAudio() {
       note({ t, f0: hz(m), dur: .08, hold: .05, vol: .13, bright: 5200 }); note({ t: t + .075, f0: hz(m + 7), dur: .42, hold: .06, vol: .14, bright: 5200 });
       note({ t: t + .075, f0: hz(m + 19), dur: .3, vol: .05, type: 'sine', bright: 12000 });
     },
-    bounce() { note({ f0: 150, f1: 900, dur: .3, hold: .12, vol: .24, type: 'triangle', bright: 3000 }); note({ f0: 300, f1: 1200, dur: .26, hold: .08, vol: .06 }); },
+    bounce() { note({ f0: 150, f1: 900, dur: .3, hold: .12, vol: .24, type: 'triangle', bright: 3000 }); note({ f0: 300, f1: 1200, dur: .26, hold: .08, vol: .06 }); shimmer(.62); },
     hit() { const t = ctx.currentTime; note({ t, f0: 330, f1: 140, dur: .13, vol: .2, bright: 1800 }); note({ t: t + .1, f0: 220, f1: 75, dur: .22, vol: .22, bright: 1500 }); },
     fall() { const t = ctx.currentTime; [74, 71, 67, 62, 57].forEach((m, i) => note({ t: t + i * .09, f0: hz(m), f1: hz(m) * .93, dur: .12, hold: .04, vol: .13, bright: 2200 })); },
     win() {
@@ -62,6 +73,8 @@ export function makeAudio() {
       run.forEach((m, i) => { note({ t: t + i * .1, f0: hz(m + 7), dur: .16, hold: .06, vol: .12, bright: 4000 }); note({ t: t + i * .1, f0: hz(m - 5), dur: .16, hold: .06, vol: .14, type: 'triangle' }); });
       [62, 74, 78, 81, 86].forEach((m) => note({ t: t + .72, f0: hz(m), dur: 1.1, hold: .35, vol: .07, bright: 4000 }));
     },
+    swirl() { shimmer(.6); setTimeout(() => ctx && shimmer(.5), 330); },
+    glint() { const t = ctx.currentTime; [93, 98, 105].forEach((m, i) => note({ t: t + i * .05, f0: hz(m), dur: .5, vol: .06, type: 'sine', bright: 12000 })); },
     click() { note({ f0: 700, f1: 980, dur: .07, vol: .09 }); },
     sparkle() { const t = ctx.currentTime; [81, 86, 90, 93].forEach((m, i) => note({ t: t + i * .055, f0: hz(m), dur: .16, vol: .08, bright: 5200 })); },
   };
@@ -72,6 +85,13 @@ export function makeAudio() {
   document.addEventListener('visibilitychange', () => { if (!ctx) return; document.hidden ? ctx.suspend() : ctx.resume().catch(() => {}); });
 
   return {
+    /** Disco for the dance floor; the usual music waits meanwhile. */
+    party(on) {
+      if (!ctx) return; const t = ctx.currentTime;
+      if (disco) { const { s, g } = disco; g.gain.setTargetAtTime(0, t, .12); s.stop(t + .8); disco = null; }
+      music.gain.cancelScheduledValues(t); music.gain.setTargetAtTime(on && tune ? 0 : .42, t, on ? .04 : .5);
+      if (on && tune) { const s = ctx.createBufferSource(), g = gain(.62, master); s.buffer = tune.buffer; s.connect(g); s.start(0, tune.start); disco = { s, g }; }
+    },
     play(name, ...a) { if (ctx && ctx.state === 'running' && !muted) FX[name](...a); },
     get muted() { return muted; },
     setMuted(m) {

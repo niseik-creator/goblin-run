@@ -42,7 +42,38 @@ function burst() {
   return { group, uniforms, life: 1 };
 }
 
+/** A ribbon of light that winds upwards, with a bright head and a tail that melts away. */
+function ribbon() {
+  const n = 96, p = new Float32Array((n + 1) * 6), ix = []; for (let i = 0; i <= n; i++) { p.set([i / n, -1, 0, i / n, 1, 0], i * 6); if (i < n) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.setIndex(ix);
+  const uniforms = { t: { value: 1 }, turns: { value: 2 }, high: { value: 1.6 }, wide: { value: .8 }, power: { value: 1 } };
+  const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+    uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `uniform float t,turns,high,wide;varying float s,v;
+      vec3 at(float s){float a=s*turns*6.2832,r=wide*(.72+.4*sin(s*3.1416))*(1.+.12*t);return vec3(sin(a)*r,s*high+.10+.12*t,cos(a)*r);}
+      void main(){s=position.x;v=position.y;vec4 p=modelViewMatrix*vec4(at(s),1.),q=modelViewMatrix*vec4(at(s+.01),1.);vec2 d=normalize(q.xy-p.xy+1e-5);
+        float head=min(1.,t*1.7);p.xy+=vec2(-d.y,d.x)*v*.15*(.35+.65*smoothstep(0.,.25,s))*smoothstep(head+.001,head-.08,s);gl_Position=projectionMatrix*p;}`,
+    fragmentShader: `uniform float t,power;varying float s,v;
+      void main(){float head=min(1.,t*1.7),on=step(s,head)*smoothstep(-.05,.35,s-max(0.,t-.38)*1.75+.05);float g=exp(-v*v*5.)-.007,c=exp(-v*v*70.);
+        float spark=exp(-pow((s-head)/.05,2.))*step(t,.62);gl_FragColor=vec4(mix(vec3(1.,.34,.80),vec3(1.,.95,1.),clamp(c+spark*g,0.,1.)),min(1.,g*.62+c*.9+spark*g)*on*power*(1.-smoothstep(.72,1.,t)));}`,
+  }));
+  m.visible = false; m.frustumCulled = false; m.renderOrder = 3; return { m, uniforms, life: 1 };
+}
+/** Big four-pointed stars that twinkle once. */
+const STARS = 24;
+function twinkles() {
+  const at = new THREE.BufferAttribute(new Float32Array(STARS * 3), 3), life = new THREE.BufferAttribute(new Float32Array(STARS * 3).fill(-99), 3), geo = new THREE.BufferGeometry(); geo.setAttribute('position', at); geo.setAttribute('life', life);
+  const uniforms = { t: { value: 0 }, px: { value: 800 } };
+  const m = new THREE.Points(geo, new THREE.ShaderMaterial({
+    uniforms, transparent: true, depthWrite: false,
+    vertexShader: 'uniform float t,px;attribute vec3 life;varying float a;void main(){float k=(t-life.x)/max(.01,life.y);a=k>0.&&k<1.?sin(k*3.1416):0.;vec4 p=modelViewMatrix*vec4(position,1.);p.z+=.25;gl_Position=a>0.?projectionMatrix*p:vec4(2.,2.,2.,1.);gl_PointSize=life.z*(.45+.55*a)*projectionMatrix[1][1]*px/gl_Position.w;}',
+    fragmentShader: 'varying float a;void main(){vec2 c=gl_PointCoord*2.-1.;float d=length(c),r=exp(-abs(c.x)*22.)*pow(max(0.,1.-abs(c.y)),2.)+exp(-abs(c.y)*22.)*pow(max(0.,1.-abs(c.x)),2.),g=exp(-d*d*16.),m=min(1.,r+g);gl_FragColor=vec4(mix(vec3(1.,.55,.85),vec3(1.),m),min(1.,(m+.35*exp(-d*d*6.)*(1.-smoothstep(.7,1.,d)))*a));}',
+  }));
+  m.frustumCulled = false; m.renderOrder = 4; return { m, uniforms, at, life, next: 0 };
+}
+
 export function makeMagic(scene) {
+  const bands = [ribbon(), ribbon()], stars = twinkles(); let band = 0; for (const b of bands) scene.add(b.m); scene.add(stars.m);
   const pool = [burst(), burst(), burst(), burst()]; let next = 0;
   for (const b of pool) scene.add(b.group);
   return {
@@ -51,7 +82,12 @@ export function makeMagic(scene) {
       const b = pool[next++ % pool.length]; b.life = LIFE[kind]; b.group.position.set(x, y, z); b.group.rotation.y = Math.random() * 6.28;
       b.uniforms.t.value = 0; b.uniforms.smoke.value = kind === 'smoke' ? 1 : 0; b.uniforms.power.value = power; b.group.visible = true;
     },
-    update(dt, height) { for (const b of pool) if (b.group.visible) { b.uniforms.px.value = height / 2; if ((b.uniforms.t.value += dt / b.life) >= 1) b.group.visible = false; } },
-    clear() { for (const b of pool) b.group.visible = false; },
+    /** Light winding upwards around him: narrow and quick for a jump, big for the victory. */
+    wind(x, y, z, { turns = 1.5, high = 1.5, wide = .62, life = .8, power = .8, yaw = 0 } = {}) {
+      const b = bands[band++ % 2], u = b.uniforms; b.life = life; b.m.position.set(x, y, z); b.m.rotation.y = yaw; u.t.value = 0; u.turns.value = turns; u.high.value = high; u.wide.value = wide; u.power.value = power; b.m.visible = true;
+    },
+    star(x, y, z, size = .5, life = .8, wait = 0) { const i = stars.next++ % STARS; stars.at.setXYZ(i, x, y, z); stars.life.setXYZ(i, stars.uniforms.t.value + wait, life, size); stars.at.needsUpdate = stars.life.needsUpdate = true; },
+    update(dt, height) { stars.uniforms.t.value += dt; stars.uniforms.px.value = height / 2; for (const b of bands) if (b.m.visible && (b.uniforms.t.value += dt / b.life) >= 1) b.m.visible = false; for (const b of pool) if (b.group.visible) { b.uniforms.px.value = height / 2; if ((b.uniforms.t.value += dt / b.life) >= 1) b.group.visible = false; } },
+    clear() { stars.life.array.fill(-99); stars.life.needsUpdate = true; for (const b of bands) b.m.visible = false; for (const b of pool) b.group.visible = false; },
   };
 }

@@ -24,7 +24,7 @@ export function* makeCourse() {
   const add = (geo, mat, x, y, z, parent = group, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = shadow; parent.add(m); return m; };
 
   // Static props are collected per area and merged at the end: few draw calls, and areas out of sight are skipped
-  const areas = new Map(), put = (geo, x, y, z, k = 1, yaw = rnd() * 6.3, flat = '') => { const key = `${flat}${Math.floor((x + 9) / 18)},${Math.floor(z / 18)}`; if (!areas.has(key)) areas.set(key, []); areas.get(key).push(K.move(geo.clone(), [x, y, z], [0, yaw, 0], k)); };
+  const near = [], areas = new Map(), put = (geo, x, y, z, k = 1, yaw = rnd() * 6.3, flat = '') => { const key = `${flat}${Math.floor((x + 9) / 18)},${Math.floor(z / 18)}`; if (!areas.has(key)) areas.set(key, []); areas.get(key).push(K.move(geo.clone(), [x, y, z], [0, yaw, 0], k)); };
   const caps = Object.fromEntries(Object.keys(K.CAPS).map((k) => [k, K.mushroom(k)])), small = Object.fromEntries(Object.keys(K.CAPS).map((k) => [k, K.mushroom(k, { seg: 16, q: .5 })])), far = Object.fromEntries(Object.keys(K.CAPS).map((k) => [k, K.mushroom(k, { seg: 11, q: .2 })]));
   const pops = [K.lollipop(0xf0446e), K.lollipop(0xf5871f, 5, 30, true), K.lollipop(0x8a5be0), K.lollipop(0x35c0a0, 3)], fluff = [K.cotton(0xffa9cc), K.cotton(0xd9b3ff), K.cotton(0xffc0b0), K.cotton(0xf3c6ff)], choc = [K.chocolate({ step: .038, o: 1 }), K.chocolate({ step: .046 })];
   yield .3;
@@ -32,14 +32,14 @@ export function* makeCourse() {
 
   // The way through the course stays clear of props
   const PATH = [[0, 1.5], [0, -14], [2.6, -19], [5.6, -21.6], [7.2, -23.4], [13, -27.7], [18, -30.4], [18, -47], [15.2, -48], [13.8, -51.8], [7.4, -54.6], [4.4, -53.4], [1.2, -47.8], [-2.9, -45], [-8, -40.5], [-8.6, -37.6], [-11.2, -36.6]];
-  const free = (x, z, d) => PATH.every((a, i) => { const b = PATH[i + 1]; if (!b) return true; const ux = b[0] - a[0], uz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ux + (z - a[1]) * uz) / (ux * ux + uz * uz))); return Math.hypot(x - a[0] - ux * t, z - a[1] - uz * t) > d; }) && blocks.every((b) => Math.hypot(x - b.x, z - b.z) > b.r + d * .5);
+  const free = (x, z, d) => PATH.every((a, i) => { const b = PATH[i + 1]; if (!b) return true; const ux = b[0] - a[0], uz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ux + (z - a[1]) * uz) / (ux * ux + uz * uz))); return Math.hypot(x - a[0] - ux * t, z - a[1] - uz * t) > d; }) && !(x < 0 && x > -10.6 && Math.abs(z + 17.6) < d) && blocks.every((b) => Math.hypot(x - b.x, z - b.z) > b.r + d * .5);
 
   // The rainbow stream crosses the first meadow in two places, as in the reference picture
   const streams = [K.stream([[-5.9, 1.2], [-4.2, 1.55], [-3.0, 2.35], [-2.2, 3.45], [-1.98, 4.6], [-2.05, 6]], .8, 5.5), K.stream([[5.9, -3.6], [4.7, -2.5], [4.6, -1.3], [5.9, -.4]], .6, 5.5)], wet = (x, z, d) => streams.some((q) => q.covers(x, z, d)); group.add(...streams);
 
   /** Grass island. `solid` ones can be walked on; the others are scenery. */
   const island = (x, y, z, r, solid = true) => {
-    add(K.meadow(r), K.turf, x, y, z); const hang = y > 1.5; put(K.earth(r, hang ? r * 1.25 + 1 : y + 8, hang), x, y, z, 1, 0);
+    near.push(add(K.meadow(r), K.turf, x, y, z)); const hang = y > 1.5; put(K.earth(r, hang ? r * 1.25 + 1 : y + 8, hang), x, y, z, 1, 0);
     group.add(K.grass(x, y, z, r, x || z ? null : (a, b) => wet(a, b, .02) || (Math.abs(a) < 1.15 && Math.abs(b) > 5.05))); if (solid) solids.push({ x, z, r, top: y, h: 1.5, snd: 'grass' });
   };
   /** Flowers and small sweets, sparse on the path and dense towards the edge. */
@@ -104,8 +104,30 @@ export function* makeCourse() {
     fragmentShader: 'uniform float t;varying vec2 u;void main(){float r=length(u),a=atan(u.y,u.x);float s=.5+.5*sin(a*3.+r*9.-t*3.);gl_FragColor=vec4(mix(vec3(.42,.12,.75),vec3(.35,.9,1.),s*(1.-r*.6)),.88);}',
   }), 0, 0, 0, portal, false);
 
+  // The dance glade: a grass island beside the grove with bare earth in the middle and a ring of mushrooms that dance along
+  const A = { x: -12.5, y: 0, z: -18.5, r: 3.9 }, kept = seed, dancers = [], spots = [[-2.75, .9, 'blue', .9], [-2.45, -1.5, 'pink', 1.35], [-1.1, -2.7, 'mint', .95], [.5, -2.85, 'orange', 1.25], [2.0, -2.2, 'lilac', 1.0], [-2.0, 2.2, 'peach', .7], [2.5, 1.7, 'red', .7]];
+  const bare = (x, z) => Math.hypot(x, z) - 1.75 - .16 * Math.sin(Math.atan2(z, x) * 3 + 1) - .09 * Math.sin(Math.atan2(z, x) * 7);
+  bridge(-6.4, -17.9, -9.0, -18.2, 0, 1.8); gem(-5.2, 0, -17.6); gem(-7.7, 0, -18.05);
+  for (const [i, [x, z, kind, k]] of spots.entries()) { const m = add(small[kind], K.candy, A.x + x, A.y - .02, A.z + z); m.scale.setScalar(k); dancers.push({ m, k, i }); blocks.push({ x: A.x + x, z: A.z + z, r: .14 * k + .04, y0: A.y, y1: A.y + k }); }
+  K.aside(() => {
+    near.push(add(K.meadow(A.r), K.turf, A.x, A.y, A.z)); put(K.earth(A.r, A.y + 8, false), A.x, A.y, A.z, 1, 0); solids.push({ x: A.x, z: A.z, r: A.r, top: A.y, h: 1.5, snd: 'grass', glade: true });
+    group.add(K.grass(A.x, A.y, A.z, A.r, (x, z) => bare(x, z) < -.12)); garnish(A.x, A.y, A.z, A.r);
+    group.add(...K.tallGrass(A.x, A.y, A.z, A.r, (x, z) => Math.hypot(x - A.x, z - A.z) > 2.5 && free(x, z, .75)));
+    const soil = new THREE.CircleGeometry(1, 56, 0, Math.PI * 2).rotateX(-Math.PI / 2), P = soil.attributes.position; for (let i = 1; i < P.count; i++) { const t = Math.atan2(P.getZ(i), P.getX(i)), r = 1.80 + .16 * Math.sin(t * 3 + 1) + .09 * Math.sin(t * 7); P.setXYZ(i, Math.cos(t) * r, 0, Math.sin(t) * r); }
+    put(K.part(soil, 0x9a6a50, { fuzz: .25, rough: 1 }), A.x, A.y + .02, A.z, 1, 0);
+    for (let i = 0; i < 26; i++) { const t = i / 26 * 6.283 + rnd() * .12, r = 1.84 + .16 * Math.sin(t * 3 + 1) + .09 * Math.sin(t * 7); put(K.part(new THREE.SphereGeometry(1, 8, 6).scale(1, .55, .8), [0xc79a86, 0xe0b8a4, 0xa97766][i % 3], { rough: .9 }), A.x + Math.cos(t) * r, A.y + .02, A.z + Math.sin(t) * r, .07 + rnd() * .07, rnd() * 6); }
+  });
+  // The flying mushroom with its little wings
+  const flyer = new THREE.Group(), body = add(caps.lilac, K.candy, 0, -.42, 0, flyer); body.scale.setScalar(.85); group.add(flyer);
+  const wing = K.part(new THREE.SphereGeometry(.5, 18, 12).scale(.62, .05, .36).translate(.34, 0, 0), 0xfff0fa, { rough: .4, glow: .35 }), wings = [-1, 1].map((s) => { const w = add(wing, K.candy, 0, -.02, -.12, flyer); w.scale.setScalar(.95); w.userData.s = s; return w; });
+  const halo = add(new THREE.PlaneGeometry(2.6, 2.6), new THREE.ShaderMaterial({ uniforms: { t: K.U.time },
+    transparent: true, depthWrite: false, vertexShader: 'varying vec2 u;void main(){u=uv*2.-1.;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy;p.z-=.4;gl_Position=projectionMatrix*p;}',
+    fragmentShader: `uniform float t;varying vec2 u;void main(){float r=length(u),a=atan(u.y,u.x),s=.5+.5*sin(a*8.+t*1.2);gl_FragColor=vec4(mix(vec3(1.,.45,.85),vec3(1.,.92,.75),exp(-r*r*5.)),pow(max(0.,1.-r),1.6)*(.40+.35*s));}`,
+  }), 0, 0, 0, flyer, false); halo.renderOrder = 1;
+  const disco = { ...A, taken: false, ready: 0, flyer, dancers }; seed = kept;
+
   yield .42;
-  for (const s of solids.filter((s) => s.snd === 'grass' && s.z < 10)) {
+  for (const s of solids.filter((s) => s.snd === 'grass' && s.z < 10 && !s.glade)) {
     garnish(s.x, s.top, s.z, s.r); yield .48;
     group.add(...K.tallGrass(s.x, s.top, s.z, s.r, (x, z) => free(x, z, .75) && !(s.z === 0 && (wet(x, z, .12) || Math.hypot(x, z - 1.5) < 1.1)) && !solids.some((q) => q.snd === 'wood' && Math.hypot(x - q.x, z - q.z) < q.hz + .1 && Math.abs((x - q.x) * Math.cos(q.yaw) - (z - q.z) * Math.sin(q.yaw)) < q.hx + .15)));
   }
@@ -114,9 +136,9 @@ export function* makeCourse() {
   const side = (x, y, z, r) => { island(x, y, z, r, false); group.add(...K.tallGrass(x, y, z, r, () => true)); };
   side(-11.5, -1.2, -7, 4); put(caps.pink, -11.8, -1.2, -7.5, 8.4); put(caps.lilac, -9.2, -1.2, -5.2, 2); put(fluff[0], -10, -1.2, -9.2, 1.4); put(pops[1], -8.7, -1.2, -7.2, 1.8, .3);
   side(12.5, -.8, -8.5, 4.2); put(choc[0], 13.6, -.9, -9.6, 4.4); put(K.cotton(0xff9a5c), 13.6, 5.0, -9.5, 1.25); put(K.part(new THREE.CylinderGeometry(.16, .22, 1.7, 12), 0xb9a58a), 13.6, 4.3, -9.5); put(K.part(new THREE.SphereGeometry(.5, 20, 14), 0xffb82e, { fuzz: .3 }), 13.6, 6.1, -9.5); put(fluff[1], 10.2, -.8, -7, 1.3); put(pops[0], 10, -.8, -10, 2.1, -.3); put(caps.red, 12.2, -.8, -5.8, 1.5);
-  side(-13, -.6, -23, 3.8); put(caps.mint, -13, -.6, -23.6, 6); put(choc[1], -10.9, -.6, -21.4, 1.9); put(pops[2], -11.2, -.6, -25, 2.2, .5); put(fluff[2], -14.6, -.6, -20.8, 1.2);
-  side(5, .6, -36.5, 4.8); put(K.house(), 4.6, .6, -37.2, 1.35, -.5); put(K.deadTree(), 8.3, .6, -36, 1.9, .4); put(K.deadTree(), .9, .6, -35.4, 1.5, 2); put(pops[0], 2.3, .6, -33.4, 1.5, 0); put(pops[3], 6.8, .6, -33.6, 1.7, 0); put(caps.lilac, 8.6, .6, -38.8, 2.6); put(fluff[0], .8, .6, -37.8, 1.3);
-  put(K.lights([8.4, 4.2, -36], [5, 5, -36.4], 10), 0, 0, 0, 1, 0); put(K.lights([.9, 3.4, -35.4], [4, 4.8, -36.3], 10), 0, 0, 0, 1, 0); put(K.lights([8.4, 4.2, -36], [14.8, 3.6, -35.8], 18), 0, 0, 0, 1, 0);
+  side(-14, -.6, -26.5, 3.8); put(caps.mint, -14, -.6, -27.1, 6); put(choc[1], -11.9, -.6, -24.9, 1.9); put(pops[2], -12.2, -.6, -28.5, 2.2, .5); put(fluff[2], -15.6, -.6, -24.3, 1.2);
+  side(5, .6, -36.5, 4.8); put(K.house(), 4.6, .6, -37.2, 1.35, -.62); put(pops[0], 1.75, .6, -39.0, 2.9, .1); put(caps.orange, 2.9, .6, -40.2, 3.4, 0); put(K.deadTree(), 8.3, .6, -36, 1.9, .4); put(K.deadTree(), .9, .6, -35.4, 1.5, 2); put(pops[0], 2.3, .6, -33.4, 1.5, 0); put(pops[3], 6.8, .6, -33.6, 1.7, 0); put(caps.lilac, 8.6, .6, -38.8, 2.6); put(fluff[0], .8, .6, -37.8, 1.3);
+  put(K.lights([8.4, 4.2, -36], [5.45, 5.6, -37.2], 10), 0, 0, 0, 1, 0); put(K.lights([.9, 3.4, -35.4], [4, 4.8, -36.3], 10), 0, 0, 0, 1, 0); put(K.lights([8.4, 4.2, -36], [14.8, 3.6, -35.8], 18), 0, 0, 0, 1, 0);
   side(8.6, 10.5, -42, 2.9); put(caps.peach, 8.3, 10.5, -42.3, 3.4); put(caps.peach, 10.4, 10.5, -42.4, 2.2); put(caps.peach, 9.6, 10.5, -40.4, .8); put(K.ballTree(), 6.4, 10.5, -41.4, 1.7); put(K.mound(0x8a4fc0), 7.2, 10.4, -40.7, 1.15); side(15.2, 9.9, -42.6, 1.9); put(caps.blue, 15.8, 9.9, -43.4, 1.6);
   side(-20, 8, -47, 4); put(caps.orange, -20.6, 8, -47.4, 4.6); put(pops[0], -17.9, 8, -45.6, 2.2, .3); side(-25, 7, -14, 3.4); put(caps.blue, -25, 7, -14, 4.4); side(30, 6.5, -16, 3.6); put(caps.pink, 30.4, 6.5, -16.4, 4.6); put(fluff[1], 28.4, 6.5, -14.6, 1.1);
   { // Rope bridge between the two islands in the sky
@@ -125,18 +147,26 @@ export function* makeCourse() {
     for (const s of [-.5, .5]) out.push(K.part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([0, .25, .5, .75, 1].map((t) => at(t, .66).add(new THREE.Vector3(s * .31, 0, s * .95)))), 16, .03, 5), 0xc98a5a)); put(K.merge(out), 0, 0, 0, 1, 0);
   }
   yield .6; let done = 0;
-  for (const [key, list] of areas) { yield .6 + .22 * done++ / areas.size; add(K.merge(list), K.candy, 0, 0, 0).castShadow = key[0] !== 'f'; } // flowers throw no shadows
+  for (const [key, list] of areas) { yield .6 + .22 * done++ / areas.size; const m = add(K.merge(list), K.candy, 0, 0, 0); m.castShadow = key[0] !== 'f'; near.push(m); } // flowers throw no shadows
   yield .82;
 
   // The valley with its rainbow rivers, and the sky
   group.add(K.valley(), K.sky(new THREE.Color(FOG)), K.festive(), K.wildGrass(700)); yield .9;
   const fluffFar = K.cotton(0xffa9cc, { step: .15 }), chocFar = K.chocolate({ step: .085 });
-  for (const [k, n] of [['pink', 16], ['mint', 14], ['blue', 14], ['lilac', 12], ['orange', 12], ['red', 14]]) group.add(K.scatter(far[k], n, 3, 8));
-  [0xf0446e, 0xff9a2e, 0x8a5be0, 0x35c0a0].forEach((c, i) => group.add(K.scatter(K.lollipop(c, 3, 14), 11, 3, 6.5))); group.add(K.scatter(fluffFar, 34, 2.2, 5.5, .1), K.scatter(chocFar, 16, 3.5, 9), K.scatter(K.tower(), 10, 2.5, 5), K.scatter(K.mound(0x7a5aa6), 14, 1.6, 4), K.scatter(K.mound(0xc4487a), 9, 1.5, 3.5), K.scatter(K.mound(0x3f9d98), 8, 1.8, 4)); blossoms.forEach((b) => group.add(K.scatter(b, 26, 3, 7)));
+  for (const [k, n] of [['pink', 16], ['mint', 14], ['blue', 14], ['lilac', 12], ['orange', 12], ['red', 14]]) group.add(K.herd(K.scatter(far[k], n, 3, 8)));
+  [0xf0446e, 0xff9a2e, 0x8a5be0, 0x35c0a0].forEach((c, i) => group.add(K.herd(K.scatter(K.lollipop(c, 3, 14), 11, 3, 6.5)))); group.add(K.herd(K.scatter(fluffFar, 34, 2.2, 5.5, .1)), K.herd(K.scatter(chocFar, 16, 3.5, 9)), K.herd(K.scatter(K.tower(), 10, 2.5, 5)), K.herd(K.scatter(K.mound(0x7a5aa6), 14, 1.6, 4)), K.herd(K.scatter(K.mound(0xc4487a), 9, 1.5, 3.5)), K.herd(K.scatter(K.mound(0x3f9d98), 8, 1.8, 4))); blossoms.forEach((b) => group.add(K.herd(K.scatter(b, 26, 3, 7))));
 
   yield .97;
+  for (const m of near) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); m.userData = { box: m.geometry.boundingBox.clone().translate(m.position).expandByScalar(1.1), solid: m.material, fade: m.material === K.turf ? K.turfFade : K.candyFade }; m.updateMatrix(); m.matrixAutoUpdate = false; }
+  const line = new THREE.Ray(), hit = new THREE.Vector3();
   const world = {
-    group, solids, blocks, gems, pads, focus: K.U.focus.value, px: K.U.px, floor: -4.4, spawn: new THREE.Vector3(0, 0, 1.5), portal: { x: -11.2, y: 4.9, z: -37.6 },
+    /** Before each picture: which things may dissolve in front of him, and what can be left out. */
+    prepare(camera, share) {
+      const f = K.U.focus.value, reach = line.origin.copy(camera.position).distanceTo(f); line.direction.copy(f).sub(camera.position).normalize();
+      for (const m of near) { const u = m.userData, on = u.box.containsPoint(camera.position) || (line.intersectBox(u.box, hit) && hit.distanceTo(camera.position) < reach); m.material = on ? u.fade : u.solid; }
+      K.economise(camera, share);
+    },
+    U: K.U, disco, group, solids, blocks, gems, pads, focus: K.U.focus.value, px: K.U.px, floor: -4.4, spawn: new THREE.Vector3(0, 0, 1.5), portal: { x: -11.2, y: 4.9, z: -37.6 },
     beam: { x: 18, z: -51, y: 2.4, a: 0, half: 3.95 },
     update(dt, t) {
       const z = -42.2 + Math.cos(t * .8) * 2.0, y = 3 + Math.cos(t * .8) * .35;
@@ -144,6 +174,9 @@ export function* makeCourse() {
       this.beam.a = t * 1.15; beam.rotation.y = this.beam.a;
       swirl.material.uniforms.t.value = K.U.time.value = t;
       for (const [i, g] of gems.entries()) if (!g.taken) { g.mesh.rotation.y = t * 2 + i; g.mesh.position.y = g.y + Math.sin(t * 2.4 + i) * .09; }
+      const on = K.U.party.value, b = K.U.beat.value; 
+      flyer.visible = !disco.taken; if (!disco.taken) { flyer.position.set(A.x + Math.sin(t * .9) * .35, A.y + 1.35 + Math.sin(t * 2.1) * .16, A.z + Math.cos(t * .7) * .25); flyer.rotation.set(Math.sin(t * 1.7) * .1, Math.sin(t * .6) * .6, Math.sin(t * 1.3) * .16); for (const w of wings) { const f = Math.sin(t * 26) * .55 + .35; w.rotation.set(0, w.userData.s > 0 ? 0 : Math.PI, f); } }
+      for (const d of dancers) { const q = Math.abs(Math.sin((b + d.i * .5) * Math.PI)), s = Math.sin(b * Math.PI + d.i * 1.3), idle = Math.sin(t * 1.6 + d.i) * .02; d.m.position.y = A.y - .02 + on * q * .32; const y = 1 + idle + on * (.16 * q - .12); d.m.scale.set(d.k / Math.sqrt(y), d.k * y, d.k / Math.sqrt(y)); d.m.rotation.set(0, on * s * .8, on * s * .22); }
       for (const p of pads) { p.t += dt; const q = Math.exp(-p.t * 6) * Math.cos(p.t * 24); p.cap.scale.set(1.5 + q * .22, .64 - q * .26, 1.5 + q * .22); }
     },
   };
