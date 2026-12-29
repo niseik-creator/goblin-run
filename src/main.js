@@ -180,7 +180,11 @@ function step(dt) {
   if (carrier?.dz && grounded) pos.z += carrier.dz;
   let nx = pos.x + vel.x * dt, nz = pos.z + vel.z * dt;
   // Trunks and rocks push you out, tall platform sides stop you
-  for (const b of world.blocks || []) if (pos.y < b.y1 && pos.y + 1.2 > b.y0) { const ex = nx - b.x, ez = nz - b.z, l = Math.hypot(ex, ez), r = b.r + .3; if (l < r && l > 1e-4) { nx = b.x + ex / l * r; nz = b.z + ez / l * r; } }
+  for (const b of world.blocks || []) if (pos.y < b.y1 && pos.y + 1.2 > b.y0) {
+    let cx = b.x, cz = b.z; // a house: the nearest point of its rectangle
+    if (b.hx) { const c = Math.cos(b.yaw), n = Math.sin(b.yaw), dx = nx - b.x, dz = nz - b.z, u = Math.max(-b.hx, Math.min(b.hx, dx * c - dz * n)), v = Math.max(-b.hz, Math.min(b.hz, dx * n + dz * c)); cx += u * c + v * n; cz += v * c - u * n; }
+    const ex = nx - cx, ez = nz - cz, l = Math.hypot(ex, ez), r = b.r + .3; if (l < r && l > 1e-4) { nx = cx + ex / l * r; nz = cz + ez / l * r; }
+  }
   const wall = (x, z) => world.solids.some((s) => pos.y < s.top - (grounded ? .36 : .55) && pos.y + 1.7 > s.top - s.h && over(s, x, z, .22) );
   if (wall(nx, nz) && !wall(pos.x, pos.z)) { if (!wall(nx, pos.z)) nz = pos.z; else if (!wall(pos.x, nz)) nx = pos.x; else { nx = pos.x; nz = pos.z; } }
   if (world.bound) { nx = Math.max(-world.bound, Math.min(world.bound, nx)); nz = Math.max(-world.bound, Math.min(world.bound, nz)); }
@@ -279,7 +283,7 @@ function show(dt, snap, part = 1) {
   if (spot.visible) { const k = Math.min(1, gap / 3); spot.position.set(at.x, under + .03, at.z); spot.scale.setScalar(1.75 - .55 * k); spot.material.uniforms.a.value = Math.min(1, gap / .35) * (.72 - .3 * k); }
   if (fresh < 1) cast.pop(goblin, fresh += dt);
   if (mode === 'studio' && !frozen) cast.update(dt, at, view.height);
-  if (world.focus) { world.focus.set(at.x, at.y + 1, at.z); world.px.value = view.height; } magic.update(dt, view.height); trail.update(dt, view.height); frameCamera(dt, snap);
+  if (world.focus) { world.focus.set(at.x, at.y + 1, at.z); world.U.tall.value = .35 + goblin.figure.rise * 2; world.px.value = view.height; } magic.update(dt, view.height); trail.mould(world.jellies); trail.update(dt, view.height); frameCamera(dt, snap);
   if (mode === 'course') { const L = LOOK.course, g = groove; sun.intensity = L.power * (1 - .18 * g); hemi.color.set(L.sky); if (g > .002) hemi.color.lerp(PINK, g * .5); }
   const q = LEVELS[quality]; world.prepare?.(camera, q.grass);
   renderer.shadowMap.needsUpdate = snap || frame++ % q.shadow === 0; drawn = glow(scene, camera, mode === 'course' && q.glow);

@@ -1,17 +1,19 @@
 // Magic footprints: each step leaves a soft boot print of flowing pink light, from which sparks rise until it has melted away.
 import * as THREE from 'three';
 
-const N = 64, LIFE = 7, DUST = 18;
+const N = 64, LIFE = 7, DUST = 18, SOFT = 7;
 
 export function makeTrail(scene) {
-  const uniforms = { t: { value: 0 }, px: { value: 800 } }, put = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4), born = new THREE.InstancedBufferAttribute(new Float32Array(N * 2).fill(-99), 2);
-  const plane = new THREE.PlaneGeometry(.92, 1.2).rotateX(-Math.PI / 2), geo = new THREE.InstancedBufferGeometry(); geo.index = plane.index; geo.attributes = { position: plane.attributes.position, uv: plane.attributes.uv, put, born }; geo.instanceCount = N;
+  const uniforms = { t: { value: 0 }, px: { value: 800 }, soft: { value: Array.from({ length: SOFT }, () => new THREE.Vector4(999, 0, 0, 1)) } }, put = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4), born = new THREE.InstancedBufferAttribute(new Float32Array(N * 2).fill(-99), 2);
+  const plane = new THREE.PlaneGeometry(.92, 1.2, 14, 18).rotateX(-Math.PI / 2), geo = new THREE.InstancedBufferGeometry(); geo.index = plane.index; geo.attributes = { position: plane.attributes.position, uv: plane.attributes.uv, put, born }; geo.instanceCount = N;
   const prints = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4,
-    vertexShader: `uniform float t;attribute vec4 put;attribute vec2 born;varying vec2 u;varying float a,s;
+    vertexShader: `uniform float t;uniform vec4 soft[${SOFT}];attribute vec4 put;attribute vec2 born;varying vec2 u;varying float a,s,rim;
       void main(){a=(t-born.x)/${LIFE}.;s=born.y;u=(uv*2.-1.)*vec2(1.,-1.);float c=cos(put.w),n=sin(put.w);vec3 p=position;p=vec3(p.x*c+p.z*n,p.y,p.z*c-p.x*n)+put.xyz;
+        // On a jelly friend a print bends over its round shape, follows it when it is squashed, and ends at its rim: [x, ground, z, height]
+        rim=1.;for(int i=0;i<${SOFT};i++){vec4 j=soft[i];if(distance(put.xz,j.xz)<.68&&put.y-j.y>.15&&put.y-j.y<.6){float r=length(p.xz-j.xz)*sqrt(j.w)/.525;rim=1.-smoothstep(.86,.98,r);p.y=j.y+.022+.32*j.w*pow(max(0.,1.-pow(r,6.)),.35);}}
         gl_Position=a<1.?projectionMatrix*viewMatrix*vec4(p,1.):vec4(2.,2.,2.,1.);}`,
-    fragmentShader: `uniform float t;varying vec2 u;varying float a,s;
+    fragmentShader: `uniform float t;varying vec2 u;varying float a,s,rim;
       float h(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5);}
       float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
       void main(){vec2 p=u*vec2(2.0,1.6);p.x=p.x*s-.06*p.y;float w=n(u*3.+vec2(t*.35,-t*.5)+s*7.)*.6+n(u*7.-vec2(t*.4,t*.7))*.4;p+=(w-.5)*(.10+.75*a*a);
@@ -19,7 +21,7 @@ export function makeTrail(scene) {
         float shape=smoothstep(-.10,.32,d),core=smoothstep(.05,.55,d)*smoothstep(.30,.75,w),halo=smoothstep(-.75,.25,d);halo*=halo*(1.-smoothstep(.72,1.,length(u)));
         float fresh=1.-smoothstep(0.,.09,a),fade=1.-smoothstep(.40,1.,a),glow=.86+.14*sin(t*3.+put0(s));
         vec3 c=mix(vec3(1.,.30,.70),vec3(1.,.86,.96),clamp(core*.75+fresh*.8*shape,0.,1.));
-        gl_FragColor=vec4(c,min(1.,(shape*(.46+.42*w)+core*.40+halo*.55)*glow+fresh*halo*.5)*fade*smoothstep(0.,.006,a));}`.replace('put0(s)', 's*2.+a*9.'),
+        gl_FragColor=vec4(c,min(1.,(shape*(.46+.42*w)+core*.40+halo*.55)*glow+fresh*halo*.5)*fade*rim*smoothstep(0.,.006,a));}`.replace('put0(s)', 's*2.+a*9.'),
   }));
   // Sparks and soft motes keep rising from every print
   const seed = new Float32Array(N * DUST * 4), at = new THREE.BufferAttribute(new Float32Array(N * DUST * 3), 3), time = new THREE.BufferAttribute(new Float32Array(N * DUST).fill(-99), 1); for (let i = 0; i < seed.length; i++) seed[i] = Math.random();
@@ -39,6 +41,8 @@ export function makeTrail(scene) {
       const i = next++ % N, t = uniforms.t.value; put.setXYZW(i, x, y + .045, z, yaw); born.setXY(i, t, side); put.needsUpdate = born.needsUpdate = true;
       for (let k = i * DUST; k < (i + 1) * DUST; k++) { at.setXYZ(k, x, y, z); time.setX(k, t); } at.needsUpdate = time.needsUpdate = true;
     },
+    /** Round things that prints lie down on. */
+    mould(list) { uniforms.soft.value.forEach((v, i) => { const j = list?.[i]; if (j) v.set(j.x, j.ground, j.z, j.body.scale.y); else v.set(999, 0, 0, 1); }); },
     update(dt, height) { uniforms.t.value += dt; uniforms.px.value = height / 2; },
     clear() { for (let i = 0; i < N; i++) born.setX(i, -99); time.array.fill(-99); born.needsUpdate = time.needsUpdate = true; },
   };

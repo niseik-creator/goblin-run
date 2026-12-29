@@ -41,7 +41,7 @@ export function* makeCourse() {
   const free = (x, z, d) => PATH.every((a, i) => { const b = PATH[i + 1]; if (!b) return true; const ux = b[0] - a[0], uz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ux + (z - a[1]) * uz) / (ux * ux + uz * uz))); return Math.hypot(x - a[0] - ux * t, z - a[1] - uz * t) > d; }) && !(x < 0 && x > -10.6 && Math.abs(z + 17.6) < d) && blocks.every((b) => Math.hypot(x - b.x, z - b.z) > b.r + d * .5);
 
   // The gingerbread house stands on its own island beyond the grove, with a bridge, and jelly friends in an arc before the door
-  const H = { x: 4.6, y: .6, z: -37.2, k: 1.35, yaw: -.62 }, WAY = [[2.0, -24.7], [3.75, -32.1]], JELLIES = [0xff5a86, 0xffa53d, 0xffd93f, 0x6fdc6a, 0x45c8f0, 0x9a78f5, 0xff86d8].map((c, i) => { const a = H.yaw + (-45 + i * 21.7) * Math.PI / 180; return { c, a, x: H.x + Math.sin(a) * 3.15, z: H.z + Math.cos(a) * 3.15 }; });
+  const H = { x: 4.6, y: .6, z: -37.2, k: 1.35, yaw: -.62 }, WAY = [[2.0, -24.7], [3.75, -32.1]], JELLIES = [0xff5a86, 0xffa53d, 0xffd93f, 0x6fdc6a, 0x45c8f0, 0x9a78f5, 0xff86d8].map((c, i) => { const a = H.yaw + (-45 + i * 21.7) * Math.PI / 180; return { c, a, x: H.x + Math.sin(a) * 3.3, z: H.z + Math.cos(a) * 3.3 }; });
   const lane = (x, z, d) => { const [[a, b], [c, e]] = WAY, u = c - a, v = e - b, t = Math.max(-.08, Math.min(1.1, ((x - a) * u + (z - b) * v) / (u * u + v * v))); return Math.hypot(x - a - u * t, z - b - v * t) < d; };
   /** Mows what has already grown, so that the rest of the valley stays as it was. */
   const mow = (list, cut) => { const m = new THREE.Matrix4(), O = new THREE.Matrix4().makeScale(0, 0, 0); for (const g of list) for (let i = 0; i < g.count; i++) { g.getMatrixAt(i, m); if (cut(m.elements[12], m.elements[14])) g.setMatrixAt(i, O); } return list; };
@@ -160,11 +160,11 @@ export function* makeCourse() {
     K.aside(() => {
       bridge(...WAY[0], ...WAY[1], .3, 1.9); const yaw = Math.atan2(WAY[1][0] - WAY[0][0], WAY[1][1] - WAY[0][1]); put(K.part(new THREE.BoxGeometry(1.9, .3, .3), 0x7f4d32), WAY[0][0], .1, WAY[0][1], 1, yaw);
       solids.push({ x: 5, z: -36.5, r: 4.8, top: .6, h: 1.5, snd: 'grass' });
-      for (const [x, z, r] of [[-.55, .5, .72], [.55, .5, .72], [-.55, -.5, .72], [.55, -.5, .72], [-1.5, -.1, .62]]) solid(H.x + (x * c + z * n) * H.k, H.z + (z * c - x * n) * H.k, r * H.k, 6);
+      for (const [x, z, hx, hz] of [[0, 0, 1.62, 1.28], [-1.48, -.1, .58, .75]]) blocks.push({ x: H.x + (x * c + z * n) * H.k, z: H.z + (z * c - x * n) * H.k, hx: hx * H.k, hz: hz * H.k, yaw: H.yaw, r: .28, y0: .4, y1: 6.6 }); // as wide as the roof, so that no hat bumps into the eaves
       for (const [x, z, r, h] of [[1.75, -39, .16, 2.9], [2.9, -40.2, .1 * 3.4, 3.4], [8.3, -36, .22, 1.9], [.9, -35.4, .18, 1.5], [2.3, -33.4, .1, 1.5], [6.8, -33.6, .1, 1.7], [8.6, -38.8, .13 * 2.6, 2.6], [.8, -37.8, .8, 1]]) solid(x, z, r, h);
       const lips = K.mouth(); for (const j of JELLIES) {
         const g = new THREE.Group(); g.position.set(j.x, H.y - .01, j.z); g.rotation.y = j.a * .45; group.add(g); add(K.settle(K.jelly(j.c), 1), K.candy, 0, 0, 0, g); const m = add(K.settle(lips.clone(), 1), K.candy, 0, .14, .505, g, false); m.rotation.x = -.12;
-        const s = { x: j.x, z: j.z, r: .52, top: H.y + .32, h: .32, snd: 'grass' }; solids.push(s); jellies.push({ x: j.x, z: j.z, solid: s, body: g, mouth: m, t: 9, hard: 0, on: false });
+        const s = { x: j.x, z: j.z, r: .52, top: H.y + .32, h: .32, snd: 'grass' }; solids.push(s); jellies.push({ x: j.x, z: j.z, solid: s, ground: H.y, body: g, mouth: m, t: 9, hard: 0, on: false });
       }
       gem(2.45, .3, -26.6); gem(3.3, .3, -30.2);
     }); seed = was;

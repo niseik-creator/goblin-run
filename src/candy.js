@@ -17,10 +17,11 @@ export function noise(x, y, z = 0) {
 }
 
 /** Shared uniforms: time and the player's position (props between camera and player dissolve). */
-export const U = { time: { value: 0 }, focus: { value: new THREE.Vector3() }, px: { value: 800 }, party: { value: 0 }, beat: { value: 0 } };
+export const U = { time: { value: 0 }, focus: { value: new THREE.Vector3() }, tall: { value: 0 }, px: { value: 800 }, party: { value: 0 }, beat: { value: 0 } };
 const HASH = 'float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}';
-const FADE = `{ vec3 ab=uFocus-cameraPosition; float k=dot(vW-cameraPosition,ab)/dot(ab,ab); float d=length(vW-cameraPosition-ab*clamp(k,0.,1.));
-  float keep=k<.9&&vW.y>uFocus.y-.55?smoothstep(.45,1.05,d):1.; if(keep<.99&&fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))>keep*.92+.05)discard; }`;
+// Clears the view from the camera to the player and round his head, so that it never sticks into a roof or a branch
+const FADE = `{ vec3 ab=uFocus-cameraPosition; float k=dot(vW-cameraPosition,ab)/dot(ab,ab); vec3 e=vW-cameraPosition-ab*clamp(k,0.,1.);e.y-=clamp(e.y,0.,uTall);float d=length(e);
+  float keep=vW.y>uFocus.y-.55?max(smoothstep(.45,1.05,d),smoothstep(.98,1.09,k)):1.;  if(keep<.99&&fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))>keep*.92+.05)discard; }`;
 // While the disco plays, plants and sweets bend and bounce with the beat about their own foot. `sway` is the height above that
 // foot; rocks, ground, bridges and houses have none and stand still
 const DANCE = (height, where) => `if(uParty>.001){ float pb=uBeat*3.14159,ph=${height};vec2 pc=${where};
@@ -41,7 +42,7 @@ let patched = 0;
 function patch(m, { vertex = '', head = '', color = '', emissive = '', rough = '', dance = '' }, fade = false) {
   const id = `candy${patched++}`; m.customProgramCacheKey = () => id;
   m.onBeforeCompile = (s) => {
-    s.uniforms.uTime = U.time; s.uniforms.uFocus = U.focus; s.uniforms.uParty = U.party; s.uniforms.uBeat = U.beat;
+    s.uniforms.uTime = U.time; s.uniforms.uFocus = U.focus; s.uniforms.uTall = U.tall; s.uniforms.uParty = U.party; s.uniforms.uBeat = U.beat;
     s.vertexShader = `uniform float uTime,uParty,uBeat;uniform vec3 uFocus;varying vec3 vW;${head}\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       ${vertex}
       ${dance}
@@ -50,7 +51,7 @@ function patch(m, { vertex = '', head = '', color = '', emissive = '', rough = '
         q=instanceMatrix*q;
       #endif
       vW=(modelMatrix*q).xyz; }`);
-    s.fragmentShader = `uniform float uTime,uParty,uBeat;uniform vec3 uFocus;varying vec3 vW;${head.replace(/attribute[^;]*;/g, '')}${HASH}\n` + s.fragmentShader
+    s.fragmentShader = `uniform float uTime,uParty,uBeat;uniform vec3 uFocus;uniform float uTall;varying vec3 vW;${head.replace(/attribute[^;]*;/g, '')}${HASH}\n` + s.fragmentShader
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${fade ? FADE : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${color}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${rough}`)
