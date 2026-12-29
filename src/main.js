@@ -66,7 +66,8 @@ let loading = null;
 /** Builds the course behind the loading screen, step by step, and draws everything once so that nothing stutters later. */
 async function loadCourse() {
   const L = $('load'), frame = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r, 0); }); });
-  const bar = (k) => { $('bar').style.transform = `scaleX(${k})`; L.setAttribute('aria-valuenow', Math.round(k * 100)); };
+  const items = [...L.querySelectorAll('.it')], born = performance.now();
+  const bar = (k) => { $('bar').style.transform = `translateX(${k * 100 - 100}%)`; for (const i of items) i.classList.toggle('on', k > +i.dataset.at); L.setAttribute('aria-valuenow', Math.round(k * 100)); };
   bar(0); L.hidden = false; await frame(); await frame();
   try {
     const steps = makeCourse(); let q, t = performance.now();
@@ -74,7 +75,7 @@ async function loadCourse() {
     worlds.course = q.value; bar(.86); await frame(); enter('course');
     // Everything into view once: shaders are compiled and geometry and textures sent to the graphics chip
     const seen = []; world.group.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; seen.push(o); } });
-    show(0, true); for (const o of seen) o.frustumCulled = true; bar(.95); await frame(); choose(); await frame(); bar(1); await frame();
+    show(0, true); for (const o of seen) o.frustumCulled = true; bar(.95); await frame(); choose(); await frame(); bar(1); await new Promise((r) => setTimeout(r, Math.max(150, 1700 - performance.now() + born))); // long enough to see the island grow
   } catch (e) { console.error(e); worlds.course = null; enter('studio'); toast('Banen kunne ikke åbnes. Prøv igen.', 4000); L.hidden = true; return; }
   last = performance.now(); acc = 0; L.classList.add('out'); setTimeout(() => { L.hidden = true; L.classList.remove('out'); }, 380);
   toast('Saml krystallerne og find portalen!', 2600); intro();

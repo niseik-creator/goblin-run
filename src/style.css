@@ -33,15 +33,41 @@ header { position: absolute; top: calc(12px + var(--t)); left: calc(14px + var(-
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
 /* Leaves his face free during the victory hops */
 .won #toast { top: 58%; }
-/* Loading screen of the course; the lollipop is turned by the compositor and keeps moving while the course is built */
-#load { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; background: linear-gradient(#0b2350, #2f5ba6 45%, #a898dc 80%, #e6b4dc); opacity: 1; transition: opacity .35s; }
+/* Loading screen of the course: a small floating island grows with the progress. The pictures are the game's own models (tools/sprites.mjs).
+   Only transform and opacity move, so the compositor keeps it running while the course is built */
+#load { --u: calc(min(94vw, 58vh, 480px) / 100); position: absolute; inset: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 1; transition: opacity .35s;
+  background: radial-gradient(circle at 12% 14%, #fff 0 1.5px, transparent 2.5px), radial-gradient(circle at 78% 9%, #ffe9a8 0 2px, transparent 3px), radial-gradient(circle at 90% 27%, #fff 0 1.5px, transparent 2.5px), radial-gradient(circle at 33% 7%, #ffd0ee 0 1.5px, transparent 2.5px), radial-gradient(circle at 56% 17%, #fff 0 1px, transparent 2px), radial-gradient(circle at 6% 36%, #ffe9a8 0 1.5px, transparent 2.5px), linear-gradient(#0b2350, #2f5ba6 45%, #a898dc 80%, #e6b4dc); }
 #load[hidden] { display: none; }
 #load.out { opacity: 0; pointer-events: none; }
-#pop { position: relative; width: 104px; height: 104px; margin-bottom: 78px; }
-#pop::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: repeating-conic-gradient(#ff4f8f 0 30deg, #fff1ea 30deg 60deg); box-shadow: inset 0 0 0 7px #ff7fb0; animation: turn 1.6s linear infinite; will-change: transform; }
-#pop::after { content: ""; position: absolute; left: 47px; top: 100px; width: 10px; height: 82px; border-radius: 5px; background: #fff1ea; }
-#load p { font-size: 20px; }
-#track { width: min(240px, 60vw); height: 12px; border-radius: 6px; background: rgba(11,20,60,.4); overflow: hidden; }
-#bar { height: 100%; border-radius: 6px; background: #ff7fb0; transform: scaleX(0); transform-origin: left; transition: transform .15s; }
-@keyframes turn { to { transform: rotate(1turn); } }
-@media (prefers-reduced-motion: reduce) { #pop::before { animation-duration: 8s; } }
+#load img { display: block; width: 100%; }
+.cloud { position: absolute; left: -12%; bottom: 7%; width: 62vw; max-width: 420px; aspect-ratio: 300/138; background: url(./assets/load/fluff.webp) center/100% 100%; opacity: .55; animation: drift 9s ease-in-out infinite alternate; }
+.cloud.two { left: auto; right: -16%; bottom: -3%; animation-direction: alternate-reverse; }
+#isle { position: relative; width: calc(100 * var(--u)); height: calc(112 * var(--u)); animation: hover 3.4s ease-in-out infinite; will-change: transform; }
+#isle i { position: absolute; }
+#isle .land { position: absolute; left: calc(3 * var(--u)); top: calc(45 * var(--u)); width: calc(94 * var(--u)); }
+#isle .it, #isle .gem { left: calc((var(--x) - var(--w) / 2) * var(--u)); bottom: calc((53 + var(--y)) * var(--u)); width: calc(var(--w) * var(--u)); }
+.it { transform: scale(0); transform-origin: 50% 100%; }
+.it.on { transform: none; animation: grow .55s both; }
+.it::before, .hero u { content: ""; position: absolute; left: 8%; right: 8%; bottom: calc(-1.2 * var(--u)); height: calc(3.4 * var(--u)); border-radius: 50%; background: radial-gradient(closest-side, rgba(20,24,30,.55), transparent); }
+.it img { position: relative; }
+#isle .gem { --w: 5; z-index: 7; animation: bob 1.5s var(--d) ease-in-out infinite alternate; }
+#isle .hero { left: calc(41 * var(--u)); bottom: calc(45 * var(--u)); width: calc(20 * var(--u)); height: calc(33 * var(--u)); z-index: 8; }
+.hero b { position: absolute; inset: 0; transform-origin: 50% 100%; animation: hop .95s infinite; will-change: transform; }
+.hero u { animation: shade .95s infinite; }
+#isle .hero img { position: absolute; bottom: 0; left: 0; animation: down .95s infinite; }
+#isle .hero img + img { left: -14%; width: 128%; animation-name: up; }
+#load p { margin: calc(2 * var(--u)) 0 12px; font-size: 25px; font-weight: 900; letter-spacing: .3px; color: #fff6dc; text-shadow: 0 2px 0 #7a2f8f, 0 -2px 0 #7a2f8f, 2px 0 0 #7a2f8f, -2px 0 0 #7a2f8f, 1.5px 1.5px 0 #7a2f8f, -1.5px 1.5px 0 #7a2f8f, 0 5px 0 #4b1d63; }
+#track { position: relative; width: min(290px, 72vw); height: 26px; border-radius: 13px; border: 4px solid #fff1e2; background: #4b2a78; box-shadow: 0 4px 0 #7a2f8f; overflow: hidden; }
+#bar { position: absolute; inset: 0; border-radius: 9px; overflow: hidden; transform: translateX(-100%); transition: transform .25s; }
+#bar::before { content: ""; position: absolute; inset: 0 0 0 -40px; background: repeating-linear-gradient(115deg, #ff4f8f 0 13px, #fff1ea 13px 26px); background-size: 28.69px 100%; animation: roll .7s linear infinite; }
+#bar::after { content: ""; position: absolute; inset: 2px 6px auto; height: 5px; border-radius: 3px; background: rgba(255,255,255,.55); }
+@keyframes drift { to { transform: translateX(9vw); } }
+@keyframes hover { 50% { transform: translateY(-7px); } }
+@keyframes bob { to { transform: translateY(-9px) rotate(7deg); } }
+@keyframes roll { to { transform: translateX(28.69px); } }
+@keyframes grow { 0% { transform: scale(0); } 45% { transform: scale(.86, 1.2); } 70% { transform: scale(1.1, .9); } 100% { transform: none; } }
+@keyframes hop { 0%, 100% { transform: scale(1.09, .88); animation-timing-function: ease-out; } 14% { transform: none; animation-timing-function: cubic-bezier(.2,.6,.4,1); } 50% { transform: translateY(-34%); animation-timing-function: cubic-bezier(.6,0,.8,.4); } 86% { transform: none; animation-timing-function: ease-in; } }
+@keyframes shade { 0%, 14%, 86%, 100% { transform: none; opacity: 1; } 50% { transform: scale(.65); opacity: .5; } }
+@keyframes down { 0%, 17% { opacity: 1; } 17.1%, 82.9% { opacity: 0; } 83%, 100% { opacity: 1; } }
+@keyframes up { 0%, 17% { opacity: 0; } 17.1%, 82.9% { opacity: 1; } 83%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #isle, .cloud, .gem, .it.on, .hero b, .hero u, #bar::before { animation: none !important; } #isle .hero img { animation: none; } #isle .hero img + img { display: none; } }

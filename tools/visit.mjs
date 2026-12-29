@@ -1,0 +1,7 @@
+// The outfit show: his clothes must change every time he enters the course. node tools/visit.mjs [url]
+import puppeteer from 'puppeteer-core';
+const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist'] }), p = await b.newPage(); p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('requestfailed', (r) => console.log('FAILED', r.url()));
+await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await p.goto((process.argv[2] || 'http://localhost:5199/') + '?debug'); await p.waitForFunction('window.__g');
+await p.evaluate(() => { window.changes = 0; window.flown = 0; const w = __g.goblin.wear; __g.goblin.wear = function (o) { window.changes++; return w.call(this, o); }; new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => { if (n.tagName === 'I') window.flown++; }))).observe(document.body, { childList: true, subtree: true }); });
+const seen = []; for (let i = 0; i < 3; i++) { await p.evaluate('changes = flown = 0'); await p.tap('#m-course'); await p.waitForFunction('!__g.loading && __g.state().mode === "course"'); await new Promise((r) => setTimeout(r, 4200)); seen.push(await p.evaluate('[changes, flown]')); await p.tap('#m-studio'); await new Promise((r) => setTimeout(r, 300)); }
+const ok = seen.every(([c, f]) => c === 7 && f > 0); console.log('besøg [tøjskift, magi]', JSON.stringify(seen), ok); await b.close(); process.exit(ok ? 0 : 1);
