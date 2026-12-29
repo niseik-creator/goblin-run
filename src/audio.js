@@ -154,9 +154,12 @@ export function makeAudio() {
       // While the magic flies up to the hat: a long, soft chord
       for (let m = 60; up.length < 5; m++) if (c.includes(m % 12)) up.push(m); const two = 16 * E;
       [up[0], up[2], up[4]].forEach((m, k) => { const near = [62, 69, 76].reduce((a, q, j) => Math.abs(q - m) < Math.abs([62, 69, 76][a] - m) ? j : a, 0), s = ctx.createBufferSource(); s.buffer = drums.buffer; s.playbackRate.value = 2 ** ((m - [62, 69, 76][near]) / 12); s.connect(gain([.30, .24, .20][k], sfx)); s.start(now, drums.start + .154 + RHYTHMS.length * (two + .4) + near * 2.8, 2.78); });
-      const first = begun ? begun + Math.ceil((now + .5 - begun) / (4 * E)) * 4 * E : now + .7, into = begun ? (Math.round((first - begun) / E) % 16 + 16) % 16 * E : 0, start = drums.start + .154 + .2 + i * (two + .4), s = ctx.createBufferSource(), g = gain(0, sfx), end = first + 16 * E, vol = .62 / (1 + .3 * layers.size); // several at once share the room
-      s.buffer = drums.buffer; s.loop = true; s.loopStart = start; s.loopEnd = start + two; g.gain.setValueAtTime(0, first - .01); g.gain.linearRampToValueAtTime(vol, first + .003); g.gain.setValueAtTime(vol, end - .02); g.gain.linearRampToValueAtTime(0, end + .22);
-      s.connect(g); s.start(first, start + into); s.stop(end + .25); const layer = { s, g, i, into: into / E, first }; layers.add(layer); s.onended = () => layers.delete(layer);
+      // Some begin with a fill of a bar, or its second half, whichever is sooner; it always lands on the first beat of a bar, and there the rhythm falls in
+      const first = begun ? begun + Math.ceil((now + .5 - begun) / (4 * E)) * 4 * E : now + .7, fills = RHYTHMS.filter((q) => q.intro), nth = fills.indexOf(RHYTHMS[i]), late = begun && Math.round((first - begun) / E) % 8 === 4 ? 4 : 0, lead = nth < 0 ? 0 : 8 - late, fall = first + lead * E;
+      const into = begun ? (Math.round((fall - begun) / E) % 16 + 16) % 16 * E : 0, start = drums.start + .154 + .2 + i * (two + .4), s = ctx.createBufferSource(), vol = .62 / (1 + .3 * layers.size), g = gain(0, sfx), own = gain(0, g), end = fall + 16 * E; // several at once share the room
+      g.gain.setValueAtTime(0, first - .01); g.gain.linearRampToValueAtTime(vol, first + .003); g.gain.setValueAtTime(vol, end - .02); g.gain.linearRampToValueAtTime(0, end + .22); own.gain.setValueAtTime(0, fall - .001); own.gain.linearRampToValueAtTime(1, fall + .002);
+      if (lead) { const f = ctx.createBufferSource(); f.buffer = drums.buffer; f.connect(g); f.start(first, drums.start + .154 + RHYTHMS.length * (two + .4) + 3 * 2.8 + nth * (.2 + 8 * E + .6) + .2 + late * E, lead * E + .58); }
+      s.buffer = drums.buffer; s.loop = true; s.loopStart = start; s.loopEnd = start + two; s.connect(own); s.start(fall, start + into); s.stop(end + .25); const layer = { s, g, i, into: into / E, first, lead }; layers.add(layer); s.onended = () => layers.delete(layer);
     },
     friend(name, i, v = 1) {
       if (!keys) return FX.silly(i, v); const chordal = begun ? TRIAD[chord()] : TRIAD.Dm, notes = []; for (let m = 62; notes.length < 8; m++) if (chordal.includes(m % 12)) notes.push(m);
@@ -213,7 +216,7 @@ export function makeAudio() {
     /** Ends the rhythms of the berries. */
     calm() { if (ctx) for (const { s, g } of layers) { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setTargetAtTime(0, ctx.currentTime, .08); s.stop(ctx.currentTime + .5); } layers.clear(); },
     /** For tests: the rhythms running now. */
-    get layers() { return [...layers].map(({ i, into, first }) => ({ i, into, beat: (first - begun) / E / 2, off: Math.abs(((first - begun) / E) - Math.round((first - begun) / E)) })); },
+    get layers() { return [...layers].map(({ i, into, first, lead }) => ({ i, into, lead, beat: (first - begun) / E / 2, off: Math.abs(((first - begun) / E) - Math.round((first - begun) / E)) })); },
     /** Seconds until something should land to be in time: a hair before the first eighth that is at least `min` away. */
     hop(min) { if (!begun || muted || ctx.state !== 'running') return E; const t = ctx.currentTime, k = Math.ceil(stride(t + min + .03)); return begun + (k + (k % 2 ? SWING : 0)) * E - .03 - t; },
     /** For tests: the last note of a slime ball. */
