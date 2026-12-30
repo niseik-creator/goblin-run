@@ -12,8 +12,8 @@ const ANIMALS = [
   { kind: 'antenna', at: [1.5, -2.5] }, { kind: 'bear', floor: 'wood', at: [-2.6, 1.1] }, { kind: 'sprout', floor: 'meadow', at: [-.6, 1.3] },
   { kind: 'bunny', floor: 'wool', at: [-2.4, .9] }, { kind: 'horns', floor: 'choc', at: [-2.4, 1.1] },
 ];
-/** Two more of them, who come when the totem pole plays, one on each side, and leave when it stops. Places seen from the pole, the best one first: those one sees from the friend, also on a phone. */
-const GUESTS = [{ kind: 'horns', at: [[-.45, 2.5], [-2.2, 2.7], [-2.0, 8.3], [2.2, 9.9]] }, { kind: 'sprout', at: [[2.9, 1.55], [5.9, 2.9], [2.3, 4.6], [2.2, 10.2]] }], POP = .42, GONE = .5;
+/** Three more of them, who come when the totem pole plays, one on each side and the blue one with the two ears farther out behind it, and leave when it stops. Places seen from the pole, the best one first: those one sees from the friend, also on a phone. */
+const GUESTS = [{ kind: 'horns', at: [[-.45, 2.5], [-2.2, 2.7], [-2.0, 8.3], [2.2, 9.9]] }, { kind: 'sprout', at: [[2.9, 1.55], [5.9, 2.9], [2.3, 4.6], [2.2, 10.2]] }, { kind: 'bunny', at: [[-1.7, -3.7], [4.5, .2], [5.8, 1.2], [-2.2, -4.3]] }], POP = .42, GONE = .5;
 const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 const made = new Map(); let lips = null; // both worlds show the same animals
@@ -59,7 +59,7 @@ export function makeBalls(parent, solids, [x0, x1, z0, z1], middle, places = nul
       if (!b.here) {
         if (!one || now < LATE + b.order) continue; const free = ([u, v]) => { const x = pole.x + u, z = pole.z + v; return Math.hypot(x - pos.x, z - pos.z) > 1.5 && posts.every((s) => Math.hypot(x - s.x, z - s.z) > 1.3) && all.every((o) => !o.here || Math.hypot(x - o.x, z - o.z) > R * 2.6) && solids.every((s) => s.top < .06 || !over(s, x, z, R + .2)); }, at = b.spots.find(free); if (!at) continue;
         one = false; settle(b); b.x = pole.x + at[0]; b.z = pole.z + at[1]; b.y = b.base = Math.max(0, ground(null, b.x, b.z, .1)); b.here = true; b.up = 0; const f = pole.friend; b.yaw = Math.atan2(f.x - b.x, f.z - b.z); kick(b, f.x - b.x, f.z - b.z, .62, wait, sound, true); b.slow = .1;
-      } else if (b.off >= 0) { if ((b.off += dt) >= GONE) { b.here = false; b.off = -1; b.a = 0; } } else if (!pole.on && (b.order === 0 || guests[0].off > .16 || !guests[0].here)) { b.off = 0; b.a = b.h = 0; back?.(b); }
+      } else if (b.off >= 0) { if ((b.off += dt) >= GONE) { b.here = false; b.off = -1; b.a = 0; } } else if (!pole.on && (b.order === 0 || guests[b.order - 1].off > .16 || !guests[b.order - 1].here)) { b.off = 0; b.a = b.h = 0; back?.(b); }
     }
   }
   const home = () => { list.forEach(settle); for (const b of guests) { settle(b); b.here = b.g.visible = false; } beat = -1; for (const o of rings) { o.t = 9; o.visible = false; } };

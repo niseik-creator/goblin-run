@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import * as K from './candy.js';
 import { smooth } from './geo.js';
+import { makeMoonlight } from './moonlight.js';
 
 const { sin, cos, PI, exp, min, max, abs, hypot, atan2, sqrt } = Math, TAU = PI * 2, V = THREE.Vector3;
 /** The lowest that any part a head can meet ever hangs. Above the tallest hat, so that one can walk under it; and within the jump of the smallest. */
@@ -172,7 +173,7 @@ export function makeFloaters(parent) {
   const shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
     vertexShader: 'varying vec2 u;varying float a;void main(){u=uv*2.-1.;a=length(instanceMatrix[1].xyz);gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
     fragmentShader: 'varying vec2 u;varying float a;void main(){float d=1.-smoothstep(0.,1.,length(u));gl_FragColor=vec4(.05,.04,.1,a*d*d*(3.-2.*d));}' }), list.length); shade.renderOrder = 1; shade.frustumCulled = false; shade.userData.slim = true; parent.add(shade);
-  const M = new THREE.Matrix4(), one = new V(1, 1, 1);
+  const M = new THREE.Matrix4(), one = new V(1, 1, 1), moonlight = makeMoonlight(parent), lamp = list.find((f) => f.id === 'moon');
 
   const free = (x, z, r) => abs(x) < EDGE - r && abs(z) < EDGE - r && KEEP.every((q) => hypot(x - q[0], z - q[1]) > q[2] + r);
   /** The place on the loop at the share u of the way, seen from its home. */
@@ -180,7 +181,7 @@ export function makeFloaters(parent) {
   const clear = (f) => { for (let u = .08; u < .95; u += .08) { const x = f.home.x + loopX(f, u), z = f.home.z + loopZ(f, u); if (!free(x, z, .45)) return false; for (const o of list) if (o !== f && hypot(x - o.home.x, z - o.home.z) < 1.3) return false; } return true; };
   function wake(f, dx, dz) {
     const l = hypot(dx, dz); if (l > 1e-3) { f.dx = dx / l; f.dz = dz / l; }
-    f.n = f.awake ? min(LAST, f.n + 1) : 0; f.awake = true; f.t = 0; f.hit = 0; f.cool = .34; f.let = false; f.far = 1; if (f.n) f.side = -f.side;
+    f.n = f.awake ? min(LAST, f.n + 1) : 0; f.awake = true; f.t = 0; f.hit = 0; f.cool = .34; f.let = false; f.far = 1; if (f.n) f.side = -f.side; if (f === lamp) moonlight.fire(f.n);
     for (let k = 0; k < 12; k++) { if (clear(f)) return; if (k % 2 === 0) f.side = -f.side; else if (k < 8) f.far *= .72; else { const x = f.dx; f.dx = f.dz; f.dz = -x; } } f.far = .15; // nowhere to go: nearly on the spot
   }
   /** How high above its home it is meant to be. */
@@ -188,8 +189,8 @@ export function makeFloaters(parent) {
   function sleep(f) { f.awake = false; f.n = -1; f.t = 0; f.cool = 0; }
 
   return {
-    list, LOW,
-    home() { for (const f of list) { sleep(f); f.p.copy(f.home); f.v.set(0, 0, 0); f.hit = 99; f.turn = f.yaw = 0; } },
+    list, LOW, moonlight, warm: moonlight.warm,
+    home() { moonlight.clear(); for (const f of list) { sleep(f); f.p.copy(f.home); f.v.set(0, 0, 0); f.hit = 99; f.turn = f.yaw = 0; } },
     /** How much the camera should look up: near one of them, asleep or on its way. */
     near(x, z) { let k = 0; for (const f of list) k = max(k, smooth(f.look, f.look * .42, min(hypot(x - f.p.x, z - f.p.z), hypot(x - f.home.x, z - f.home.z)))); return k; },
     /** One step of the physics. `who`: the figure's id. Changes the player's speed when he meets one in the air; `sound(f)`: it has been hit, note f.n; `sigh(f)`: the fish lets its air out. */
@@ -211,7 +212,8 @@ export function makeFloaters(parent) {
       }
     },
     /** Once for every picture. `yaw`: where the camera stands; they show it their faces. */
-    show(dt, time, at, yaw) {
+    show(dt, time, at, yaw, height = 800) {
+      moonlight.update(dt, lamp.p, lamp.awake ? smooth(.96, .7, lamp.t / lamp.time) : 0, height);
       for (const f of list) {
         const { mesh, body, g, hit, t } = f, m = mesh.morphTargetInfluences, u = f.awake ? min(1, t / f.time) : 1; if (abs(f.p.x - at.x) + abs(f.p.z - at.z) > 40) continue;
         g.position.copy(f.p); f.yaw += swing(yaw + .22 * sin(time * .37 + f.i * 2) - f.yaw) * (1 - exp(-dt * 3)); const jolt = exp(-hit * 5.5) * sin(hit * 24), breath = sin(time * 1.5 + f.i * 2.1); body.scale.set(1, 1, 1); body.position.set(0, 0, 0);
