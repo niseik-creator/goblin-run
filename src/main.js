@@ -186,7 +186,7 @@ function rung(b) { if (disco < 0) audio.play('ball', b.tune, b.n, b.a, b.i, b.fi
 /** One that fell off the edge is home again, with a little magic. */
 function back(b) { if (Math.hypot(b.x - pos.x, b.z - pos.z) > 22) return; magic.wind(b.x, b.y, b.z, { turns: 1.6, high: 1.1, wide: .5, life: .8 }); magic.star(b.x, b.y + .6, b.z, .8, .7); audio.play('sparkle'); }
 /** A floating sweet is bonked: the hat gives, stars fly from the spot. */
-function bonked(f) { audio.play('bonk', f.id, f.n); navigator.vibrate?.(15); dent = 0; for (let k = 0; k < 4 + f.n; k++) { const a = k * 6.283 / (4 + f.n) + f.i; magic.star(f.p.x + Math.sin(a) * .6, f.p.y - f.low * .7 + .12 * (k % 2), f.p.z + Math.cos(a) * .6, .42, .7, k * .025); } }
+function bonked(f) { audio.play('bonk', f.id, f.n); navigator.vibrate?.(15); dent = 0; if (f.id !== 'moon') /* it has stars of its own */ for (let k = 0; k < 4 + f.n; k++) { const a = k * 6.283 / (4 + f.n) + f.i; magic.star(f.p.x + Math.sin(a) * .6, f.p.y - f.low * .7 + .12 * (k % 2), f.p.z + Math.cos(a) * .6, .42, .7, k * .025); } }
 const sigh = () => audio.play('sigh'); let dent = 9;
 function step(dt) {
   before.copy(pos); turned = heading; sunk0 = sunk; sunk *= Math.exp(-dt * 15);

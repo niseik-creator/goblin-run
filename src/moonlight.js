@@ -1,8 +1,8 @@
-// The magic of the cookie moon when it is bonked: it lights up from behind, rings of light run out from it like the hum of its bell, stars and tiny crescents
+// The magic of the cookie moon when it is bonked: it lights up softly from behind, stars and tiny crescents
 // tumble out in three waves, and while it drifts round it trails stardust. Every hit in a row gives more. Two draws, and none while it sleeps.
 import * as THREE from 'three';
 
-const N = 320, WAVES = [[0, 46], [.17, 30], [.38, 24]], MORE = .28, RATE = 26, SHINE = 2.6, { random, sin, cos, PI } = Math;
+const N = 320, WAVES = [[0, 16], [.17, 9], [.38, 6]], MORE = .22, RATE = 10, SHINE = 2.6, { random, sin, cos, PI } = Math;
 const light = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
 
 export function makeMoonlight(parent) {
@@ -16,21 +16,21 @@ export function makeMoonlight(parent) {
         vec4 p=modelViewMatrix*vec4(q,1.);gl_Position=projectionMatrix*p;gl_PointSize=life.z*(.35+.65*smoothstep(0.,.16,k))*(1.-.35*k)*projectionMatrix[1][1]*px/gl_Position.w;}`,
     fragmentShader: `varying float a,kind,hue,turn;
       void main(){vec2 c=gl_PointCoord*2.-1.;c.y=-c.y;float d=length(c),m,core;
-        if(kind<.5){m=pow(max(0.,1.-d),1.9);core=m*m;}
-        else if(kind<1.5){vec2 b=abs(c);float r=exp(-b.x*15.)*pow(max(0.,1.-b.y),1.6)+exp(-b.y*15.)*pow(max(0.,1.-b.x),1.6);core=min(1.,r+exp(-d*d*22.));m=min(1.,core+.38*exp(-d*d*5.)*(1.-smoothstep(.7,1.,d)));}
-        else{float x=cos(turn),y=sin(turn);c=mat2(x,-y,y,x)*c;float moon=smoothstep(.66,.58,length(c))*smoothstep(.46,.54,length(c-vec2(.27,.10)));core=moon*.45;m=min(1.,moon+.30*exp(-d*d*4.)*(1.-smoothstep(.7,1.,d)));}
-        vec3 tint=hue<.55?vec3(1.,.74,.20):hue<.82?vec3(.62,.45,1.):vec3(1.,.50,.82);float q=m*a;gl_FragColor=vec4(mix(tint,vec3(1.,.98,.88),core)*q,q*.85);
+        // clean little shapes, no glow round them
+        if(kind<.5){m=smoothstep(.62,.40,d);core=m*.5;}
+        else if(kind<1.5){vec2 b=abs(c);float r=pow(b.x+.0001,.62)+pow(b.y+.0001,.62);m=smoothstep(1.,.86,r);core=smoothstep(.85,.2,r)*.75;}
+        else{float x=cos(turn),y=sin(turn);c=mat2(x,-y,y,x)*c;m=smoothstep(.66,.58,length(c))*smoothstep(.46,.54,length(c-vec2(.27,.10)));core=m*.35;}
+        vec3 tint=hue<.55?vec3(1.,.78,.36):hue<.82?vec3(.70,.58,1.):vec3(1.,.62,.84);float q=m*a;q*=.82;gl_FragColor=vec4(mix(tint,vec3(1.,.98,.88),core)*q,q);
         #include <colorspace_fragment>
       }` }));
-  // Stands behind the moon and faces us: the shine and the rings
+  // Stands behind the moon and faces us: the shine
   const v = { t: { value: 9 }, big: { value: 0 } }, shine = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ ...light, uniforms: v,
     vertexShader: 'varying vec2 u;void main(){u=position.xy*2.6;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.z-=.45;p.xy+=u;gl_Position=projectionMatrix*p;}',
     fragmentShader: `uniform float t,big;varying vec2 u;
-      float hoop(float r,float late,float s){float k=(t-late)/1.15;if(k<=0.||k>=1.)return 0.;float R=.35+(1.75+.35*big)*(1.-pow(1.-k,2.2)),d=(r-R)/(.040+.045*k);return exp(-d*d)*s*(1.-k)*(1.-k*.4);}
-      void main(){float r=length(u),w=atan(u.y,u.x),up=smoothstep(0.,.07,t),gone=1.-smoothstep(.5,2.6,t),hum=.86+.14*sin(t*11.);
-        float glow=exp(-r*r*1.5)*.85*up*gone*hum,ray=pow(.5+.5*sin(w*8.+t*.9),5.)*exp(-r*r*1.1)*.7*up*(1.-smoothstep(.3,1.7,t)),flash=exp(-r*r*2.4)*exp(-t*9.);
-        float h=hoop(r,0.,1.)+hoop(r,.22,.72)+hoop(r,.44,.5)+hoop(r,.66,.34),m=min(1.,(glow+ray+flash+h)*(1.+.2*big))*(1.-smoothstep(2.2,2.6,r));
-        vec3 c=mix(mix(vec3(1.,.80,.34),vec3(.66,.50,1.),smoothstep(.5,1.9,r)),vec3(1.,.98,.88),min(1.,flash+h*.45+glow*.35));gl_FragColor=vec4(c*m,m*.8);
+      void main(){float r=length(u),up=smoothstep(0.,.07,t),gone=1.-smoothstep(.5,2.6,t),hum=.86+.14*sin(t*11.);
+        float glow=exp(-r*r*2.0)*.19*up*gone*hum,flash=exp(-r*r*3.)*exp(-t*9.)*.18;
+        float m=min(1.,(glow+flash)*(1.+.2*big))*(1.-smoothstep(2.2,2.6,r));
+        vec3 c=mix(mix(vec3(1.,.80,.34),vec3(.66,.50,1.),smoothstep(.5,1.9,r)),vec3(1.,.98,.88),min(1.,flash+glow*.35));gl_FragColor=vec4(c*m,m*.8);
         #include <colorspace_fragment>
       }` }));
   dust.frustumCulled = shine.frustumCulled = false; dust.renderOrder = 4; shine.renderOrder = 3; dust.visible = shine.visible = false; dust.userData.slim = shine.userData.slim = true; parent.add(dust, shine);
@@ -47,7 +47,7 @@ export function makeMoonlight(parent) {
     /** `p`: where the moon is. `trail`: how much dust it leaves behind, 0 to 1. */
     update(dt, p, trail, height) {
       u.t.value += dt; age += dt; u.px.value = height / 2; v.t.value = age;
-      while (waves < WAVES.length && age >= WAVES[waves][0]) { const k = WAVES[waves++][1] * more; for (let i = 0; i < k; i++) { const kind = i % 6 === 0 ? 2 : i % 3 === 1 ? 1 : 0; one(p, .9 + 1.1 * random(), .25 + .35 * random(), 1.3 + 1.3 * random(), kind === 2 ? .20 + .10 * random() : kind ? .22 + .26 * random() : .08 + .10 * random(), kind); } }
+      while (waves < WAVES.length && age >= WAVES[waves][0]) { const k = WAVES[waves++][1] * more; for (let i = 0; i < k; i++) { const kind = i % 6 === 0 ? 2 : i % 3 === 1 ? 1 : 0; one(p, .9 + 1.1 * random(), .25 + .35 * random(), 1.3 + 1.3 * random(), kind === 2 ? .20 + .10 * random() : kind ? .15 + .16 * random() : .08 + .10 * random(), kind); } }
       if (trail > 0) for (owed += dt * RATE * trail; owed >= 1; owed--) { const kind = random() < .22 ? 1 : 0; one(p, .12 + .2 * random(), -.25 * random(), 1.1 + .9 * random(), kind ? .20 + .14 * random() : .07 + .08 * random(), kind); }
       if (held) return; dust.visible = u.t.value < last; shine.visible = age < SHINE; shine.position.copy(p);
     },
