@@ -1,0 +1,42 @@
+Basgange til det egyptiske beat. 16 pladser pr. takt (sekstendedele), punktum = pause. Tallet er oktaven.
+Stortrommen falder på plads 1, 4, 7, 11 og 14.
+
+Nr. 1a
+takt 1: F2  .   .   F2  .   .   F3  .   .   F2  .   F3  .   .   F2  .
+takt 2: F2  .   .   F2  .   .   F3  .   .   F2  .   F3  .   .   F2  .
+takt 3: F2  .   .   F2  .   .   F3  .   .   F2  .   F3  .   .   F2  .
+takt 4: F2  .   .   F2  .   .   F3  .   .   F2  .   F3  .   .   F2  .
+takt 5: Eb2 .   .   Eb2 .   .   Eb3 .   .   Eb2 .   Eb3 .   .   Eb2 .
+takt 6: Eb2 .   .   Eb2 .   .   Eb3 .   .   Eb2 .   Eb3 .   .   Eb2 .
+takt 7: Eb2 .   .   Eb2 .   .   Eb3 .   .   Eb2 .   Eb3 .   .   Eb2 .
+takt 8: Eb2 .   .   Eb2 .   .   Eb3 .   .   Eb2 .   Eb3 .   .   Eb2 .
+
+Nr. 1b
+takt 1: F2  .   .   F2  .   .   F3  .   .   F2  .   F3  .   .   F2  .
+takt 2: F2  .   .   F2  .   .   F3  .   .   F2  .   F3  .   .   F2  .
+takt 3: F2  .   .   F2  .   .   F3  .   .   F2  .   F3  .   .   F2  .
+takt 4: F2  .   .   F2  .   .   F3  .   .   F2  .   F3  .   .   F2  .
+takt 5: C2  .   .   C2  .   .   C3  .   .   C2  .   C3  .   .   C2  .
+takt 6: C2  .   .   C2  .   .   C3  .   .   C2  .   C3  .   .   C2  .
+takt 7: C2  .   .   C2  .   .   C3  .   .   C2  .   C3  .   .   C2  .
+takt 8: C2  .   .   C2  .   .   C3  .   .   C2  .   C3  .   .   C2  .
+
+Nr. 1c
+takt 1: F2  .   .   F2  .   .   F3  .   .   F2  .   F3  .   .   F2  .
+takt 2: F2  .   .   F2  .   .   F3  .   .   F2  .   F3  .   .   F2  .
+takt 3: F2  .   .   F2  .   .   F3  .   .   F2  .   F3  .   .   F2  .
+takt 4: F2  .   .   F2  .   .   F3  .   .   F2  .   F3  .   .   F2  .
+takt 5: Bb1 .   .   Bb1 .   .   Bb2 .   .   Bb1 .   Bb2 .   .   Bb1 .
+takt 6: Bb1 .   .   Bb1 .   .   Bb2 .   .   Bb1 .   Bb2 .   .   Bb1 .
+takt 7: Bb1 .   .   Bb1 .   .   Bb2 .   .   Bb1 .   Bb2 .   .   Bb1 .
+takt 8: Bb1 .   .   Bb1 .   .   Bb2 .   .   Bb1 .   Bb2 .   .   Bb1 .
+
+Nr. 1d
+takt 1: F2  .   .   F2  .   .   F3  .   .   F2  .   F3  .   .   F2  .
+takt 2: F2  .   .   F2  .   .   F3  .   .   F2  .   F3  .   .   F2  .
+takt 3: F2  .   .   F2  .   .   F3  .   .   F2  .   F3  .   .   F2  .
+takt 4: F2  .   .   F2  .   .   F3  .   .   F2  .   F3  .   .   F2  .
+takt 5: Eb2 .   .   Eb2 .   .   Eb3 .   .   Eb2 .   Eb3 .   .   Eb2 .
+takt 6: Eb2 .   .   Eb2 .   .   Eb3 .   .   Eb2 .   Eb3 .   .   Eb2 .
+takt 7: C2  .   .   C2  .   .   C3  .   .   C2  .   C3  .   .   C2  .
+takt 8: C2  .   .   C2  .   .   C3  .   .   C2  .   C3  .   .   C2  .
