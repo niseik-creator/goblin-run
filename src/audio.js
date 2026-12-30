@@ -124,9 +124,9 @@ export function makeAudio() {
   /** While the totem pole plays, every step is the next note of one tune, whatever he walks on. The strings are made when they are first needed. */
   const strings = new Map(), way = { at: -1, k: null, t: -9 };
   function oud(run, t) {
-    const k = Math.round(stride(t)), again = k === way.k, i = again ? way.at : next(t - way.t > 2.5 || way.t < eight.from - .2 ? -1 : way.at, k), { m, grace, more } = WALK[i]; way.at = i; way.k = k; way.t = t;
+    const k = Math.round(stride(t)), again = k === way.k, i = again ? way.at : next(t - way.t > 2.5 || way.t < eight.from - .2 ? -1 : way.at, k), { m } = WALK[i]; way.at = i; way.k = k; way.t = t;
     const play = (n, w, v) => { if (!strings.has(n)) { const d = string(n, ctx.sampleRate), b = ctx.createBuffer(1, d.length, ctx.sampleRate); b.getChannelData(0).set(d); strings.set(n, b); } const s = ctx.createBufferSource(); s.buffer = strings.get(n); s.connect(gain(v * (.75 + .25 * run), sfx)); s.start(w); return s; };
-    const v = OUD * (i % 8 === 0 ? 1.12 : i % 2 ? .86 : 1); if (grace) { const above = [1, 2].find((d) => MODE.includes((m + d) % 12)); play(m + above, t, v * .55).stop(t + .055); } play(m, grace ? t + .045 : t, v); if (more) play(more, t + S8, v * .6);
+    const v = OUD * (i % 8 === 0 ? 1.12 : i % 2 ? .86 : 1); play(m, t, v);
     sung = { floor: 'oud', at: i, m, k, chord: 'Fm', chordal: [5, 8, 0].includes(m % 12) };
   }
   /** One note of a floor's instrument at the time t. `bend`: [seconds, semitones]... slides like a rubber band. */

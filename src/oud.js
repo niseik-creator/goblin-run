@@ -3,13 +3,13 @@
 export const MODE = [5, 6, 8, 10, 0, 1, 3];
 /** One note on every eighth, four bars. A bar begins on F or C, and in the middle, where the bass has its C, lies a note that rests.
  *  1: it winds out from F; 2: it climbs to C; 3: it turns round C and touches the top; 4: down again and home.
- *  `^`: a quick stroke from the note above first. `65+66`: a second, soft note a sixteenth later. */
+ *  One step is one stroke: no grace notes and no second note, the user felt them as wrong under the feet. */
 export const TUNE = `
-  65^ 66 68 65  68 66 65+66 63
-  65^ 66 68 70  72^ 73 72+70 68
-  72^ 73 75 72  77 75 73+72 70
-  72^ 70 68 65  68 66 65^ 60
-`.trim().split(/\s+/).map((w) => ({ m: parseInt(w, 10), grace: w.endsWith('^'), more: w.includes('+') ? +w.split('+')[1] : 0 }));
+  65 66 68 65  68 66 65 63
+  65 66 68 70  72 73 72 68
+  72 73 75 72  77 75 73 70
+  72 70 68 65  68 66 65 60
+`.trim().split(/\s+/).map((w) => ({ m: +w }));
 /** Which note is next: the first one after the `last` that has the place in the bar of the eighth `k`. So the stress always falls with the beat, and after a jump or a short rest
  *  the tune goes on in the next bar. After a longer rest `last` is -1, and it begins again. */
 export const next = (last, k) => { const n = last + 1; return (n + ((k - n) % 8 + 8) % 8) % TUNE.length; };
