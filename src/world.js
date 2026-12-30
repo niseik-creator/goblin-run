@@ -63,7 +63,7 @@ export function makeStudio() {
   });
   for (const q of solids) q.tune ||= 'grey';
   const bound = [-11.6, 12 + 2 * W - .4, -11.6, 11.6], middle = (name) => { const i = FLOORS.findIndex((f) => f.tune === name); return [12 + W * (i % 2 + .5), D * (Math.floor(i / 2) - .5)]; };
-  let berries, balls; K.aside(() => { berries = makeBerries(g, middle); balls = makeBalls(g, solids, bound, middle); });
+  let berries, balls; K.aside(() => { berries = makeBerries(g, middle); balls = makeBalls(g, solids, bound, middle, null, pole); });
   let party; K.aside(() => { party = makeParty(g, solids, jellies, friend, pole, berries.film); }); // comes out round the pole with its second beat
   const aura = poleAura(pole); // its magic while it plays
   return { group: g, slab: s.material, pole, party, aura, solids, jellies, berries, balls, bound, spawn: new THREE.Vector3(0, 0, 0), prepare(camera, share) { pole.thin(share); party.thin(share); aura.thin(share); }, update(dt, t) { K.U.time.value = t; wobble(jellies, dt, t); } };

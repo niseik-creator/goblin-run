@@ -320,7 +320,7 @@ function cue(c) {
   if (c === 'glint') { const v = goblin.arms[1].h.getWorldPosition(sole); magic.star(v.x, v.y + .36, v.z, .95, .7); audio.play('glint'); }
 }
 /** Does he, an echo ball or one of the others stand there? */
-const taken = (x, z, room) => Math.hypot(pos.x - x, pos.z - z) < room || world.balls.list.some((b) => Math.hypot(b.x - x, b.z - z) < room - .1) || cast.spots.some((s) => Math.hypot(s.x - x, s.z - z) < room + .1);
+const taken = (x, z, room) => Math.hypot(pos.x - x, pos.z - z) < room || world.balls.list.some((b) => Math.hypot(b.x - x, b.z - z) < room - .1) || world.balls.guests.some((b) => b.here && Math.hypot(b.x - x, b.z - z) < room - .1) || cast.spots.some((s) => Math.hypot(s.x - x, s.z - z) < room + .1);
 /** `part`: how far the picture is between the last two steps of the physics; makes the motion even at any frame rate. */
 function show(dt, snap, part = 1) {
   if (!frozen) setOff(dt);
