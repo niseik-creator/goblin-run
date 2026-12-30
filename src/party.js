@@ -31,8 +31,11 @@ const BITS = [[-7.0, 8.2, .42, .5, .10, .02, 11], [-2.05, 3.55, .50, .9, -.16, .
 const YARN = [[-5.35, 2.95], [-5.95, 2.72], [-6.35, 3.02], [-6.75, 3.30], [-7.08, 3.16], [-7.05, 2.72], [-7.30, 2.55], [-7.62, 2.74], [-7.60, 3.10], [-7.28, 3.20], [-7.02, 2.98], [-7.12, 2.58], [-7.52, 2.38], [-7.95, 2.72], [-8.12, 3.12], [-8.55, 3.30], [-8.95, 3.22], [-9.12, 3.00], [-8.98, 2.86], [-8.82, 3.00]].map(([x, z]) => [x + .32, z + 5.34]);
 const RISE = .62, SINK = .34; // seconds
 
-/** `friend`: makes one, see world.js; `buddy`: the one who starts the pole. */
-export function makeParty(parent, solids, jellies, friend, pole, film) {
+/** When a thing comes, in sixteenths after the jump: `at` as in the lists above, but the whole board is up within two seconds. */
+const due = (at) => Math.round(1 + at * .65), WHOLE = .3; // how long it is all seen, before `whole` says so
+
+/** `friend`: makes one, see world.js; `buddy`: the one who starts the pole; `organ`: the orchestra in the middle. */
+export function makeParty(parent, solids, jellies, friend, pole, film, organ) {
   const group = new THREE.Group(); parent.add(group); const ground = makePatch(group), tune = (t) => FLOORS.find((f) => f.tune === t), items = [], add = (o) => { items.push({ k: 0, up: false, on: false, ...o }); return o; };
   // Chocolate that can be stepped on: one piece of the bar on each
   const bar = new THREE.MeshStandardMaterial({ map: pattern(FLOORS[3], 4, 4), roughness: .62 }), piece = (half, thick) => { const g = new RoundedBoxGeometry(half * 2, thick, half * 2, half > .5 ? 2 : 1, min(.045, thick * .3)), p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv; for (let i = 0; i < p.count; i++) { const top = Math.abs(n.getY(i)) > .5; u.setXY(i, (top ? p.getX(i) / half * .5 + .5 : .5 + .3 * p.getX(i) / half) * .25, (top ? -p.getZ(i) / half * .5 + .5 : .5 + .2 * p.getY(i) / thick) * .25); } g.userData.far = null; return g; };
@@ -47,21 +50,23 @@ export function makeParty(parent, solids, jellies, friend, pole, film) {
     add({ kind: 'friend', j, x: F.x, z: F.z, room: .95, at: F.at, how: F.how });
   }
   const berries = makeBerries(group, null, BERRIES.map(([i, x, y, z]) => [i, x, y, z]), { ...film, still: film.run, rest() {} }, 60 / BPM); berries.list.forEach((b, i) => { b.of = berries; b.there = false; b.t = 99; add({ kind: 'berry', b, x: b.x, z: b.z, room: 1.0, at: BERRIES[i][4], high: b.y }); });
+  add({ kind: 'organ', x: organ.x, z: organ.z, room: 1.5, at: 2, solid: organ.solid });
   // New blades: over the grass, and a few that come up through the edge of the chocolate and between the stitches
   const rnd = K.rnd, blades = [[], []], tint = (k, r) => new THREE.Color(k * (1.12 + r), k * 1.28, k), LAWN = (x, z) => 3.5 - hypot(x + 7.85, z + .6);
-  for (let i = 0, n = 0; i < 4200 && n < 210; i++) { const x = lerp(-11.4, -1.6, rnd()), z = lerp(-.2, 10.4, rnd()), g = inside.grass(x, z), c = inside.choc(x, z), w = inside.wool(x, z), s = .62 + rnd() * .62, k = .86 + .14 * K.noise(x * .7, z * .7) + rnd() * .16, thin = rnd(); if (g < .12 || c > .05 || thin > smooth(0, 1.0, g) || (LAWN(x, z) > .9 && thin > .25) || (w > .1 && thin > .22) || hypot(x - pole.button.x, z - pole.button.z) < .78 || hypot(x - pole.x, z - pole.z) < 1.75) continue; if (FRIENDS.some((f) => hypot(f.x - x, f.z - z) < .5) || hypot(x - SLAB.x, z - SLAB.z) < .8 || solids.some((s) => s.throws && hypot(x - s.x, z - s.z) < s.r + .16)) continue; n++; blades[0].push([x, TOP - .006 + hill(x, z), z, s * lerp(.5, 1, smooth(0, .8, g)), rnd() * 6.3, tint(k, 0)]); }
+  for (let i = 0, n = 0; i < 4200 && n < 210; i++) { const x = lerp(-11.4, -1.6, rnd()), z = lerp(-.2, 10.4, rnd()), g = inside.grass(x, z), c = inside.choc(x, z), w = inside.wool(x, z), s = .62 + rnd() * .62, k = .86 + .14 * K.noise(x * .7, z * .7) + rnd() * .16, thin = rnd(); if (g < .12 || c > .05 || thin > smooth(0, 1.0, g) || (LAWN(x, z) > .9 && thin > .25) || (w > .1 && thin > .22) || hypot(x - pole.button.x, z - pole.button.z) < .78 || hypot(x - pole.x, z - pole.z) < 1.75) continue; if (FRIENDS.some((f) => hypot(f.x - x, f.z - z) < .5) || hypot(x - SLAB.x, z - SLAB.z) < .8 || hypot(x - organ.x, z - organ.z) < organ.solid.r + .16) continue; n++; blades[0].push([x, TOP - .006 + hill(x, z), z, s * lerp(.5, 1, smooth(0, .8, g)), rnd() * 6.3, tint(k, 0)]); }
   for (const [x, z, n, wide, tall] of [[-10.3, 3.45, 3, .28, .72], [-7.95, 2.95, 2, .16, .5], [-9.45, 5.25, 3, .22, .85], [-7.95, 6.95, 3, .20, .62], [-5.45, 3.35, 2, .14, .5], [-5.75, 8.35, 2, .16, .5], [-10.3, 8.15, 3, .3, .8], [-3.75, 1.95, 2, .2, .7], [-6.75, 9.35, 2, .2, .5]]) for (let j = 0; j < n; j++) { const b = j * 2.4 + rnd(), q = wide * Math.sqrt(j / n); blades[1].push([x + cos(b) * q, TOP - .02 + hill(x + cos(b) * q, z + sin(b) * q), z + sin(b) * q, tall * (1 - .5 * q / wide) * (.85 + .3 * rnd()), rnd() * 6.3, tint(.86 + rnd() * .2, rnd() * .12)]); }
   const turf = [K.sown(0, blades[0]), K.sown(1, blades[1])], all = blades[0].length; group.add(...turf);
   // The yarn
   const curve = new THREE.CatmullRomCurve3(YARN.map(([x, z], i) => new THREE.Vector3(x, TOP + .022 + hill(x, z) + (i === 10 || i === 11 ? .05 : 0), z))), thread = new THREE.TubeGeometry(curve, 130, .024, 4), p = thread.attributes.position, u = thread.attributes.uv; { const col = new Float32Array(p.count * 3), a = new THREE.Color('#e58fb2'), b = new THREE.Color('#c05f8c'), c = new THREE.Color(); for (let i = 0; i < p.count; i++) { c.copy(a).lerp(b, .5 + .5 * sin(u.getX(i) * 520 + u.getY(i) * 6.283)); c.toArray(col, i * 3); } thread.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
   thread.userData.far = null; const long = thread.index.count, yarn = new THREE.Mesh(thread, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); yarn.receiveShadow = true; group.add(yarn);
 
-  const buddy = pole.friend, list = items.filter((q) => q.kind !== 'bit'); let up = false, clock = 0, from = 0, grow = 0, held = false, wail = 9, was = false;
+  const buddy = pole.friend, list = items.filter((q) => q.kind !== 'bit'); let up = false, clock = 0, from = 0, grow = 0, held = false, wail = 9, was = false, full = 0;
   const into = (a, x) => { if (!a.includes(x)) a.push(x); }, out = (a, x) => { const i = a.indexOf(x); if (i >= 0) a.splice(i, 1); };
   /** Shows an item at `k`: 0 below the ground, 1 there. */
   const pose = (q, k, dt = 0) => {
     const seen = k > 0; if (q.kind === 'berry') { q.b.g.visible = q.b.g.visible && seen || held; return; }
     if (q.kind === 'bit') { q.o.g.visible = seen || held; const e = q.up ? 1 - (1 - k) ** 3 + .10 * sin(k * PI) * (1 - k) * 2 : k * k * (3 - 2 * k); q.o.g.position.y = q.y - q.deep * (1 - e); return; }
+    if (q.kind === 'organ') { organ.show(k === 1 ? 1 : k === 0 ? 0 : q.up ? smooth(0, .45, k) + .16 * sin(clamp((k - .3) / .7) * PI) * (1 - .4 * k) : k * k * (3 - 2 * k), q.up); return; }
     const { j, how } = q; j.body.visible = seen || held; let e, spin = 0, nod = 0;
     if (!q.up) { e = k * k * (3 - 2 * k); spin = (1 - e) * (1 - e) * 2.4; }
     else if (how === 'peep') e = k < .55 ? .42 * smooth(0, .22, k) : lerp(.42, 1, smooth(.55, .85, k)) + .10 * sin(clamp((k - .7) / .3) * PI); // looks first, then comes
@@ -69,37 +74,43 @@ export function makeParty(parent, solids, jellies, friend, pole, film) {
     else { e = smooth(0, .42, k); e += .75 * sin(clamp((k - .2) / .6) * PI) * (k < .8 ? 1 : 0); nod = .22 * sin(clamp((k - .2) / .6) * 6.283); } // jumps right out and comes down again
     j.y = j.high - .38 * (1 - e); j.ground = j.y + .01; j.body.position.y = j.y; j.body.rotation.set(j.lean + nod, j.look + spin, 0);
   };
-  const put = (q) => { q.on = true; if (q.kind === 'berry') { q.b.there = true; q.b.age = 0; q.b.t = 99; } else { into(solids, q.kind === 'bit' ? q.solid : q.j.solid); if (q.j) { into(jellies, q.j); q.j.on = false; q.j.t = 0; q.j.hard = .55; } } };
-  const gone = (q) => { q.on = false; q.k = 0; if (q.kind === 'berry') { q.b.there = false; } else { out(solids, q.kind === 'bit' ? q.solid : q.j.solid); if (q.j) { out(jellies, q.j); q.j.on = false; } } pose(q, 0); };
-  const look = () => { ground.grow = held ? 1 : grow; for (const t of turf) { t.visible = grow > .25 || held; t.scale.y = held ? 1 : max(.001, smooth(.3, .95, grow)); t.position.y = 0; } yarn.visible = grow > .5 || held; thread.setDrawRange(0, held ? long : Math.round(long / 24 * smooth(.5, 1, grow)) * 24); };
+  const put = (q) => { q.on = true; if (q.kind === 'berry') { q.b.there = true; q.b.age = 0; q.b.t = 99; } else { into(solids, q.solid || q.j.solid); if (q.j) { into(jellies, q.j); q.j.on = false; q.j.t = 0; q.j.hard = .55; } } };
+  const gone = (q) => { q.on = false; q.k = 0; if (q.kind === 'berry') { q.b.there = false; } else { out(solids, q.solid || q.j.solid); if (q.j) { out(jellies, q.j); q.j.on = false; } } pose(q, 0); };
+  const look = () => { ground.grow = held ? 1 : grow; for (const t of turf) { t.visible = grow > .52 || held; t.scale.y = held ? 1 : max(.001, smooth(.52, 1, grow)); t.position.y = 0; } yarn.visible = grow > .5 || held; thread.setDrawRange(0, held ? long : Math.round(long / 24 * smooth(.5, 1, grow)) * 24); };
   const party = {
     group, items, berries, ground, yarn, get up() { return up; }, get grow() { return grow; }, /** Nothing left above the ground. */ get still() { return !up && grow === 0 && items.every((q) => !q.on); },
+    /** The last thing that can come has come, and one has seen it. What waits because somebody stands in its place does not count. */ get whole() { return full > WHOLE; }, /** Points around all there is to see of it, for the camera. */ outline: [],
     /** Everything into view once, before the game begins. */
     warm(on) { held = on; berries.warm(on); group.visible = on || !party.still; look(); for (const q of items) pose(q, on ? 1 : 0); },
     /** Fewer blades on slow devices. */
     thin(share) { turf[0].count = Math.ceil(all * share); },
     touch(pos) { return up || !party.still ? berries.touch(pos) : null; },
     /** Ends it at once, for when one leaves. */
-    clear() { up = was = false; grow = 0; wail = 9; berries.clear(); for (const q of items) { q.up = false; gone(q); if (q.b) q.b.t = 99; } for (const s of [...ground.solids, ground.knoll]) out(solids, s); buddy.body.rotation.z = 0; group.visible = false; look(); },
+    clear() { up = was = false; grow = full = 0; wail = 9; berries.clear(); for (const q of items) { q.up = false; gone(q); if (q.b) q.b.t = 99; } for (const s of [...ground.solids, ground.knoll]) out(solids, s); buddy.body.rotation.z = 0; group.visible = false; look(); },
     /** `busy(x, z, room)`: does somebody stand there? */
     update(dt, time, beats, hat, wide, height, at, busy, magic) {
-      if (held) return; const now = pole.on && pole.beat === 2; wail += dt; if (was && !pole.on) wail = 0; was = pole.on && (pole.state === 2 || was);
+      if (held) return berries.update(dt, time, 0, hat, wide, height, at); const now = pole.state === 2; wail += dt; if (was && !pole.on) wail = 0; was = pole.on && (pole.state === 2 || was);
       // The friend who said the crazy thing sways until it has said it, with its mouth open
       if (wail < 1.35) { const e = (1 - wail / 1.35), w = sin(wail * (17 - 6 * wail)); buddy.body.rotation.z = .16 * e * w; buddy.body.scale.y *= 1 + .16 * e * sin(wail * (21 - 8 * wail)); buddy.mouth.visible = true; buddy.mouth.scale.set(.85 + .3 * w * e, 1.25 * min(1, wail * 12) * (.55 + .45 * Math.abs(w)) * smooth(1.35, 1.1, wail) + .1, 1); } else if (buddy.body.rotation.z) buddy.body.rotation.z = 0;
-      if (now && !up) { up = true; from = floor(pole.step / 4) * 4; group.visible = true; for (const s of ground.solids) into(solids, s); } // on the quarter note on which the bass sets in
+      if (now && !up) { up = true; from = floor(pole.step ?? 0); grow = max(grow, .07); full = 0; group.visible = true; for (const s of ground.solids) into(solids, s); } // with the jump itself, in the same picture; the things then come on the sixteenths
       if (!pole.on && up) { up = false; clock = 0; berries.hush(); for (const q of list) q.b && (q.b.gone = q.b.there); }
       if (!up && party.still) { if (berries.list.some((b) => b.t < b.life)) berries.update(dt, time, beats ?? 0, hat, wide, height, at); for (const q of items) if (q.b) q.b.g.visible = false; if (group.visible && !berries.list.some((b) => b.t < b.life)) group.visible = false; return; }
-      const beat = beats ?? (pole.step === null ? time * BPM / 60 : pole.step / 4), step = up ? pole.step - from : 0; clock += dt; grow = up ? min(1, grow + dt / 1.9) : max(0, grow - dt / (clock < .35 ? 9 : .85)); look();
+      const beat = beats ?? (pole.step === null ? time * BPM / 60 : pole.step / 4), step = up ? pole.step - from : 0; clock += dt; grow = up ? min(1, grow + dt / 1.5) : max(0, grow - dt / (clock < .35 ? 9 : .85)); look();
       if (up && !solids.includes(ground.knoll) && !busy(ground.knoll.x, ground.knoll.z, ground.knoll.r + .3)) into(solids, ground.knoll);
       if (!up && grow === 0) { for (const s of ground.solids) out(solids, s); out(solids, ground.knoll); }
       for (const q of items) {
-        const mine = q.j?.solid; if (up && !q.up && step >= q.at && !busy(q.x, q.z, q.room)) { q.up = true; put(q); if (q.kind === 'friend') { magic.fire('spark', q.x, q.j.high, q.z, .5); magic.star(q.x + .3, q.j.high + .75, q.z, .5, .6, .12); } if (q.kind === 'berry') magic.star(q.x, q.high + .3, q.z, .6, .7); }
+        const mine = q.j?.solid || (q.kind === 'organ' && q.solid); if (up && !q.up && step >= due(q.at) && !busy(q.x, q.z, q.room)) { q.up = true; put(q); if (q.kind === 'friend') { magic.fire('spark', q.x, q.j.high, q.z, .5); magic.star(q.x + .3, q.j.high + .75, q.z, .5, .6, .12); } if (q.kind === 'organ') { magic.fire('spark', q.x, .5, q.z, .9); magic.star(q.x, 1.5, q.z, .8, .7, .1); } if (q.kind === 'berry') magic.star(q.x, q.high + .3, q.z, .6, .7); }
         if (!up && q.up && clock > (17 - q.at) * .028) { q.up = false; if (q.kind === 'friend') magic.fire('smoke', q.x, q.j.high, q.z, .35); }
         if (!q.on) continue; q.k = clamp(q.k + (q.up ? dt / (q.how === 'peep' ? 1.05 : RISE) : -dt / SINK)); if (!q.up && q.k === 0) { if (mine) mine.top = -9; gone(q); if (mine) mine.top = 0; }
       }
+      full = up && grow === 1 && items.every((q) => (q.up ? q.k === 1 : step > due(q.at) + 1)) ? full + dt : 0;
       berries.update(dt, time, beat, hat, wide, height, at);
       for (const q of items) { if (q.kind === 'berry' && !q.up && q.on) { q.b.there = false; q.b.g.visible = !!q.b.gone; const k = q.k * q.k * (3 - 2 * q.k); q.b.g.scale.setScalar(max(.001, k)); q.b.g.position.y = q.b.y - .9 * (1 - k); } pose(q, q.on ? q.k : 0, dt); }
     },
   };
+  // The outline: every thing with its height, the edge of the ground, and the pole with its star
+  const dot = (x, y, z) => party.outline.push(new THREE.Vector3(x, y, z)); for (const q of items) { const r = q.kind === 'organ' ? 1.35 : q.kind === 'bit' ? .4 : .62; for (const [a, b] of [[r, 0], [-r, 0], [0, r], [0, -r]]) dot(q.x + a, q.kind === 'berry' ? q.high : TOP, q.z + b); dot(q.x, q.kind === 'berry' ? q.high + .75 : q.kind === 'organ' ? 1.4 : .6, q.z); }
+  for (let x = -11.5; x < -1; x += .5) for (let z = 0; z < 11; z += .5) if (max(inside.choc(x, z), inside.wool(x, z)) > .12) dot(x, TOP, z);
+  for (const a of [-1.75, 1.75]) dot(pole.x + a, 0, pole.z); dot(pole.x, pole.height + .3, pole.z);
   slim(group, { least: 200, loose: 5 }); party.clear(); return party;
 }

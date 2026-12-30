@@ -28,6 +28,8 @@ function pulled(o) {
   for (let i = 0; i < n; i++) for (let q = 0; q < 4; q++) { const w = W.getComponent(i, q), p = P[I.getComponent(i, q)]; if (w && p) { out[i * 3] += p.x * w; out[i * 3 + 1] += p.y * w; out[i * 3 + 2] += p.z * w; } }
   return out;
 }
+/** When every shape asked for so far has its simpler versions: from then on their buffers stay as they are. */
+export const spared = () => Promise.all(done.values());
 const AT = new THREE.Vector3(), size = new THREE.Vector2();
 /** Points on the screen for one metre at the middle of this thing. */
 const sharp = (r, camera, o) => { AT.setFromMatrixPosition(o.matrixWorld).applyMatrix4(camera.matrixWorldInverse); r.getDrawingBufferSize(size); return camera.projectionMatrix.elements[5] * size.y / 2 / Math.max(.5, -AT.z); };

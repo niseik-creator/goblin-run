@@ -47,9 +47,10 @@ export function makeBalls(parent, solids, [x0, x1, z0, z1], middle, places = nul
     if (deep <= 0) return; bounce(b, nx, nz); const p = Math.min(deep, 5 * dt); b.x += nx * p; b.z += nz * p;
   }
   function hop(b, wait) { b.d = b.left = wait(E * .55); b.h = HIGH * b.a * Math.min(1.25, b.d / E) ** 1.5; b.flip = b.a > .5 && b.d > .2; }
-  function kick(b, dx, dz, a, wait, sound) { b.slow = 1; const l = Math.hypot(dx, dz) || 1; b.dx = dx / l; b.dz = dz / l; b.a = a; b.n = 0; b.cool = .28; b.t = 0; b.hard = .8 * a; b.base = b.y; ground(b, b.x, b.z, b.y + .1); b.tune = b.on?.tune || b.tune; ring(b); sound(b); hop(b, wait); }
+  /** `first`: nobody has touched it, it has just come up; it stays so for its whole echo. */
+  function kick(b, dx, dz, a, wait, sound, first = false) { b.first = first; b.slow = 1; const l = Math.hypot(dx, dz) || 1; b.dx = dx / l; b.dz = dz / l; b.a = a; b.n = 0; b.cool = .28; b.t = 0; b.hard = .8 * a; b.base = b.y; ground(b, b.x, b.z, b.y + .1); b.tune = b.on?.tune || b.tune; ring(b); sound(b); hop(b, wait); }
 
-  const settle = (b) => { [b.x, b.y, b.z] = b.home; b.base = b.y; b.a = b.h = b.cool = b.yaw = b.drop = 0; b.t = b.up = 9; b.off = -1; b.slow = 1; };
+  const settle = (b) => { [b.x, b.y, b.z] = b.home; b.base = b.y; b.a = b.h = b.cool = b.yaw = b.drop = 0; b.t = b.up = 9; b.off = -1; b.slow = 1; b.first = false; };
   /** The guests: on a beat each pops up where there is room, and hops a little on the spot. When the pole is silent they are gone with a puff, wherever they lie. */
   function invite(dt, pos, posts, wait, sound, back) {
     const now = pole.on && pole.step !== null ? Math.floor((pole.step + .2) / 4) : -1, fresh = now !== beat; beat = now; let one = fresh && now > 0;
@@ -57,7 +58,7 @@ export function makeBalls(parent, solids, [x0, x1, z0, z1], middle, places = nul
       b.up += dt;
       if (!b.here) {
         if (!one || now <= b.order) continue; const free = ([u, v]) => { const x = pole.x + u, z = pole.z + v; return Math.hypot(x - pos.x, z - pos.z) > 1.5 && posts.every((s) => Math.hypot(x - s.x, z - s.z) > 1.3) && all.every((o) => !o.here || Math.hypot(x - o.x, z - o.z) > R * 2.6) && solids.every((s) => s.top < .06 || !over(s, x, z, R + .2)); }, at = b.spots.find(free); if (!at) continue;
-        one = false; settle(b); b.x = pole.x + at[0]; b.z = pole.z + at[1]; b.y = b.base = Math.max(0, ground(null, b.x, b.z, .1)); b.here = true; b.up = 0; const f = pole.friend; b.yaw = Math.atan2(f.x - b.x, f.z - b.z); kick(b, f.x - b.x, f.z - b.z, .62, wait, sound); b.slow = .1;
+        one = false; settle(b); b.x = pole.x + at[0]; b.z = pole.z + at[1]; b.y = b.base = Math.max(0, ground(null, b.x, b.z, .1)); b.here = true; b.up = 0; const f = pole.friend; b.yaw = Math.atan2(f.x - b.x, f.z - b.z); kick(b, f.x - b.x, f.z - b.z, .62, wait, sound, true); b.slow = .1;
       } else if (b.off >= 0) { if ((b.off += dt) >= GONE) { b.here = false; b.off = -1; b.a = 0; } } else if (!pole.on && (b.order === 0 || guests[0].off > .16 || !guests[0].here)) { b.off = 0; b.a = b.h = 0; back?.(b); }
     }
   }
@@ -65,7 +66,7 @@ export function makeBalls(parent, solids, [x0, x1, z0, z1], middle, places = nul
   home();
   return {
     list, guests, home, R,
-    /** `pos`, `vel`: the player. `posts`: people standing about. `wait(min)`: seconds until the next beat to land on. `sound(ball)`: a note, number `n` with the strength `a`. */
+    /** `pos`, `vel`: the player. `posts`: people standing about. `wait(min)`: seconds until the next beat to land on. `sound(ball)`: a note, number `n` with the strength `a`; `first` while a guest sings its first echo. */
     step(dt, pos, vel, posts, wait, sound, back) {
       if (pole) invite(dt, pos, posts, wait, sound, back);
       for (const b of all) {

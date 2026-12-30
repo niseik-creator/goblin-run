@@ -114,7 +114,8 @@ export function makeBerries(parent, middle, places = null, film = makeFilm(), BE
   return {
     list, film, life: MOST,
     /** Shows everything for one picture, so that the graphics chip has it ready before the first berry is taken. */
-    warm(on) { warm = on; },
+    warm(on) { warm = on; }, /** The real berries in place of their film, as they are seen until it runs. */
+    plain() { for (const b of list) { b.fruit.material = skin; b.fruit.geometry = b.solid; } },
     /** The beat on which the rhythm of a berry really begins; null: it is still on its way, and until then the instruments fly along without hopping. */
     begin(b, beat) { b.start = beat ?? now + 99; b.life = beat === null ? 10 : b.t + (beat - now + PLAY) * BEAT + .45; },
     /** Gives back the berry he touches, if any. */

@@ -61,7 +61,7 @@ export function angle(id, step, beat = 1) { if (!BEATS[beat]?.[id]) return 0; co
 export function shine(id, step, beat = 1) { if (!BEATS[beat]?.[id]) return 0; const { t, hold } = since(id, step, beat); return Math.max(0, 1 - t / hold); }
 
 /** One face through a whole visit, also when the beat changes under way: `const face = follow('cookie')`, then `face(step, beat)` in every frame gives `{ a, shine }`.
- *  `a` begins at 0, never goes backwards and never jumps. Until its first sound the face waits at the front. After a change (always on a quarter note, seen in the first picture after it or a hair before) it goes on from
+ *  `a` begins at 0, never goes backwards and never jumps. Until its first sound the face waits at the front. After a change (always on a sixteenth, seen in the first picture after it or a hair before) it goes on from
  *  where it is: a turn under way is finished, a little quicker or slower, and from its next sound on it is exactly in the new beat. Make a new one for every start. */
 export function follow(id) {
   let beat = 0, base = 0, first = 0, bridge = null; // `base`: whole turns between the plain angle of this beat and ours
@@ -80,7 +80,7 @@ export function follow(id) {
     const t = Math.min(gap, speed ? 2.5 * (end - q) / speed : gap); bridge = { to: h, light, way: whole ? (s) => q + (end - q) * after(s - x, gap) : (s) => glide(q, end, speed, t, s - x) };
   };
   return (step, now) => {
-    if (!beat) { beat = now; if (plays()) { first = next(0); base = -Math.round(angle(id, first, beat) / TAU); } } else if (now && now !== beat) change(Math.floor(step / 4 + .05) * 4, now);
+    if (!beat) { beat = now; if (plays()) { first = next(0); base = -Math.round(angle(id, first, beat) / TAU); } } else if (now && now !== beat) change(Math.floor(step + .2), now);
     const { q, light } = at(step); return { a: q * TAU, shine: light };
   };
 }

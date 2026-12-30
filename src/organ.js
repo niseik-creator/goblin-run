@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import * as K from './candy.js';
 import { clamp, lerp, smooth } from './geo.js';
 
-const { sin, cos, PI, exp, max, hypot, abs, floor } = Math, TAU = PI * 2, SIZE = 1.15, STEP = 1 / 120;
+const { sin, cos, PI, exp, min, max, hypot, abs, floor } = Math, TAU = PI * 2, SIZE = 1.15, STEP = 1 / 120;
 const FOOT = .075, HIGH = .37, FLAT = .11, PAD = .195; // the height of the foot, of the bellows at rest and squashed, and of the cushion
 /** The horns, the lowest first: where round it, how large, how far it leans out. The large ones stand at the back. */
 const HORNS = [[PI + .36, 1.0, .40], [PI - .66, .87, .46], [PI + 1.56, .76, .54], [.98, .67, .60], [-.62, .59, .66]].map(([at, size, lean]) => ({ at, size, lean, wait: 0, loud: 0, e: 0, m: new THREE.Matrix4() }));
@@ -98,9 +98,9 @@ export function makeOrgan(parent, solids, x, z, pole) {
   const brass = horn(), blow = new THREE.InstancedBufferAttribute(new Float32Array(HORNS.length), 1); brass.setAttribute('blow', blow);
   const horns = new THREE.InstancedMesh(brass, paint({ head: `${LOOK.head}attribute float flare,blow;varying float vB;`, vertex: `${LOOK.vertex}vB=blow;transformed.xz+=(transformed.xz-vec2(0.,.045))*flare*blow*.34;`, emissive: `${LOOK.emissive}totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.35)*max(0.,vB)*(vS.x>3.5?2.2:.34);` }), HORNS.length); horns.customDepthMaterial = new THREE.MeshDepthMaterial(); horns.castShadow = horns.receiveShadow = true; group.add(horns);
   const air = gust(); group.add(air.m);
-  const solid = { x, z, r: .74 * SIZE, top: height(0), h: height(0), snd: 'grass', tune: 'grey', throws: true }; solids.push(solid); // `throws`: nobody can stay on it
+  const solid = { x, z, r: .74 * SIZE, top: height(0), h: height(0), snd: 'grass', tune: 'grey', throws: true }; // `throws`: nobody can stay on it. The party puts it among the solid things while it is there
   const O = new THREE.Object3D(), rnd = (a, b) => a + (b - a) * Math.random();
-  let since = 9, held = false, on = false, push = 0, blown = 9, due = -1, note = {}, lead = 0, warm = false, still = false, count = 0, puff = 0;
+  let since = 9, held = false, on = false, push = 0, blown = 9, due = -1, note = {}, lead = 0, warm = false, still = false, count = 0, puff = 0, there = 0;
   /** How flat it is: 1 under him, then it springs up past its height and comes to rest. */
   const squash = () => (held ? smooth(0, .075, since) : since < 2 ? exp(-since * 5.2) * cos(since * 19) : 0);
   const place = () => {
@@ -116,17 +116,21 @@ export function makeOrgan(parent, solids, x, z, pole) {
     count++;
   };
   const organ = {
-    group, solid, horns: HORNS, x, z, get squash() { return squash(); }, get held() { return held; }, /** Seconds since the horns blew, and which one led. */ get blown() { return blown; }, get lead() { return lead; }, get still() { return still && !air.m.visible; },
-    warm(v) { warm = v; air.m.visible = v; },
+    group, solid, horns: HORNS, x, z, get squash() { return squash(); }, get held() { return held; }, /** Seconds since the horns blew, and which one led. */ get blown() { return blown; }, get lead() { return lead; }, get still() { return still && !air.m.visible; }, /** All of it has come up: only then it throws him. */ get ready() { return there === 1; },
+    warm(v) { warm = air.m.visible = v; group.visible = v || there > 0; group.scale.setScalar(SIZE * (v ? 1 : max(.001, there))); },
+    /** How much of it is there, 0 to 1 (a little more while it bounces); `up`: is it to stay? */
+    show(k, up) { group.visible = k > 0 || warm; if (!up && there === 1) { held = on = false; due = -1; } there = k; if (!warm) group.scale.setScalar(SIZE * max(.001, k)); if (k === 0) organ.clear(); },
     clear() { held = on = still = false; since = blown = 9; due = -1; for (const h of HORNS) h.e = 0; air.clear(); solid.top = height(0); },
     /** One step of the game. `here`: he is on it. `press`: jump was pressed. `stab()`: plays the sound and tells in how many seconds it is heard, and which note it is. `next(least)`: how long until he should come down again to be in time, or null. Gives the speed with which he is thrown up, or 0. */
     step(dt, here, press, stab, next) {
+      if (there !== 1) { since += dt; solid.top = height(clamp(squash())) * min(1, there); return 0; }
       since += dt; let v = 0; if (here && !on) { note = stab() || {}; since = 0; held = true; due = note.wait ?? HOLD; push = clamp(due, .10, .17); } on = here;
       if (due >= 0 && (due -= dt) < 0) { lead = note.m === undefined ? (note.i ?? count) % 5 : clamp(floor((note.m - 74) / 2.4), 0, 4); sound(); }
       if (held && since >= push) { const k = press ? 1 : 0; held = false; since = 0; if (here) { v = speed(next(LEAST[k]) ?? FLY[k], solid.top, height(0)); on = false; } }
       solid.top = height(clamp(squash())); return v;
     },
     update(dt, view) {
+      if (!group.visible) return;
       blown += dt; let busy = held || since < 1.6; const beat = pole?.on && pole.step !== null ? .5 - .5 * cos(pole.step / 4 * TAU) : 0; puff += (beat - puff) * (1 - exp(-dt * 12)); if (puff < .002) puff = 0;
       for (const h of HORNS) { const t = blown - h.wait; h.e = t < 0 || t > 1.4 ? 0 : h.loud * smooth(0, .045, t) * (exp(-t * 6.5) + .30 * exp(-t * 3.2) * sin(t * 26)); if (t < 1.4) busy = true; }
       air.update(dt, view, warm); if (!busy && !puff && still) return; bag.morphTargetInfluences[0] = max(-.45, squash()) + .10 * puff; place(); still = !busy && !puff;

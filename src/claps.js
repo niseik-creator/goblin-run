@@ -1,5 +1,6 @@
 // Handclaps as the drum machines of the eighties had them: what the blue and the red berry of the totem pole play while its beat runs, in place of their drops and drums. Quick, tight groups, always alike and exactly on
 // the grid. Everything is made here, without any recording. The black and the green berry keep their own rhythms.
+import { whole } from './stab.js';
 
 /** The kinds of claps: a quick one with a short tail; the accent, with a little room behind it; and the short one for a roll. */
 const QUICK = 0, ACCENT = 1, ROLL = 2; export const KINDS = 3;
@@ -17,19 +18,23 @@ function around(x, f, sharp, rate) {
 }
 const GAP = .0105;
 /** One clap, left and right: white noise round 1.1 kHz, four strokes 10.5 ms apart (two in a roll), the last with the tail. Its highest point is 1. `who`: other hands, the same sound. */
-export function clap(kind, rate, who = 0) {
+export const clap = (kind, rate, who = 0) => whole(clapped(kind, rate, who));
+function* clapped(kind, rate, who) {
   const last = (kind === ROLL ? 1 : 3) * GAP, tail = [.020, .065, .012][kind], amount = kind === ACCENT ? .30 : .34, n = Math.round([.14, .45, .075][kind] * rate);
-  const out = [0, 1].map((ear) => {
+  const out = []; for (const ear of [0, 1]) {
     const same = noise(1982 + who), own = noise(31 + ear + who), x = new Float32Array(n);
     for (let i = 0; i < n; i++) { const t = i / rate, h = Math.floor(t / GAP), e = t < last ? (.7 + .1 * h) * Math.exp(-(t - h * GAP) / .003) : Math.exp(-(t - last) / .0085) + amount * Math.exp(-(t - last) / tail); x[i] = (.85 * same() + .4 * own()) * e; }
+    yield;
     const high = around(x, 2300, 1, rate), y = around(x, 1100, 2, rate).map((v, i) => v + .30 * high[i]), wet = y.slice();
     if (kind === ACCENT) for (const [ms, g] of ear ? [[19, .22], [37, .17], [61, .12], [89, .08]] : [[17, .22], [41, .17], [57, .12], [97, .08]]) { const d = Math.round(ms * rate / 1000); for (let i = d; i < n; i++) wet[i] += y[i - d] * g; }
-    return wet.map((v, i) => v * Math.min(1, (n - i) / (.012 * rate)));
-  });
+    out.push(wet.map((v, i) => v * Math.min(1, (n - i) / (.012 * rate)))); yield;
+  }
   const top = Math.max(...out.map((x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0))); return out.map((x) => x.map((v) => v / top));
 }
 /** The two bars of berry `i` as a loop, left and right; `S`: the length of a sixteenth in seconds. What rings on over the end is heard at the beginning. */
-export function claps(i, S, rate) {
-  const n = Math.round(32 * S * rate), out = [new Float32Array(n), new Float32Array(n)], sound = Array.from({ length: KINDS }, (_, k) => clap(k, rate, i === 2 ? 0 : 500)); // the two are not the same hands, so where both clap at once it does not get twice as loud
+export const claps = (i, S, rate) => whole(clapping(i, S, rate));
+/** In small bites, for the time before anyone needs them. */
+export function* clapping(i, S, rate) {
+  const n = Math.round(32 * S * rate), out = [new Float32Array(n), new Float32Array(n)], sound = []; for (let k = 0; k < KINDS; k++) { sound.push(yield* clapped(k, rate, i === 2 ? 0 : 500)); yield; } // the two are not the same hands, so where both clap at once it does not get twice as loud
   for (const [s, k, v] of CLAPS[i]) { const at = Math.round(s * S * rate); for (const ear of [0, 1]) sound[k][ear].forEach((y, j) => { out[ear][(at + j) % n] += y * v; }); } return out;
 }

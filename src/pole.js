@@ -21,25 +21,25 @@ export function makePole(parent, solids, jellies, friend, x, z, yaw, away) {
   const skin = lamp(), buddy = friend(0xff4f9a, x + s * away, -.075, z + c * away, .12, parent, 1.32, skin), hatch = buddy.solid; hatch.tune = 'meadow';
   const land = garden(parent, solids, x, z, ROCK, [hatch.x, hatch.z]); solids.push({ x, z, r: .70, top: ROCK + T.height * SIZE, h: T.height * SIZE, snd: 'stone' }, hatch); jellies.push(buddy);
 
-  let state = 0, beat = 0, on = false, step = null, before = null, hop = null, slip = 0, lit = 0; const light = LOOK[0].light.clone();
+  let state = 0, beat = 0, on = false, step = null, before = null, hop = null, slip = 0, lit = 0, struck = 0; const light = LOOK[0].light.clone();
   const pole = {
-    group, totem: T, plays, friend: buddy, button: hatch, rock: land.rock, lawn: land.lawn, thin: land.thin, x, z, yaw, ready: T.ready, /** 0 at rest, else the number of the beat. */ get state() { return state; }, /** The beat the faces follow: after a jump still the old one, until the new one is heard. */ get beat() { return beat; }, get on() { return on; }, get step() { return step; }, get hop() { return hop; },
+    group, totem: T, plays, friend: buddy, button: hatch, rock: land.rock, lawn: land.lawn, thin: land.thin, height: ROCK + T.height * SIZE, x, z, yaw, ready: T.ready, /** 0 at rest, else the number of the beat. */ get state() { return state; }, /** The beat the faces follow: after a jump still the old one, until the new one is heard. */ get beat() { return beat; }, get on() { return on; }, get step() { return step; }, get hop() { return hop; },
     /** The next state, and which it is. From one beat to the other everything runs on; only a start from rest begins anew. */
     press() {
-      const was = state; state = (state + 1) % (BEATS + 1); on = state > 0;
+      const was = state; state = (state + 1) % (BEATS + 1); on = state > 0; if (on) { struck = 1; light.copy(LOOK[state].light); } // the friend answers in the same picture
       if (on && !was) { beat = state; step = before = null; slip = 0; for (const p of plays) { const a = (p.a % TAU + TAU) % TAU; p.off = a > 1e-6 ? a - TAU : 0; p.face = follow(p.id); p.rest = null; } } // one that still turned goes on to the front
       if (!on) for (const p of plays) p.rest = { n: step ?? 0, goal: ceil(p.face(step ?? 0, beat).a / TAU - 1e-6) * TAU };
       return state;
     },
     /** Ends it at once, for when one leaves. */
-    stop() { state = beat = 0; on = false; step = before = hop = null; buddy.bob = lit = 0; skin.emissive.setScalar(0); for (const p of plays) { p.a = p.off = p.pulse = 0; p.rest = null; p.face = follow(p.id); p.group.rotation.y = 0; p.link.glow.value = 0; p.body.scale.set(1, 1, 1); } T.beat(0); T.star.body.scale.setScalar(1); T.soft.body.scale.setScalar(1); T.star.body.position.y = 0; },
+    stop() { state = beat = 0; on = false; step = before = hop = null; buddy.bob = lit = struck = 0; skin.emissive.setScalar(0); for (const p of plays) { p.a = p.off = p.pulse = 0; p.rest = null; p.face = follow(p.id); p.group.rotation.y = 0; p.link.glow.value = 0; p.body.scale.set(1, 1, 1); } T.beat(0); T.star.body.scale.setScalar(1); T.soft.body.scale.setScalar(1); T.star.body.position.y = 0; },
     /** How much the camera should look at all of it: near the friend, with the face towards the pole. */
     seen(X, Z, look) { const d = hypot(X - hatch.x, Z - hatch.z), dx = x - X, dz = z - Z, l = hypot(dx, dz) || 1; return smooth(5.2, 2.6, d) * smooth(.35, .75, (-sin(look) * dx - cos(look) * dz) / l); },
     /** `heard`: the sixteenths of the beat as they sound now, or null when nothing is heard; then it keeps time by itself. `which`: the beat that sounds now. */
     update(dt, heard, which = 0) {
       if (on) {
         const next = step === null ? -.6 : step + dt * STEPS, now = heard ?? next, leap = before !== null && Math.abs(now - next) > 1; before = step; step = now;
-        if (heard !== null && which) beat = which; else if (beat !== state && (leap || floor(step / 4) > floor((before ?? step) / 4))) beat = state; // the change comes on a quarter note
+        if (heard !== null && which) beat = which; else if (beat !== state && (leap || floor(step) > floor(before ?? step))) beat = state; // the change comes on a sixteenth
         for (const p of plays) {
           if (leap) p.face = follow(p.id); const { a: goal, shine } = p.face(step, beat), was = p.a; if (leap) p.off = wrap(was - goal); p.off *= exp(-dt * 7); if (Math.abs(p.off) < .005) p.off = 0; p.a = goal + p.off; p.pulse = shine;
         }
@@ -50,7 +50,7 @@ export function makePole(parent, solids, jellies, friend, x, z, yaw, away) {
       }
       if (hop !== null) T.beat(hop);
       // The friend rests until it is on; then it ducks on every beat and glows from within
-      const L = LOOK[state], throb = on && step > 0 ? exp(-(step / 4 * L.often % 1) * 5 / L.often) : 0, ease = 1 - exp(-dt * 22); buddy.bob += (L.duck * throb - buddy.bob) * ease; lit += (L.calm + L.pulse * throb - lit) * ease; if (on) light.lerp(L.light, ease); skin.emissive.copy(light).multiplyScalar(lit);
+      const L = LOOK[state], throb = on && step > 0 ? exp(-(step / 4 * L.often % 1) * 5 / L.often) : 0, ease = 1 - exp(-dt * 22); buddy.bob += (L.duck * throb - buddy.bob) * ease; lit += (L.calm + L.pulse * throb - lit) * ease; if (on) light.lerp(L.light, ease); struck *= exp(-dt * 7); if (struck < .004) struck = 0; skin.emissive.copy(light).multiplyScalar(lit + .75 * struck);
       for (const p of plays) { p.group.rotation.y = p.a; p.link.glow.value = p.pulse * .6; const k = 1 + .035 * p.pulse; if (p.link === T.soft && hop !== null) { p.body.scale.x *= k; p.body.scale.z *= k; } else p.body.scale.set(k, 1, k); } // the cloud also gives way under the star
     },
   };
