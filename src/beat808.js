@@ -1,15 +1,15 @@
 // The beats of the totem pole: one bar of sixteen straight steps, shared among its faces. A link stands still with its face
 // at the front while its sound is heard; then it turns once, quickly, and is back exactly on its next step. tools/beat808.py reads the tempo, the steps and the bass from here.
 export const BPM = 96;
-/** Which face plays what in each beat. Steps from 1 to 16. The closed hat is shared by two, or that face would spin too fast to be seen, and so is the bass. */
+/** Which face plays what in each beat. Steps from 1 to 16. The closed hat is shared by two, or that face would spin too fast to be seen. The bass on 4, 9 and 15 is only heard, for the same reason. Bear, fox, dinosaur and rabbit are one group and never turn. */
 export const BEATS = {
   1: {
     gorilla: { sound: 'kick', steps: [1, 7, 11, 14] },
     grandfather: { sound: 'snare', steps: [5, 13] },
     cat: { sound: 'clap', steps: [5, 13] },
     mushroom: { sound: 'closed', steps: [1, 5, 9, 13] },
-    fox: { sound: 'closed', steps: [3, 7, 11, 15] },
-    dino: { sound: 'open', steps: [4, 12, 16] },
+    cloud: { sound: 'closed', steps: [3, 7, 11, 15] },
+    cookie: { sound: 'open', steps: [4, 12, 16] },
     sheep: { sound: 'cowbell', steps: [3, 9, 15] },
   },
   2: {
@@ -17,11 +17,10 @@ export const BEATS = {
     grandfather: { sound: 'snare', steps: [5, 13] },
     cat: { sound: 'clap', steps: [5, 13] },
     mushroom: { sound: 'closed', steps: [1, 5, 9, 13] },
-    fox: { sound: 'closed', steps: [3, 7, 11, 15] },
-    dino: { sound: 'open', steps: [8, 16] },
+    cloud: { sound: 'closed', steps: [3, 7, 11, 15] },
+    cookie: { sound: 'open', steps: [8, 16] },
     sheep: { sound: 'cowbell', steps: [3, 10, 15] },
-    cookie: { sound: 'bass', steps: [1, 7, 12] },
-    bear: { sound: 'bass', steps: [4, 9, 15] },
+    ape: { sound: 'bass', steps: [1, 7, 12] },
   },
 };
 /** The bass of beat 2, in F minor: [step, note, length in steps]. F2 F2 F3 C3 Ab2 Eb2 */

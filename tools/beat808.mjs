@@ -5,8 +5,9 @@ let bad = 0; const check = (n, ok, x = '') => { console.log(ok ? 'ok  ' : 'FAIL'
 const closed = [1, 3, 5, 7, 9, 11, 13, 15], SHEET = {
   1: { kick: [1, 7, 11, 14], snare: [5, 13], clap: [5, 13], closed, open: [4, 12, 16], cowbell: [3, 9, 15] },
   2: { kick: [1, 4, 7, 11, 14], snare: [5, 13], clap: [5, 13], closed, open: [8, 16], cowbell: [3, 10, 15], bass: [1, 4, 7, 9, 12, 15] } };
-for (const n of [1, 2]) { const mine = {}; for (const { sound, steps } of Object.values(BEATS[n])) (mine[sound] ||= []).push(...steps); for (const k in mine) mine[k].sort((a, b) => a - b); check(`beat ${n}: the steps of the sheet, none more, none less`, Object.keys(SHEET[n]).length === Object.keys(mine).length && Object.keys(SHEET[n]).every((k) => SHEET[n][k].join() === mine[k]?.join())); }
-check('the cookie and the bear share the bass, and stand still in beat 1', BEATS[2].cookie.steps.join() === '1,7,12' && BEATS[2].bear.steps.join() === '4,9,15' && ['cookie', 'bear'].every((id) => !BEATS[1][id] && angle(id, 7.7, 1) === 0 && follow(id)(7.7, 1).a === 0));
+for (const n of [1, 2]) { const mine = {}; for (const { sound, steps } of Object.values(BEATS[n])) (mine[sound] ||= []).push(...steps); if (n === 2) mine.bass.push(4, 9, 15); /* heard only, no face has them */ for (const k in mine) mine[k].sort((a, b) => a - b); check(`beat ${n}: the steps of the sheet, none more, none less`, Object.keys(SHEET[n]).length === Object.keys(mine).length && Object.keys(SHEET[n]).every((k) => SHEET[n][k].join() === mine[k]?.join())); }
+check('the ape has the bass on 1, 7 and 12 and stands still in beat 1; on 4, 9 and 15 it is only heard', BEATS[2].ape.steps.join() === '1,7,12' && !BEATS[1].ape && angle('ape', 7.7, 1) === 0 && follow('ape')(7.7, 1).a === 0);
+check('bear, fox, dinosaur and rabbit never turn', ['bear', 'fox', 'dino', 'rabbit'].every((id) => [1, 2].every((n) => !BEATS[n][id] && angle(id, 7.7, n) === 0 && follow(id)(7.7, n).a === 0)));
 check('the bass of the sheet', JSON.stringify(BASS) === '[[1,41,2],[4,41,1],[7,53,1],[9,48,2],[12,44,1],[15,39,1]]');
 let off = 0, back = 0, jerk = 0, wrong = 0, most = 0;
 for (const n of [1, 2]) for (const [id, { steps }] of Object.entries(BEATS[n])) {

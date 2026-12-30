@@ -9,7 +9,7 @@ import { smooth } from './geo.js';
 import { BPM, BEATS as PARTS, follow } from './beat808.js';
 
 const { sin, cos, PI, max, min, exp, floor, ceil, hypot, atan2 } = Math, TAU = PI * 2, wrap = (a) => atan2(sin(a), cos(a));
-const SIZE = .68, ROCK = .82, STEPS = BPM / 15, BEATS = 2; // the height of the rock; sixteenths in a second; how many beats one jumps through before it stops
+const SIZE = .81, ROCK = .82, STEPS = BPM / 15, BEATS = 2; // the height of the rock; sixteenths in a second; how many beats one jumps through before it stops
 /** The look of the friend while it rests and in each beat: its light, how strong that is all the time and on the beat, how deep it ducks, and how often in a beat. */
 const LOOK = [{ light: 0xff7db4, calm: 0, pulse: 0, duck: 0, often: 1 }, { light: 0xff7db4, calm: .14, pulse: .42, duck: .15, often: 1 }, { light: 0xffa21f, calm: .16, pulse: .42, duck: .19, often: 2 }].map((l) => ({ ...l, light: new THREE.Color(l.light) }));
 
@@ -51,7 +51,7 @@ export function makePole(parent, solids, jellies, friend, x, z, yaw, away) {
       if (hop !== null) T.beat(hop);
       // The friend rests until it is on; then it ducks on every beat and glows from within
       const L = LOOK[state], throb = on && step > 0 ? exp(-(step / 4 * L.often % 1) * 5 / L.often) : 0, ease = 1 - exp(-dt * 22); buddy.bob += (L.duck * throb - buddy.bob) * ease; lit += (L.calm + L.pulse * throb - lit) * ease; if (on) light.lerp(L.light, ease); skin.emissive.copy(light).multiplyScalar(lit);
-      for (const p of plays) { p.group.rotation.y = p.a; p.link.glow.value = p.pulse * .6; const k = 1 + .035 * p.pulse; p.body.scale.set(k, 1, k); }
+      for (const p of plays) { p.group.rotation.y = p.a; p.link.glow.value = p.pulse * .6; const k = 1 + .035 * p.pulse; if (p.link === T.soft && hop !== null) { p.body.scale.x *= k; p.body.scale.z *= k; } else p.body.scale.set(k, 1, k); } // the cloud also gives way under the star
     },
   };
   buddy.bob = 0; pole.update(0, null); return pole;
