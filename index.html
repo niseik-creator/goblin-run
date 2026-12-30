@@ -2,34 +2,40 @@
 <html lang="da">
 <head>
 <meta charset="utf-8">
-<title>Goblin Run</title>
+<title>World of Sofie</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="description" content="Løb, hop og saml krystaller med Sofie, Bolle og Stilk.">
 <meta name="theme-color" content="#5f5955">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="World of Sofie">
 <link rel="icon" href="./icon.svg">
+<link rel="apple-touch-icon" href="./touch.png">
+<link rel="preload" as="image" href="/src/assets/logo.webp" fetchpriority="high">
 <style>
 /* The very first screen. It stands here, and not in the style sheet, so that it is there before anything else has arrived. Only transforms move: they keep going while the game is being built */
 #start { position: fixed; inset: 0; z-index: 99; display: grid; place-content: center; justify-items: center; background: linear-gradient(#5d5b5c, #5e5853 30%, #57504a); transition: opacity .45s; touch-action: none; }
 #start.out { opacity: 0; pointer-events: none; }
-#start i { width: 64px; height: 64px; border-radius: 13px; background: linear-gradient(#bdb6b3, #a19a97 45%, #8b8481); transform-origin: 50% 100%; animation: hop .95s infinite; }
-#start u { width: 84px; height: 14px; margin-top: 5px; border-radius: 50%; background: radial-gradient(closest-side, rgba(30,24,22,.5), rgba(30,24,22,0)); animation: shade .95s infinite; }
-#start b { width: 132px; height: 6px; margin-top: 30px; border-radius: 3px; background: rgba(255,255,255,.14); overflow: hidden; }
+#start::before { content: ""; position: absolute; left: 50%; top: 42%; width: 150vmin; height: 150vmin; margin: -75vmin; border-radius: 50%; background: radial-gradient(closest-side, rgba(214,178,240,.34), rgba(214,178,240,0)); pointer-events: none; }
+#start > * { position: relative; }
+#start img { width: min(80vw, 43vh, 440px); height: auto; aspect-ratio: 820/945; filter: drop-shadow(0 16px 20px rgba(28,18,34,.42)); opacity: 0; animation: float 3.6s .6s infinite ease-in-out alternate; -webkit-user-drag: none; }
+#start img.in { opacity: 1; animation: pop .6s cubic-bezier(.3,1.5,.5,1) both, float 3.6s .6s infinite ease-in-out alternate; }
+#start b { width: 132px; height: 6px; margin-top: 26px; border-radius: 3px; background: rgba(255,255,255,.14); overflow: hidden; }
 #start b::before { content: ""; display: block; width: 45%; height: 100%; border-radius: 3px; background: #cfc8c4; animation: run 1.3s infinite ease-in-out; }
 #start p { margin: 18px 0 0; font: 600 15px/1.3 ui-rounded, system-ui, sans-serif; color: #e6dfdb; }
-@keyframes hop { 0%, 100% { transform: scale(1.14, .84); animation-timing-function: cubic-bezier(.2,.7,.4,1); } 14% { transform: scale(.96, 1.05); animation-timing-function: cubic-bezier(.2,.6,.4,1); } 48% { transform: translateY(-46px); animation-timing-function: cubic-bezier(.6,0,.8,.4); } 88% { transform: scale(.97, 1.04); } }
-@keyframes shade { 0%, 100% { transform: scale(1.12); opacity: 1; animation-timing-function: cubic-bezier(.2,.6,.4,1); } 48% { transform: scale(.62); opacity: .45; animation-timing-function: cubic-bezier(.6,0,.8,.4); } }
+@keyframes pop { from { transform: scale(.6); opacity: 0; } }
+@keyframes float { from { transform: translateY(0) rotate(-.8deg); } to { transform: translateY(-9px) rotate(.8deg); } }
 @keyframes run { 0% { transform: translateX(-110%); } 100% { transform: translateX(235%); } }
-@media (prefers-reduced-motion: reduce) { #start i, #start u { animation: none; } }
+@media (max-height: 480px) and (orientation: landscape) { #start { grid-auto-flow: column; align-items: center; column-gap: 48px; } #start img { width: 66vh; } #start b { margin: 0; } }
+@media (prefers-reduced-motion: reduce) { #start img, #start img.in { animation: none; } }
 </style>
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
-<div id="start" role="status" aria-label="Gør klar"><i></i><u></u><b></b></div>
+<div id="start" role="status" aria-label="World of Sofie, gør klar"><img src="/src/assets/logo.webp" alt="World of Sofie" width="820" height="945" draggable="false" onload="this.classList.add('in'); window.logoAt = performance.now()"><b></b></div>
 <script>addEventListener('error', (e) => { const s = document.getElementById('start'); if (s && !s.classList.contains('out') && (e.target.tagName === 'SCRIPT' || e.error) && !s.querySelector('p')) { const p = document.createElement('p'); p.textContent = 'Noget gik galt. Prøv at genindlæse siden.'; s.append(p); } }, true);</script>
-<canvas id="game" aria-label="Goblin Run spilvisning"></canvas>
+<canvas id="game" aria-label="World of Sofie spilvisning"></canvas>
 <div id="ui">
   <header>
     <div class="seg" role="group" aria-label="Verden">

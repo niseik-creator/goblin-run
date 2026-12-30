@@ -1,4 +1,4 @@
-# Goblin Run
+# World of Sofie
 
 Et lille mobilspil i three.js. Figuren, løbecyklussen (40 frames ved 60 fps) og banen er 100 % kode, uden eksterne modeller.
 

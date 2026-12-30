@@ -16,6 +16,7 @@ const style = `<style>
 #start.known form { visibility: hidden; }
 #start button { width: 210px; padding: 12px; border: 0; border-radius: 16px; background: #e6dfdb; color: #4a423e; font: 700 17px ui-rounded, system-ui, sans-serif; }
 #start small { min-height: 1.3em; font-size: 14px; color: #ffd2c4; }
+@media (max-height: 480px) and (orientation: landscape) { #start form { margin: 0; } }
 #start form.no input[type=text] { animation: no .35s; } @keyframes no { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
 </style>`;
 /** Runs in the page. */

@@ -8,6 +8,7 @@ import ballsUrl from './assets/balls.mp3';
 import beatUrl from './assets/beat808.mp3';
 import berries8Url from './assets/berries808.mp3';
 import { BPM as BPM8, BASS, PAD, mix } from './beat808.js';
+import { bonk, squeak, said } from './bonks.js';
 import { MODE, TUNE as WALK, next, pluck as string } from './oud.js';
 
 /** Music (a recording of sampled instruments, see tools/music.py), soft birdsong and classic platform-game effects. */
@@ -245,6 +246,9 @@ export function makeAudio() {
       const now = ctx.currentTime, grid = eight ? eight.from + Math.ceil((now - .03 - eight.from) / S8) * S8 : 0, t0 = eight ? Math.max(now, grid) : onBeat(), on = (t) => (eight && t > .1 && Math.abs(t / S8 - Math.round(t / S8)) < .13 ? Math.round(t / S8) * S8 : t);
       FRIENDS[name][i]((n) => notes[n], (m, t, vol, bend, long) => { if (eight && bend) { const d = bend.at(-1)[1]; bend = [...bend.slice(0, -1), [bend.at(-1)[0], key(m + d) - m]]; } sing(name, m, t0 + on(t), vol * v * 1.15, bend, long); }); chimed = { name, i, t: t0 };
     },
+    /** One of the floating sweets is hit, for the n-th time in a row (see bonks.js), and its sigh. */
+    bonk(kind, n) { bonk(ctx, sfx, kind, n, onBeat(.06), begun || eight ? TRIAD[chord()] : TRIAD.Dm, begun || eight ? chord() : ''); },
+    sigh() { squeak(ctx, sfx, ctx.currentTime, begun || eight ? TRIAD[chord()] : TRIAD.Dm); },
     silly(i, v = 1) { SILLY[i % SILLY.length](ctx.currentTime + .005, v); },
     // Little pitter-patter: soft wooden taps, left and right foot differ
     step(surface = 'grass', run = 1, tune = '') {
@@ -298,6 +302,8 @@ export function makeAudio() {
     get layers() { return [...layers].map(({ i, into, first, beat }) => beat !== undefined ? { i, into, beat, off: 0 } : ({ i, into, beat: (first - begun) / E / 2, off: Math.abs(((first - begun) / E) - Math.round((first - begun) / E)) })); },
     /** Seconds until something should land to be in time: a hair before the first eighth that is at least `min` away. */
     hop(min) { if (!(begun || eight) || muted || ctx.state !== 'running') return E; const t = ctx.currentTime, T = time(), k = Math.ceil(stride(t + min + .03)); return T.from + (k + (k % 2 ? T.late : 0)) * T.e - .03 - t; },
+    /** For tests: the last bonk. */
+    get bonked() { return said; },
     /** For tests: the last note of a slime ball. */
     get hopped() { return hopped; },
     /** For tests: the last song of a jelly friend, and the last crazy goodbye of the pole's friend. */

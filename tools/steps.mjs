@@ -32,6 +32,14 @@ const pals = await p.evaluate(async () => {
   } a.play = play; return out;
 });
 for (const [f, o] of Object.entries(pals)) check(`${f}: three jelly friends sing when he jumps and walks on them`, o.n === 3 && o[0] && o[1] && o[2] && o.walked && Math.max(...o.peaks) < .85, JSON.stringify(o));
+// Jumps on the run, single and double: no note for the foot that lands, the next step sings again and the tune goes on from where it was
+const hops = await p.evaluate(async () => {
+  const g = __g, G = g.controls, a = g.audio, play = a.play, W = g.worlds.studio, wait = (ms) => new Promise((r) => setTimeout(r, ms)), out = []; let x = 1, press = false; G.read = () => { G.x = x; G.y = 0; G.jump = press; return G; };
+  for (let i = 0; i < 9; i++) { let last = null, first = null, prints = 0; g.pos.set(2, 0, 4.4); g.vel.set(0, 0, 0); x = 1; let down = 0; a.play = (n, ...q) => { play(n, ...q); if (n === 'step') { if (!down) last = a.sung.at; else first ??= [performance.now() - down, a.sung.at]; } };
+    await wait(520 + i * 37); press = true; await wait(60); press = false; if (i % 3 === 2) { await wait(330); press = true; await wait(60); press = false; } await wait(80); while (!g.state().grounded) await new Promise(requestAnimationFrame); down = performance.now(); await wait(640); x = 0; out.push([first && Math.round(first[0]), last, first?.[1]]); await wait(120); }
+  a.play = play; G.read = () => { G.x = G.y = 0; G.jump = false; return G; }; return out;
+});
+check('a landing is no step, the first step after it is', hops.every(([ms]) => ms > 130 && ms < 480), JSON.stringify(hops));
 // Levels: up the steps and down over the edges. The tune takes a breath where he is in the air, and stays on the beat
 const hills = await p.evaluate(async () => {
   const g = __g, G = g.controls, a = g.audio, play = a.play, out = {}, wait = (ms) => new Promise((r) => setTimeout(r, ms)); let x = 0; G.read = () => { G.x = x; G.y = 0; G.jump = false; return G; };
