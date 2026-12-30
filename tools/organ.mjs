@@ -4,7 +4,7 @@ import puppeteer from 'puppeteer-core';
 let bad = 0; const check = (n, ok, x = '') => { console.log(ok ? 'ok  ' : 'FAIL', n, x); if (!ok) bad++; };
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage();
 p.on('pageerror', (e) => check('page error', false, e.message)); p.on('console', (m) => m.type() === 'error' && check('console', false, m.text().slice(0, 300))); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
-await p.goto((process.argv[2] || 'http://localhost:5199/') + '?debug'); await p.waitForFunction('window.__g && !__g.loading', { timeout: 40000 }); await p.tap('#snd'); await p.waitForFunction('__g.audio.ready && __g.audio.beats > 1', { timeout: 20000 });
+await p.goto((process.argv[2] || 'http://localhost:5199/') + '?debug#playground'); await p.waitForFunction('window.__g && !__g.loading', { timeout: 40000 }); await p.tap('#snd'); await p.waitForFunction('__g.audio.ready && __g.audio.beats > 1', { timeout: 20000 });
 await p.evaluate(async () => {
   const g = __g, G = g.controls, a = g.audio, W = g.worlds.studio, real = 'stabbed' in a, play = a.play; window.W = W; window.O = W.organ; window.K = { x: 0, y: 0, jump: false }; G.read = () => { G.x = K.x; G.y = K.y; G.jump = K.jump; K.jump = false; return G; };
   let last = null, i = 0; if (!real) Object.defineProperty(a, 'stabbed', { get: () => last }); // stands in until the sound is there

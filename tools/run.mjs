@@ -1,6 +1,6 @@
 // Sofie's own run: planted boots, a heavy head that falls back when she sets off and forward when she brakes, never a jerk; the others run as before. node tools/run.mjs [url]
 import puppeteer from 'puppeteer-core';
-const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'] }), url = (process.argv[2] || 'http://localhost:5199/') + '?debug', bad = [], check = (n, ok, x = '') => { console.log(ok ? 'ok  ' : 'FAIL', n, x); if (!ok) bad.push(n); };
+const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'] }), url = (process.argv[2] || 'http://localhost:5199/') + '?debug#playground', bad = [], check = (n, ok, x = '') => { console.log(ok ? 'ok  ' : 'FAIL', n, x); if (!ok) bad.push(n); };
 const open = async (id) => {
   const c = await b.createBrowserContext(), p = await c.newPage(); p.on('pageerror', (e) => check('page error', false, e.message)); await p.setViewport({ width: 390, height: 844 }); await p.goto(url); await p.evaluate((id) => { localStorage.setItem('goblin-first', 'flora'); localStorage.setItem('goblin-figure', id); }, id); await p.reload(); await p.waitForFunction('window.__g', { timeout: 40000 });
   await p.evaluate(() => {

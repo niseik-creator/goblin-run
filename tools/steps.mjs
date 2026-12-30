@@ -2,7 +2,7 @@
 import puppeteer from 'puppeteer-core';
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage(); const bad = [], check = (n, ok, x = '') => { console.log(ok ? 'ok  ' : 'FAIL', n, x); if (!ok) bad.push(n); };
 p.on('pageerror', (e) => check('page error', false, e.message)); p.on('console', (m) => /error|warn/.test(m.type()) && console.log(m.type(), m.text())); await p.setViewport({ width: 320, height: 640, isMobile: true, hasTouch: true });
-await p.goto((process.argv[2] || 'http://localhost:5199/') + '?debug'); await p.waitForFunction('window.__g'); await p.tap('#snd'); await p.waitForFunction('__g.audio.ready && __g.audio.beats > 2', { timeout: 20000 });
+await p.goto((process.argv[2] || 'http://localhost:5199/') + '?debug#playground'); await p.waitForFunction('window.__g'); await p.tap('#snd'); await p.waitForFunction('__g.audio.ready && __g.audio.beats > 2', { timeout: 20000 });
 // A real walk with the stick: from the grey floor over all four, round and round
 const walk = await p.evaluate(async () => {
   const g = __g, G = g.controls, a = g.audio, play = a.play, log = []; let goal = [0, 0]; g.pos.set(8, 0, 6); G.read = () => { const x = goal[0] - g.pos.x, z = goal[1] - g.pos.z, l = Math.hypot(x, z) || 1; G.x = x / l; G.y = -z / l; G.jump = false; return G; };

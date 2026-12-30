@@ -4,7 +4,7 @@ import puppeteer from 'puppeteer-core'; import { BASS, BPM } from '../src/beat80
 let bad = 0; const check = (n, ok, x = '') => { console.log(ok ? 'ok  ' : 'FAIL', n, x); if (!ok) bad++; };
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage(); p.on('pageerror', (e) => check('page error', false, e.message));
 await p.evaluateOnNewDocument(() => { window.starts = []; const st = AudioBufferSourceNode.prototype.start, co = AudioNode.prototype.connect; AudioBufferSourceNode.prototype.start = function (w = 0, ...q) { starts.push({ n: this, w }); return st.call(this, w, ...q); }; AudioNode.prototype.connect = function (to, ...q) { this.to = to; return co.call(this, to, ...q); }; });
-await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); await p.goto((process.argv[2] || 'http://localhost:5199/') + '?debug'); await p.waitForFunction('window.__g', { timeout: 40000 });
+await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); await p.goto((process.argv[2] || 'http://localhost:5199/') + '?debug#playground'); await p.waitForFunction('window.__g', { timeout: 40000 });
 await p.tap('#snd'); await p.waitForFunction('__g.audio.ready && __g.audio.beats > 1', { timeout: 20000 });
 const r = await p.evaluate(async (S, BARS) => {
   const a = __g.audio, wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = { balls: [], berries: [] }; __g.controls.read = () => ({ x: 0, y: 0, jump: false });

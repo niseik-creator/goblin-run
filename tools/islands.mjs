@@ -2,7 +2,7 @@
 // old way), crystals and the portal. Balance at the edges with every figure. Exits with 0 when all is well. node tools/islands.mjs [url] [outdir]
 import puppeteer from 'puppeteer-core';
 const bad = [], out = process.argv[3], check = (n, ok, x = '') => { console.log(ok ? 'ok  ' : 'FAIL', n, x); if (!ok) bad.push(n); }, b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'] });
-const url = (process.argv[2] || 'http://localhost:5199/') + '?debug';
+const url = (process.argv[2] || 'http://localhost:5199/') + '?debug#playground';
 const open = async (who) => { const c = await b.createBrowserContext(), p = await c.newPage(); p.on('pageerror', (e) => check('page error', false, e.message)); p.on('console', (m) => /error|warn/.test(m.type()) && console.log(m.type(), m.text().slice(0, 300))); await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true }); await p.evaluateOnNewDocument((f) => { localStorage.setItem('goblin-figure', f); localStorage.setItem('goblin-first', 'flora'); }, who); await p.goto(url); await p.waitForFunction('window.__g', { timeout: 20000 }); await p.evaluate(async () => { __g.setMode('course'); while (__g.loading || __g.state().mode !== 'course') await new Promise((r) => setTimeout(r, 50)); }); return p; };
 /** A player: walks to places given as [x, z, jump at this distance], and notes what is heard and seen. */
 const player = () => {

@@ -1,6 +1,6 @@
 // Becoming another figure: runs into each of them with the joystick. node tools/pick.mjs [url] [outdir for screenshots]
 import puppeteer from 'puppeteer-core';
-const url = (process.argv[2] || 'http://localhost:5199/') + '?debug', out = process.argv[3], bad = [], check = (n, ok, x = '') => { console.log(ok ? 'ok  ' : 'FAIL', n, x); if (!ok) bad.push(n); };
+const url = (process.argv[2] || 'http://localhost:5199/') + '?debug#playground', out = process.argv[3], bad = [], check = (n, ok, x = '') => { console.log(ok ? 'ok  ' : 'FAIL', n, x); if (!ok) bad.push(n); };
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist'] }), p = await b.newPage();
 p.on('pageerror', (e) => check('page error', false, e.message)); p.on('requestfailed', (r) => check('request', false, r.url()));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), snap = (n) => out && p.screenshot({ path: `${out}/pick_${n}.png` }), view = (width, height) => p.setViewport({ width, height, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
@@ -19,8 +19,8 @@ for (let i = 0; i < 2; i++) {
   await steer(x, z, () => false, 700); await wait(200); const d = await st(); check('no swap straight back, and he does not walk through', d.id === want && d.near > .8, d.near.toFixed(2)); if (!i) { await wait(900); await snap('after'); }
 }
 await p.tap('#tex'); await wait(200); check('only his own clothes change', await p.evaluate(() => { const o = __g.goblin.outfit; return __g.cast.spots.every((s) => s.g.outfit !== o); }));
-const me = (await st()).id; await p.tap('#m-course'); await wait(600); check('loading screen shows him', await p.evaluate((id) => getComputedStyle(document.querySelector('.hero s'), '::before').backgroundImage.includes(id), me), me); await snap('load');
+const me = (await st()).id; await p.touchscreen.tap(200, 90).then(() => p.evaluate(() => { __g.go('course'); })); await wait(600); check('loading screen shows him', await p.evaluate((id) => getComputedStyle(document.querySelector('.hero s'), '::before').backgroundImage.includes(id), me), me); await snap('load');
 await p.waitForFunction('!__g.loading && __g.state().mode === "course"'); await wait(1000); check('only he is on the course', await p.evaluate((id) => __g.goblin.figure.id === id && !__g.scene.getObjectById(__g.cast.group.id), me)); await snap('course');
-await p.tap('#m-studio'); await wait(600); check('back in the studio', (await st()).there.filter(Boolean).length === 2); await p.reload(); await p.waitForFunction('window.__g'); await wait(4500); const e = await st(); check('remembered', e.id === me && !e.there.includes(me) && !/Løb ind/.test(e.toast), `${e.id} ${e.there}`); await snap('again');
+await p.evaluate(() => { __g.go('studio'); }); await wait(600); check('back in the studio', (await st()).there.filter(Boolean).length === 2); await p.reload(); await p.waitForFunction('window.__g'); await wait(4500); const e = await st(); check('remembered', e.id === me && !e.there.includes(me) && !/Løb ind/.test(e.toast), `${e.id} ${e.there}`); await snap('again');
 await Promise.race([b.close(), new Promise((r) => setTimeout(r, 3000))]); // the browser does not always report that it has closed
 console.log(bad.length ? `FAILED: ${bad.join(', ')}` : 'alt ok'); process.exit(bad.length ? 1 : 0);

@@ -6,7 +6,7 @@ const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.
 for (const [name, width, height] of [['upright', 390, 844], ['on its side', 844, 390]]) {
   const p = await b.newPage(); p.on('pageerror', (e) => check('page error', false, e.message)); await p.setViewport({ width, height, isMobile: true, hasTouch: true });
   await p.evaluateOnNewDocument(() => { window.frames = []; const raf = requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => raf((t) => { const a = performance.now(); f(t); frames.push([a, performance.now() - a]); }); });
-  await p.goto((process.argv[2] || 'http://localhost:5199/') + '?debug'); await p.waitForFunction('window.__g && !__g.loading && __g.cast.spots.every((s) => s.g)', { timeout: 40000 }); await wait(1200);
+  await p.goto((process.argv[2] || 'http://localhost:5199/') + '?debug#playground'); await p.waitForFunction('window.__g && !__g.loading && __g.cast.spots.every((s) => s.g)', { timeout: 40000 }); await wait(1200);
   await p.evaluate(() => {
     const g = __g, G = g.controls, W = g.worlds.studio, P = W.pole, B = P.button; window.K = { x: 0, y: 0, jump: false }; G.read = () => { G.x = K.x; G.y = K.y; G.jump = K.jump; K.jump = false; return G; }; window.W = W;
     window.wait = (ms) => new Promise((r) => setTimeout(r, ms)); window.until = async (f, ms = 8000) => { const t = performance.now(); while (!f()) { if (performance.now() - t > ms) return false; await new Promise(requestAnimationFrame); } return true; };

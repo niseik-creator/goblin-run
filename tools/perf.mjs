@@ -2,8 +2,8 @@
 import puppeteer from 'puppeteer-core';
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist'] });
 const p = await b.newPage(); p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => /error|warn/.test(m.type()) && !/404/.test(m.text()) && console.log(m.text().slice(0, 600)));
-await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await p.goto((process.argv[2] || 'http://localhost:5199/') + '?debug'); await p.waitForFunction('window.__g');
-const t0 = Date.now(); await p.tap('#m-course'); await p.waitForFunction('!__g.loading && __g.state().mode === "course"'); console.log('load', Date.now() - t0, 'ms');
+await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await p.goto((process.argv[2] || 'http://localhost:5199/') + '?debug#playground'); await p.waitForFunction('window.__g');
+const t0 = Date.now(); await p.touchscreen.tap(200, 90).then(() => p.evaluate(() => { __g.go('course'); })); await p.waitForFunction('!__g.loading && __g.state().mode === "course"'); console.log('load', Date.now() - t0, 'ms');
 await p.evaluate(() => {
   const g = __g, gl = g.renderer.getContext(), px = new Uint8Array(4); g.stop(); g.controls.read = () => Object.assign(g.controls, { x: 0, y: 0, jump: false });
   const med = (a) => a.sort((x, y) => x - y)[a.length >> 1];

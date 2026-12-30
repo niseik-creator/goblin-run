@@ -2,8 +2,9 @@
 
 Et lille mobilspil i three.js. Figuren, løbecyklussen (40 frames ved 60 fps) og banen er 100 % kode, uden eksterne modeller.
 
-- **Original**: den grå platform fra referencevideoen
-- **Bane**: svævende øer med krystaller, hoppesvamp, flåde, roterende bom og portal
+- **Borgpladsen**: her starter man. Knapperne ved podiet ruller hjulene på tårnet og vælger, hvor portalen fører hen (`src/arena.js`, `src/castle.js`, `src/reels.js`, `src/yard.js`)
+- **Playground**: den grå platform fra referencevideoen (direkte: `#playground`)
+- **Baneverden** (direkte: `#bane`): svævende øer med krystaller, hoppesvamp, flåde, roterende bom og portal
 - **Tekstur**: slår teksturer på figuren til og fra
 
 Musikken er en original melodi, renderet af `tools/music.py` med samples fra FluidR3 GM (Frank Wen, via [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts), CC BY 3.0). Spillelydene laves i `src/audio.js`.

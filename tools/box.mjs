@@ -1,7 +1,7 @@
 // The grey box in the studio: walls stop him, he can jump up on it, and he loses his balance at its edges. node tools/box.mjs [url] [picture]
 import puppeteer from 'puppeteer-core';
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist'] }), p = await b.newPage(); let bad = 0; p.on('pageerror', (e) => { bad++; console.log('ERR', e.message); });
-await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true }); await p.goto((process.argv[2] || 'http://localhost:5199/') + '?debug'); await p.waitForFunction('window.__g'); await new Promise((r) => setTimeout(r, 1500)); if (process.argv[3]) await p.screenshot({ path: process.argv[3] + '0.png' });
+await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true }); await p.goto((process.argv[2] || 'http://localhost:5199/') + '?debug#playground'); await p.waitForFunction('window.__g'); await new Promise((r) => setTimeout(r, 1500)); if (process.argv[3]) await p.screenshot({ path: process.argv[3] + '0.png' });
 const o = await p.evaluate(() => {
   const g = __g, G = g.controls, B = g.worlds.studio.solids[1]; g.stop(); let y = 0, jump = false; G.read = () => { G.x = 0; G.y = y; G.jump = jump; jump = false; return G; };
   g.pos.set(B.x, 0, B.z + 3.6); g.vel.set(0, 0, 0); g.heading = Math.PI; y = 1; for (let i = 0; i < 150; i++) g.tick(1); const stopped = +(g.pos.z - B.z).toFixed(2), low = g.pos.y;

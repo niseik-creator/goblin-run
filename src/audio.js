@@ -354,6 +354,15 @@ export function makeAudio() {
     glint() { const t = ctx.currentTime; [93, 98, 105].forEach((m, i) => note({ t: t + i * .05, f0: hz(key(m)), dur: .5, vol: .06, type: 'sine', bright: 12000 })); },
     // A small, surprised "whoa"
     wobble() { const t = ctx.currentTime; note({ t, f0: 520, f1: 390, dur: .16, hold: .05, vol: .07, type: 'triangle', bright: 1800, attack: .02 }); note({ t: t + .17, f0: 390, f1: 560, dur: .2, hold: .06, vol: .07, type: 'triangle', bright: 1800, attack: .02 }); },
+    /** One face of a reel passes the pawl: a dry little click of wood. Each reel has a pitch of its own, and slower ones click a bit deeper and clearer. */
+    tick(reel = 0, speed = 8) { const k = Math.min(1, speed / 14), f = [760, 850, 950, 1070][reel] * (.86 + .14 * k) * (foot++ % 2 ? 1.05 : 1); note({ f0: f, f1: f * .62, dur: .026, vol: .055 + .035 * (1 - k), type: 'triangle', bright: 2600, attack: .001, pan: (reel - 1.5) * .15 }); },
+    /** A reel falls into place: wood with a little iron. After the last one two friendly notes. */
+    clunk(last = false) {
+      const t = ctx.currentTime; note({ t, f0: 210, f1: 92, dur: .11, vol: .26, type: 'triangle', bright: 950 }); note({ t, f0: 610, f1: 560, dur: .06, vol: .045, type: 'sine', bright: 4000 }); note({ t: t + .055, f0: 165, f1: 90, dur: .07, vol: .09, type: 'triangle', bright: 800 });
+      if (last) [81, 86].forEach((m, i) => { note({ t: t + .10 + i * .11, f0: hz(key(m)), dur: .5, hold: .02, vol: .085, type: 'sine', bright: 9000 }); note({ t: t + .10 + i * .11, f0: hz(key(m) - 12), dur: .22, vol: .06, type: 'triangle', bright: 1800 }); });
+    },
+    /** The plate in the floor gives: soft stone, and a small lift as it takes hold. */
+    plate() { const t = ctx.currentTime; note({ t, f0: 150, f1: 62, dur: .16, vol: .30, type: 'triangle', bright: 700 }); note({ t: t + .07, f0: 330, f1: 300, dur: .06, vol: .07, type: 'triangle', bright: 1300 }); },
     click() { note({ f0: 700, f1: 980, dur: .07, vol: .09 }); },
     sparkle() { const t = ctx.currentTime; [81, 86, 90, 93].forEach((m, i) => note({ t: t + i * .055, f0: hz(key(m)), dur: .16, vol: .08, bright: 5200 })); },
   };

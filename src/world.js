@@ -12,6 +12,7 @@ import { poleAura } from './aura.js';
 import { makeCurrent } from './current.js';
 import { makeOrgan } from './organ.js';
 import { makeIsle } from './isle.js';
+import { makeReturnGate } from './castle.js';
 import { islands } from './islands.js';
 
 /** Colour of the haze at the horizon. */
@@ -34,8 +35,14 @@ function wobble(list, dt, t) {
   }
 }
 
+/** The portal back to the castle square: where one goes through, and what stands beside the opening. */
+function wayHome(parent, x, y, z, yaw, k) {
+  let gate2; K.aside(() => { gate2 = makeReturnGate(); }); gate2.group.position.set(x, y, z); gate2.group.rotation.y = yaw; gate2.group.scale.setScalar(k); parent.add(gate2.group); const c = Math.cos(yaw), n = Math.sin(yaw), wall = (u, v, o) => ({ x: x + (u * c + v * n) * k, z: z + (v * c - u * n) * k, y0: y - 1, y1: y + 4 * k, ...o });
+  return { gate2, exit: { x, y, z, yaw, wide: gate2.width * k }, posts: [wall(-1.42, -.3, { r: .58 * k }), wall(1.42, -.3, { r: .58 * k }), wall(0, -.72 * k, { hx: 1.4 * k, hz: .05, yaw, r: .06 })] };
+}
+
 /** The bare grey slab from the recording. */
-export function makeStudio() {
+export function makeStudio(film) {
   const g = new THREE.Group(), s = new THREE.Mesh(new THREE.BoxGeometry(24, .4, 24), std(0xffffff));
   s.position.y = -.2; s.receiveShadow = true; g.add(s);
   const solids = [{ x: 0, z: 0, top: 0, hx: 12, hz: 12, yaw: 0, h: .4, snd: 'stone' }];
@@ -67,11 +74,12 @@ export function makeStudio() {
   });
   for (const q of solids) q.tune ||= 'grey';
   const bound = [-11.6, 12 + 2 * W - .4, -11.6, 11.6], middle = (name) => { const i = FLOORS.findIndex((f) => f.tune === name); return [12 + W * (i % 2 + .5), D * (Math.floor(i / 2) - .5)]; };
-  let berries, balls, floaters; K.aside(() => { floaters = makeFloaters(g); berries = makeBerries(g, middle); balls = makeBalls(g, solids, bound, middle, null, pole); });
+  let berries, balls, floaters; K.aside(() => { floaters = makeFloaters(g); berries = makeBerries(g, middle, null, film); balls = makeBalls(g, solids, bound, middle, null, pole); });
   const organ = makeOrgan(g, solids, -6.3, 6.3, pole); // an orchestra to hop on: it comes and goes with the board before the pole
   let party, isle; const aloft = []; /* ground up in the air: only the player can land on it, from above */ K.aside(() => { isle = makeIsle(g, -3.7, 6.0, 5.5); party = makeParty(g, solids, jellies, friend, pole, berries.film, organ, isle, aloft); }); // the board comes up before the pole with the second jump
+  const { gate2, exit, posts } = wayHome(g, -1.5, 0, -10.3, 0, .9);
   const aura = poleAura(pole), current = makeCurrent(g, pole, pole.rock.top); // its magic while it plays, and its bass round the rock
-  return { group: g, slab: s.material, pole, party, aura, current, organ, isle, aloft, solids, jellies, berries, balls, floaters, bound, spawn: new THREE.Vector3(0, 0, 0), prepare(camera, share) { pole.thin(share); party.thin(share); aura.thin(share); }, update(dt, t) { K.U.time.value = t; wobble(jellies, dt, t); } };
+  return { group: g, gate2, exit, blocks: posts, slab: s.material, pole, party, aura, current, organ, isle, aloft, solids, jellies, berries, balls, floaters, bound, spawn: new THREE.Vector3(0, 0, 0), prepare(camera, share) { pole.thin(share); party.thin(share); aura.thin(share); }, update(dt, t) { K.U.time.value = t; wobble(jellies, dt, t); } };
 }
 
 /** Obstacle course through a candy valley. All islands double as colliders.
@@ -264,8 +272,9 @@ export function* makeCourse(film) {
     }; next();
   };
   let balls, berries; K.aside(() => { balls = makeBalls(group, solids, [-90, 90, -110, 50], null, places.balls); berries = makeBerries(group, null, places.berries, film); });
+  const { gate2, exit, posts } = wayHome(group, -2.2, -.02, 13.6, .75, .72); blocks.push(...posts);
   const world = {
-    balls, berries,
+    balls, berries, gate2, exit,
     /** Before each picture: which things may dissolve in front of him, and what can be left out. */
     prepare(camera, share) {
       const f = K.U.focus.value, reach = line.origin.copy(camera.position).distanceTo(f); line.direction.copy(f).sub(camera.position).normalize();

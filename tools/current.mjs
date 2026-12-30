@@ -4,7 +4,7 @@ import puppeteer from 'puppeteer-core'; import { BASS, BPM } from '../src/beat80
 let bad = 0; const check = (n, ok, x = '') => { console.log(ok ? 'ok  ' : 'FAIL', n, x); if (!ok) bad++; }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage();
 p.on('pageerror', (e) => check('page error', false, e.message)); p.on('console', (m) => m.type() === 'error' && check('console', false, m.text().slice(0, 400))); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
-await p.goto((process.argv[2] || 'http://localhost:5199/') + '?debug'); await p.waitForFunction('window.__g && !__g.loading && __g.cast.spots.every((s) => s.g)', { timeout: 40000 }); await wait(1000);
+await p.goto((process.argv[2] || 'http://localhost:5199/') + '?debug#playground'); await p.waitForFunction('window.__g && !__g.loading && __g.cast.spots.every((s) => s.g)', { timeout: 40000 }); await wait(1000);
 await p.evaluate(() => {
   const g = __g, G = g.controls, W = g.worlds.studio, C = W.current; Object.assign(window, { W, C, H: g.halo, jump: false }); G.read = () => { G.x = G.y = 0; G.jump = jump; window.jump = false; return G; };
   window.wait = (ms) => new Promise((r) => setTimeout(r, ms)); window.until = async (f, ms = 4000) => { const t = performance.now(); while (!f()) { if (performance.now() - t > ms) return false; await new Promise(requestAnimationFrame); } return true; };

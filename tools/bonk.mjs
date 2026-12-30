@@ -1,7 +1,7 @@
 // The floating sweets: every figure reaches each of them with a plain jump and none by walking; one sound for each hit, in the chord, higher for every hit in a row; they drift clear of everything,
 // never sink below their height and come home; it works without sound, next to the beat of the totem pole and after a change of world. Exits with 0 when all is well. node tools/bonk.mjs [url] [flora|bolle|stilk]: one figure only, so that they can run side by side
 import puppeteer from 'puppeteer-core';
-const url = (process.argv[2] || 'http://localhost:5199/') + '?debug', wait = (ms) => new Promise((r) => setTimeout(r, ms)); let bad = 0, who = ''; const check = (n, ok, x = '') => { console.log(ok ? 'ok  ' : 'FAIL', who, n, x); if (!ok) bad++; };
+const url = (process.argv[2] || 'http://localhost:5199/') + '?debug#playground', wait = (ms) => new Promise((r) => setTimeout(r, ms)); let bad = 0, who = ''; const check = (n, ok, x = '') => { console.log(ok ? 'ok  ' : 'FAIL', who, n, x); if (!ok) bad++; };
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'] });
 const TRIAD = { Dm: [2, 5, 9], C: [0, 4, 7], F: [5, 9, 0], Am: [9, 0, 4], Bb: [10, 2, 5], G: [7, 11, 2] };
 for (who of process.argv[3] ? [process.argv[3]] : ['flora', 'bolle', 'stilk']) {
