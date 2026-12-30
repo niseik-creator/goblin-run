@@ -19,21 +19,21 @@
 #start.out { opacity: 0; pointer-events: none; }
 #start::before { content: ""; position: absolute; left: 50%; top: 42%; width: 150vmin; height: 150vmin; margin: -75vmin; border-radius: 50%; background: radial-gradient(closest-side, rgba(214,178,240,.34), rgba(214,178,240,0)); pointer-events: none; }
 #start > * { position: relative; }
-#start img { width: min(80vw, 43vh, 440px); height: auto; aspect-ratio: 820/945; filter: drop-shadow(0 16px 20px rgba(28,18,34,.42)); opacity: 0; animation: float 3.6s .6s infinite ease-in-out alternate; -webkit-user-drag: none; }
-#start img.in { opacity: 1; animation: pop .6s cubic-bezier(.3,1.5,.5,1) both, float 3.6s .6s infinite ease-in-out alternate; }
+/* One slow, soft growth and nothing else. The shadow is part of the picture, so that the phone only has to scale a finished layer while the game is being built */
+#start img { width: min(87vw, 47vh, 480px); height: auto; aspect-ratio: 892/1028; margin: -8px 0 -14px; opacity: 0; transform: scale(.95); will-change: transform, opacity; transition: opacity .9s ease-out; -webkit-user-drag: none; }
+#start img.in { opacity: 1; animation: grow 9s cubic-bezier(.2,.6,.35,1) forwards; }
 #start b { width: 132px; height: 6px; margin-top: 26px; border-radius: 3px; background: rgba(255,255,255,.14); overflow: hidden; }
 #start b::before { content: ""; display: block; width: 45%; height: 100%; border-radius: 3px; background: #cfc8c4; animation: run 1.3s infinite ease-in-out; }
 #start p { margin: 18px 0 0; font: 600 15px/1.3 ui-rounded, system-ui, sans-serif; color: #e6dfdb; }
-@keyframes pop { from { transform: scale(.6); opacity: 0; } }
-@keyframes float { from { transform: translateY(0) rotate(-.8deg); } to { transform: translateY(-9px) rotate(.8deg); } }
+@keyframes grow { from { transform: scale(.95); } to { transform: scale(1.04); } }
 @keyframes run { 0% { transform: translateX(-110%); } 100% { transform: translateX(235%); } }
-@media (max-height: 480px) and (orientation: landscape) { #start { grid-auto-flow: column; align-items: center; column-gap: 48px; } #start img { width: 66vh; } #start b { margin: 0; } }
-@media (prefers-reduced-motion: reduce) { #start img, #start img.in { animation: none; } }
+@media (max-height: 480px) and (orientation: landscape) { #start { grid-auto-flow: column; align-items: center; column-gap: 48px; } #start img { width: 70vh; margin: 0; } #start b { margin: 0; } }
+@media (prefers-reduced-motion: reduce) { #start img, #start img.in { animation: none; transform: none; } }
 </style>
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
-<div id="start" role="status" aria-label="World of Sofie, gør klar"><img src="/src/assets/logo.webp" alt="World of Sofie" width="820" height="945" draggable="false" onload="this.classList.add('in'); window.logoAt = performance.now()"><b></b></div>
+<div id="start" role="status" aria-label="World of Sofie, gør klar"><img src="/src/assets/logo.webp" alt="World of Sofie" width="892" height="1028" draggable="false" onload="this.classList.add('in'); window.logoAt = performance.now()"><b></b></div>
 <script>addEventListener('error', (e) => { const s = document.getElementById('start'); if (s && !s.classList.contains('out') && (e.target.tagName === 'SCRIPT' || e.error) && !s.querySelector('p')) { const p = document.createElement('p'); p.textContent = 'Noget gik galt. Prøv at genindlæse siden.'; s.append(p); } }, true);</script>
 <canvas id="game" aria-label="World of Sofie spilvisning"></canvas>
 <div id="ui">

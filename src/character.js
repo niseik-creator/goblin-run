@@ -298,13 +298,13 @@ const FALL = {
   ...RISE, hipPitch: 2, pitch: 3, headPitch: -12, hat: -13, earUp: 62, earTip: -10, ...both(4, 122, 10, 0), wrist: 0,
   rx: .19, rz: .02, rp: 4, rl: .04, lx: .19, lz: -.02, lp: -4, ll: .02, toe: 8,
 };
-/** Sofie's jumps, after her video: down with the arms stretched back, up long and thin, hands by her ears at the top. `back`: thrown over backwards in the second jump. */
+/** Sofie's jumps, after her video: down with the arms stretched back, up long and thin, arms out to the sides, clear of all that hair. `back`: thrown over backwards in the second jump, arms up high; they get there round the side (outwards past 90 degrees), never in front of the face. */
 const HOPS = { skip: {
-  squat: { ...SQUAT, bob: -.17, hipPitch: 8, pitch: 24, headPitch: -26, hat: -4, earUp: 46, ...both(-74, 14, 8, 0), fist: 0 },
-  rise: { ...RISE, bob: .06, hipPitch: 1, pitch: -2, headPitch: -18, hat: -8, ...both(96, 34, 74, -6), wrist: 0, rx: .15, lx: .15, rz: -.05, rp: -46, rl: 0, lz: -.08, lp: -50, ll: .02 },
-  top: { ...RISE, bob: .02, hipPitch: 5, pitch: 8, headPitch: 0, hat: 2, earUp: 56, earTip: 6, ...both(172, 34, 26, 4), wrist: 0, rx: .15, lx: .15, rz: -.14, rp: -34, rl: .15, lz: -.18, lp: -38, ll: .17 },
-  fall: { ...RISE, bob: .03, hipPitch: 1, pitch: 4, headPitch: -4, hat: 8, earUp: 70, earTip: -8, ...both(174, 34, 18, 4), wrist: 0, rx: .16, lx: .16, rz: .02, rp: -14, rl: 0, lz: -.03, lp: -20, ll: .02, toe: 3 },
-  back: { ...RISE, bob: .02, hipPitch: -9, pitch: -9, headPitch: -46, hat: -6, earUp: 62, earTip: 10, earFwd: -4, ...both(150, 30, 62, 10), wrist: 0, rx: .15, lx: .15, rz: -.27, rp: -62, rl: .17, lz: -.31, lp: -68, ll: .19 },
+  squat: { ...SQUAT, bob: -.17, hipPitch: 8, pitch: 24, headPitch: -26, hat: -4, earUp: 46, ...both(44, 34, 40, -8), fist: 0 },
+  rise: { ...RISE, bob: .06, hipPitch: 1, pitch: -2, headPitch: -18, hat: -8, ...both(46, 62, 36, 6), wrist: 0, rx: .15, lx: .15, rz: -.05, rp: -46, rl: 0, lz: -.08, lp: -50, ll: .02 },
+  top: { ...RISE, bob: .02, hipPitch: 5, pitch: 8, headPitch: 0, hat: 2, earUp: 56, earTip: 6, ...both(42, 76, 32, 10), wrist: 0, rx: .15, lx: .15, rz: -.14, rp: -34, rl: .15, lz: -.18, lp: -38, ll: .17 },
+  fall: { ...RISE, bob: .03, hipPitch: 1, pitch: 4, headPitch: -4, hat: 8, earUp: 70, earTip: -8, ...both(34, 84, 32, 12), wrist: 0, rx: .16, lx: .16, rz: .02, rp: -14, rl: 0, lz: -.03, lp: -20, ll: .02, toe: 3 },
+  back: { ...RISE, bob: .02, hipPitch: -9, pitch: -9, headPitch: -46, hat: -6, earUp: 62, earTip: 10, earFwd: -4, ...both(-64, 134, -44, -4), wrist: 0, twist: -90, rx: .15, lx: .15, rz: -.27, rp: -62, rl: .17, lz: -.31, lp: -68, ll: .19 },
 } };
 /** Off from a run: the free leg reaches ahead and is the one she lands on, the other trails. [front foot forwards, height, pitch, the same for the back foot] going up, and coming down. */
 const OFFRUN = [[.30, .20, 24, -.33, .15, -74], [.25, .02, 16, -.34, .20, -78]];
@@ -642,6 +642,7 @@ export class Goblin extends THREE.Group {
       if (up) P.v += (150 * (far - P.x) - 15 * P.v) * h; else P.v -= P.x > 0 || P.v > 0 ? 20 * h : 0; P.x += P.v * h; if (P.x < 0) { P.x = 0; if (P.v < -.25) P.w += -P.v * 5; P.v = P.v < -.6 ? -.32 * P.v : 0; } if (!up && P.x < .001 && P.v <= 0) P.x = P.v = 0;
       P.w += (-420 * P.s - 17 * P.w) * h; P.s += P.w * h;
     }
+    if (up && !this.sprung) { const a = this.arms01, w = 190 * a * (1 - a); p.aRs += w; p.aLs += w; } // stepped off an edge: the arms come out in front of the hair, not through it
     const k = 1 - this.air, x = Math.min(1.15, S.x) * k, l = Math.min(1.15, S.late) * k; p.bob -= .15 * x; p.hipPitch += 5 * x; p.pitch += 13 * x; p.headPitch += 24 * l - 4 * x; p.hat -= 8 * l; for (const a of ['aRs', 'aLs']) p[a] += 16 * x; for (const a of ['aRe', 'aLe']) p[a] += 34 * x;
     if (this.pom) { const H = this.pom.home, l = Math.hypot(...H), q = 1 + P.x / l; this.pom.position.set(H[0], H[1] * q, H[2] * q); const s = clamp(P.s, -.25, .32); this.pom.scale.set(1 + .45 * s, 1 - s, 1 + .45 * s); }
   }
