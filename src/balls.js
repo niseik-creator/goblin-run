@@ -6,7 +6,7 @@ import { ekko, skins, thin, LOOKS } from './ekko.js';
 import { BPM } from './audio.js';
 import { over, topAt } from './ground.js';
 
-const R = .36, E = 60 / BPM / 2, HIGH = .62, FADE = .84, END = .085, FAST = 5.6, RINGS = 14, GAP = -99, FAR = 26, LATE = 4; // the guests of the pole come after so many beats: one bar in which the new tune of the steps is alone
+const R = .36, E = 60 / BPM / 2, HIGH = .62, FADE = .84, END = .085, FAST = 5.6, RINGS = 14, GAP = -99, FAR = 26, LATE = 8; // the guests of the pole come after so many beats: two bars in which the new tune of the steps is alone
 /** Where they live: one on the grey slab, one on each floor. The place on a floor is seen from its middle. */
 const ANIMALS = [
   { kind: 'antenna', at: [1.5, -2.5] }, { kind: 'bear', floor: 'wood', at: [-2.6, 1.1] }, { kind: 'sprout', floor: 'meadow', at: [-.6, 1.3] },
@@ -51,7 +51,7 @@ export function makeBalls(parent, solids, [x0, x1, z0, z1], middle, places = nul
   function kick(b, dx, dz, a, wait, sound, first = false) { b.first = first; b.slow = 1; const l = Math.hypot(dx, dz) || 1; b.dx = dx / l; b.dz = dz / l; b.a = a; b.n = 0; b.cool = .28; b.t = 0; b.hard = .8 * a; b.base = b.y; ground(b, b.x, b.z, b.y + .1); b.tune = b.on?.tune || b.tune; ring(b); sound(b); hop(b, wait); }
 
   const settle = (b) => { [b.x, b.y, b.z] = b.home; b.base = b.y; b.a = b.h = b.cool = b.yaw = b.drop = 0; b.t = b.up = 9; b.off = -1; b.slow = 1; b.first = false; };
-  /** The guests: a bar after the pole has begun, on a beat, each pops up where there is room, and hops a little on the spot. When the pole is silent they are gone with a puff, wherever they lie. */
+  /** The guests: two bars after the pole has begun, on a beat, each pops up where there is room, and hops a little on the spot. When the pole is silent they are gone with a puff, wherever they lie. */
   function invite(dt, pos, posts, wait, sound, back) {
     const now = pole.on && pole.step !== null ? Math.floor((pole.step + .2) / 4) : -1, fresh = now !== beat; beat = now; let one = fresh;
     for (const b of guests) {
