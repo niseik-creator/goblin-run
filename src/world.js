@@ -9,6 +9,7 @@ import { makePole } from './pole.js';
 import { makeFloaters } from './floaters.js';
 import { makeParty } from './party.js';
 import { poleAura } from './aura.js';
+import { makeCurrent } from './current.js';
 import { makeOrgan } from './organ.js';
 import { makeIsle } from './isle.js';
 import { islands } from './islands.js';
@@ -69,8 +70,8 @@ export function makeStudio() {
   let berries, balls, floaters; K.aside(() => { floaters = makeFloaters(g); berries = makeBerries(g, middle); balls = makeBalls(g, solids, bound, middle, null, pole); });
   const organ = makeOrgan(g, solids, -6.3, 6.3, pole); // an orchestra to hop on: it comes and goes with the board before the pole
   let party, isle; const aloft = []; /* ground up in the air: only the player can land on it, from above */ K.aside(() => { isle = makeIsle(g, -3.7, 6.0, 5.5); party = makeParty(g, solids, jellies, friend, pole, berries.film, organ, isle, aloft); }); // the board comes up before the pole with the second jump
-  const aura = poleAura(pole); // its magic while it plays
-  return { group: g, slab: s.material, pole, party, aura, organ, isle, aloft, solids, jellies, berries, balls, floaters, bound, spawn: new THREE.Vector3(0, 0, 0), prepare(camera, share) { pole.thin(share); party.thin(share); aura.thin(share); }, update(dt, t) { K.U.time.value = t; wobble(jellies, dt, t); } };
+  const aura = poleAura(pole), current = makeCurrent(g, pole, pole.rock.top); // its magic while it plays, and its bass round the rock
+  return { group: g, slab: s.material, pole, party, aura, current, organ, isle, aloft, solids, jellies, berries, balls, floaters, bound, spawn: new THREE.Vector3(0, 0, 0), prepare(camera, share) { pole.thin(share); party.thin(share); aura.thin(share); }, update(dt, t) { K.U.time.value = t; wobble(jellies, dt, t); } };
 }
 
 /** Obstacle course through a candy valley. All islands double as colliders.

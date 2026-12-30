@@ -1,0 +1,32 @@
+// What one sees of the bass at the totem pole, and the ring of a jump there: a current for every note, as long as the note is, without sound as with it, and nothing in beat 1 or after the third jump. Exits with 0 when all is well.
+// node tools/current.mjs [url]
+import puppeteer from 'puppeteer-core'; import { BASS, BPM } from '../src/beat808.js';
+let bad = 0; const check = (n, ok, x = '') => { console.log(ok ? 'ok  ' : 'FAIL', n, x); if (!ok) bad++; }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage();
+p.on('pageerror', (e) => check('page error', false, e.message)); p.on('console', (m) => m.type() === 'error' && check('console', false, m.text().slice(0, 400))); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+await p.goto((process.argv[2] || 'http://localhost:5199/') + '?debug'); await p.waitForFunction('window.__g && !__g.loading && __g.cast.spots.every((s) => s.g)', { timeout: 40000 }); await wait(1000);
+await p.evaluate(() => {
+  const g = __g, G = g.controls, W = g.worlds.studio, C = W.current; Object.assign(window, { W, C, H: g.halo, jump: false }); G.read = () => { G.x = G.y = 0; G.jump = jump; window.jump = false; return G; };
+  window.wait = (ms) => new Promise((r) => setTimeout(r, ms)); window.until = async (f, ms = 4000) => { const t = performance.now(); while (!f()) { if (performance.now() - t > ms) return false; await new Promise(requestAnimationFrame); } return true; };
+  window.press = async () => { const P = W.pole, B = P.button, s = P.state; g.vel.set(0, 0, 0); g.pos.set(B.x, B.top + .02, B.z); await wait(500); jump = true; await until(() => P.state !== s); }; window.info = () => { const { programs, memory } = g.renderer.info; return [programs.length, memory.geometries, memory.textures]; };
+  window.log = null; const up = C.update; C.update = (dt, note, heard) => { up(dt, note, heard); if (log) log.push({ on: C.on, high: C.mesh.material.uniforms.note.value.map((q) => [q.x, q.z]), step: W.pole.step, m: C.now.m, n: C.now.n, age: C.now.age, half: C.now.half, heard, note: note && { ...note }, t: performance.now() }); };
+  window.rings = () => H.pool.filter((r) => r.group.visible).length;
+});
+const run = (f, ...a) => p.evaluate(f, ...a); let r;
+const listen = (ms) => run(async (ms) => { window.log = []; await wait(ms); const l = log; window.log = null; return l; }, ms);
+/** Every note seen, set against the bass as it is written. */
+const judge = (l, name) => {
+  const S = 60 / BPM / 4, seen = new Map(); for (const q of l) if (q.on) { const o = seen.get(q.n) || seen.set(q.n, { first: q, last: q, top: 0 }).get(q.n); o.last = q; o.top = Math.max(o.top, q.on); }
+  const all = [...seen].slice(1, -1), of = (n) => BASS[Math.floor(n / 7) % 8][n % 7]; check(`${name}: every note is seen, one after the other`, all.length > 8 && all.every(([n], i) => !i || n === all[i - 1][0] + 1), all.map(([n]) => n).join());
+  check(`${name}: it is there at once`, all.every(([, o]) => o.first.age < .045 && o.top > .85), Math.max(...all.map(([, o]) => o.first.age)).toFixed(3)); check(`${name}: as long as the note is, and then dark`, all.every(([n, o]) => { const long = of(n)[2] * S; return o.last.age > long - .03 && o.last.age < long + .14; }));
+  check(`${name}: dark in between`, l.filter((q) => q.on < .06).length > l.length * .3, (l.filter((q) => q.on < .06).length / l.length).toFixed(2)); check(`${name}: the right notes, high and low, in the colour of the half`, all.every(([n, { first: q }]) => q.m === of(n)[1] && q.half === (Math.floor(n / 7) % 8 > 3 ? 1 : 0) && q.high.some(([k, z]) => k > .5 && z === (of(n)[1] > 45 ? 1 : 0))));
+};
+r = await run(async () => { const g = __g, had = info(); g.vel.set(0, 0, 0); g.pos.set(-1, .1, 3); await wait(500); jump = true; await wait(250); const rest = rings(); await wait(900); await press(); const at = rings(); window.log = []; await wait(1800); const one = Math.max(...log.map((q) => q.on)); window.log = null; g.pos.set(-1, .1, 3); await wait(900);
+  jump = true; await until(() => rings(), 600); const a = rings(), big = H.pool.map((q) => q.group.visible ? q.u.big.value : -1); await wait(180); jump = true; await until(() => rings() > a, 600); const two = rings(), bigs = H.pool.filter((q) => q.group.visible).map((q) => q.u.big.value); await wait(1300); return { rest, at, one, a, big, two, bigs, after: rings(), had }; });
+check('no ring and no current while the pole is at rest', !r.rest); check('nothing of the current in beat 1', !r.one); check('a ring for the jump, a big one for the second, and then they are gone', r.a === 1 && Math.max(...r.big) === 0 && r.two === 2 && r.bigs.includes(1) && !r.after, JSON.stringify(r)); const had = r.had;
+await run(() => press()); await wait(700); let l = await listen(6500); check('without sound it runs by itself', l.every((q) => !q.heard && !q.note)); judge(l, 'muted');
+await p.tap('#snd'); await p.waitForFunction('__g.audio.ready && __g.audio.bass808', { timeout: 20000 }); await wait(700); l = await listen(6500); check('with sound it follows what is heard', l.filter((q) => q.note).length > l.length * .95 && l.every((q) => !q.note || q.n === q.note.n)); judge(l, 'sound');
+r = await run(async () => { const g = __g; await until(() => W.organ.ready, 6000); const O = W.organ; g.vel.set(0, 0, 0); g.pos.set(O.x, 2, O.z); await until(() => O.held); await until(() => !O.held); await wait(60); const up = rings(); g.pos.set(-1, .1, 3); g.vel.set(0, 0, 0); await wait(600); await press(); await wait(150); window.log = []; await wait(1200); const gone = Math.max(...log.map((q) => q.on)); window.log = null; g.pos.set(-1, .1, 3); await wait(700); jump = true; await wait(300); return { up, gone, seen: C.mesh.visible, ring: rings() }; });
+check('no ring among the ribbons of the orchestra', r.up === 0, JSON.stringify(r)); check('after the third jump there is neither current nor ring', !r.gone && !r.seen && !r.ring, JSON.stringify(r));
+r = await run((had) => info().map((v, i) => v - had[i]), had); check('nothing was built, loaded or compiled along the way', r.every((v) => v <= 0), r.join());
+console.log(bad ? `\n${bad} FAILED` : '\nall well'); await Promise.race([b.close(), wait(2000)]); process.exit(bad ? 1 : 0);

@@ -1,4 +1,4 @@
-// What comes up before the totem pole when the bass sets in, as a board to play on: a ground of grass, melting chocolate and knitting, five jelly friends and four berries from the musical floors, each in its own
+// What comes up before the totem pole when the bass sets in, as a board to play on: a ground of grass, melting chocolate and knitting, four jelly friends and four berries from the musical floors, each in its own
 // way on the beat. They sink again when the pole stops. At rest nothing of it is there: it cannot be seen, stepped on or touched.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -14,12 +14,11 @@ import { BPM } from './beat808.js';
 const { sin, cos, PI, exp, min, max, hypot, floor } = Math, STEPS = BPM / 15, FLAT = { x: 0, z: 0 };
 /** The slab of chocolate that sticks up at a slant: its middle, half its side, how it is turned, how far one side is lifted. */
 const SLAB = { x: -3.05, z: 4.65, half: .66, yaw: .5, rise: .25, mid: .27, thick: .17 };
-/** The board lies before the pole, where the camera looks. Two ways lead from friend to friend out to the orchestra in the middle of it: over the hill on the left, and over the slab and the knitting on the right.
+/** The board lies before the pole, where the camera looks. Two ways lead out to the orchestra in the middle of it: over the little hill and the friend on the left, and over the slab and the knitting on the right.
  * The friends: floor and number there, place, the way they look, when they come (in sixteenths after the ground) and how. */
 const FRIENDS = [
   { tune: 'choc', n: 0, x: SLAB.x, z: SLAB.z, yaw: -.35, at: 7, how: 'over' }, // on the slant, looking out over it all
   { tune: 'meadow', n: 1, x: -8.65, z: 5.45, yaw: .45, at: 9, how: 'peep' },
-  { tune: 'meadow', n: 0, x: -9.2, z: 2.9, yaw: .3, at: 3, how: 'spin' }, // king of the little hill
   { tune: 'choc', n: 2, x: -3.85, z: 7.4, yaw: -.55, at: 12, how: 'spin' }, // where the chocolate has run in under the knitting
   { tune: 'choc', n: 1, x: -4.6, z: 2.7, yaw: .15, at: 5, how: 'over' },
 ];

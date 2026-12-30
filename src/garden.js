@@ -7,7 +7,7 @@ import { measure } from './ground.js';
 const { sin, cos, PI, max, hypot, atan2, sqrt, ceil } = Math, TAU = PI * 2, FADE = 1.55, HIGH = .03, GREY = 0x918a89;
 const wave = (a, k, o) => sin(a * k + o);
 /** Outlines, as the distance from their middle in each direction. */
-const rock = (a) => 1.60 + .10 * wave(a, 2, .6) + .075 * wave(a, 3, 2.1) + .045 * wave(a, 5, .4) + .025 * wave(a, 9, 1.7);
+export const rock = (a) => 1.60 + .10 * wave(a, 2, .6) + .075 * wave(a, 3, 2.1) + .045 * wave(a, 5, .4) + .025 * wave(a, 9, 1.7);
 const lawn = (a) => 3.50 + .22 * wave(a, 2, -.9) + .17 * wave(a, 3, 1.2) + .12 * wave(a, 5, 3.1) + .07 * wave(a, 8, .5);
 const MID = [.45, .60]; // the middle of the grass, seen from the pole: more of it in front, where the friend sits
 /** Tufts stand in groups: [x, z from the pole, how many, how wide, how high, share of broad leaves]. The big ones lean on the rock, the small ones lead out. */

@@ -8,7 +8,8 @@ import ballsUrl from './assets/balls.mp3';
 import beatUrl from './assets/beat808.mp3';
 import berries8Url from './assets/berries808.mp3';
 import { BPM as BPM8, BASS, PAD, mix } from './beat808.js';
-import { HOOK, OVER_F, STRIKE, TONES, brassing, halling, voicing, whole } from './stab.js';
+import { STRIKE, brassing, halling, voicing, whole } from './stab.js';
+import { AWAY, HANDS as HOPPING, HOPS, TOP, above, every, zapping } from './jump.js';
 import { CLAPS, clapping } from './claps.js';
 import { bonk, squeak, said } from './bonks.js';
 import { ECHOES, MODE, TUNE as AIR, lead as reed } from './lead.js';
@@ -21,7 +22,7 @@ export const BPM = 104;
 const E = 60 / BPM / 2, LOOP = 40 * 8 * E, SWING = .12, S8 = 60 / BPM8 / 4;   // 40 bars; every other eighth comes a little late
 
 export function makeAudio() {
-  let ctx = null, master, sfx, music, nature, nextBird = 0, foot = 0, streak = 0, lastGem = 0; const VOICE = .40, GROOVE = .62, STAB = .4, REED = .067, HANDS = .8, HALL = .42; // the strings: as loud as the snare at most
+  let ctx = null, master, sfx, music, nature, nextBird = 0, foot = 0, streak = 0, lastGem = 0; const VOICE = .40, GROOVE = .62, STAB = .4, REED = .067, HANDS = .8, HALL = .42, ZAP = .36, LASER = .19; // the strings: as loud as the snare at most
   let muted = true; // every visit begins in silence
   const get = (url) => fetch(url, { priority: 'low' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => null), file = get(themeUrl), extra = [get(discoUrl), get(magicUrl), get(stepsUrl), get(berriesUrl), get(ballsUrl), get(beatUrl), get(berries8Url)];
   let tune = null, flourish = null, keys = null, drums = null, slime = null, disco = null, pole = null, wanted = 0, eight = null, drums8 = null, bye = null, settled = false, begun = 0, at = -1, lastJump = 0, wish = 0, lead = 74;
@@ -62,14 +63,14 @@ export function makeAudio() {
   function strike(beat) {
     if (eight || !pole) return; const t = ctx.currentTime, duck = gain(1, master), out = gain(.62, duck); rest(t); silence(t); if (disco) { disco.s.stop(t + .08); disco = null; }
     const from = ctx.currentTime + .12, lanes = [1, 2].map((b) => lane(b, from, 0, out)); lanes[beat - 1].g.value = 1;
-    eight = { lanes, duck: duck.gain, bus: out, out: out.gain, from, turns: [{ beat, at: 0 }], way: { n: -1, half: null, on: null } };
+    eight = { lanes, duck: duck.gain, bus: out, out: out.gain, from, turns: [{ beat, at: -Infinity }], way: { n: -1, half: null, on: null } };
   }
   const silence = (t) => { if (!bye) return; bye.g.setTargetAtTime(0, t, .02); for (const s of bye.s) s.stop(t + .15); bye = null; };
-  function hush(t = ctx.currentTime) { damp(t); if (!eight) return; const { lanes, out } = eight; eight = null; out.setValueAtTime(.62, t); out.linearRampToValueAtTime(0, t + .12); for (const { s } of lanes) s.stop(t + .14); }
+  function hush(t = ctx.currentTime) { damp(t); if (!eight) return; const { lanes, out } = eight; eight = null; steering(); out.setValueAtTime(.62, t); out.linearRampToValueAtTime(0, t + .12); for (const { s } of lanes) s.stop(t + .14); }
   /** The third jump: the friend cries out, and everything goes down with it like a record that is held back. The music comes in on a beat of its own, just as the cry ends in a "boink"
    *  on a note that belongs both to the pole's scale and to the chord the music is on by then. */
   function farewell() {
-    const t = ctx.currentTime, { lanes, bus, out } = eight, len = 1.15; eight = null; damp(t); const low = ctx.createBiquadFilter(), g = gain(1, master); low.type = 'lowpass'; low.Q.value = .8; low.frequency.setValueAtTime(9000, t); low.frequency.exponentialRampToValueAtTime(160, t + len); bus.disconnect(); bus.connect(low).connect(g);
+    const t = ctx.currentTime, { lanes, bus, out } = eight, len = 1.15; eight = null; damp(t); steering(); const low = ctx.createBiquadFilter(), g = gain(1, master); low.type = 'lowpass'; low.Q.value = .8; low.frequency.setValueAtTime(9000, t); low.frequency.exponentialRampToValueAtTime(160, t + len); bus.disconnect(); bus.connect(low).connect(g);
     out.setValueAtTime(.62, t); out.setValueAtTime(.62, t + .25); out.linearRampToValueAtTime(0, t + len); for (const { s } of lanes) { s.playbackRate.setValueAtTime(1, t); s.playbackRate.exponentialRampToValueAtTime(.22, t + len); s.stop(t + len + .02); }
     // The first beat of the music that comes after it, and its chord
     const beat = 2 * E, on = begun ? begun + Math.ceil((t + len + .02 - begun) / beat) * beat : t + len + .1, name = BARS[(Math.floor((on + .05 - begun) / (8 * E)) % 40 + 40) % 40], last = [65, 72, 67, 70, 60].find((m) => TRIAD[name].includes(m % 12)), nodes = [];
@@ -84,16 +85,15 @@ export function makeAudio() {
   let warm = 0; // 1: the second jump is ready; 2: all of it
   function* ahead() {
     yield* chording(STRIKE[3]); if (!halls) yield* rooming(); reeding(); warm = 1; for (const [, m, long] of AIR) { note8(m, long); yield; } for (const i in CLAPS) yield* clapped8(+i);
-    for (const low of [39, 41]) for (const [c, top] of HOOK) for (const name of new Set([c, OVER_F[c] || c])) if (low === 39 || name === (OVER_F[c] || c)) yield* chording(voicing(TONES[name], top, low)); // the orchestra over both halves of the bass,
-    for (const c in TRIAD) if (c !== 'Fm') for (const [, top] of HOOK) yield* chording(voicing(TRIAD[c], top)); // and without the pole
+    yield* chording(STRIKE[5]); spacing(); yield; for (const q of every()) yield* zapped(...q); for (const c in TRIAD) if (!['Fm', 'Ebm'].includes(c)) yield* chording(voicing(TRIAD[c], 77)); // the last ones: the orchestra without the pole
   }
   /** The other beat. The stab sounds at once, the moment he lands on the friend; the beat itself changes on the next sixteenth, and its place in the bar goes on. A change that has not come yet is taken back first. */
   function turn(beat) {
     const t = ctx.currentTime, { turns, lanes, from } = eight; if (turns.at(-1).at > t + .02) { const { beat: was } = turns.pop(), now = turns.at(-1).beat; if (was === 2) damp(t); for (const b of [was, now]) { const { g } = lanes[b - 1]; g.cancelScheduledValues(t); g.setValueAtTime(b === now ? 1 : 0, t); } }
-    const now = turns.at(-1).beat; if (now === beat) return; if (beat === 2 && !muted) { blow(STRIKE[BASS[0][0][1] % 12], t); opened = t; } // the chord of the bass that comes in
+    const now = turns.at(-1).beat; if (now === beat) return steering(); if (beat === 2 && !muted) { blow(STRIKE[BASS[0][0][1] % 12], t); opened = t; } // the chord of the bass that comes in
     const at = from + Math.max(0, Math.ceil((t + .03 - from) / S8)) * S8;
     if (beat === 2) { const bar = 16 * S8, one = from + Math.floor((at - from) / bar + 1e-6) * bar; lanes[1].s.stop(); lanes[1] = lane(2, at - .012, at - .012 - one, eight.bus); eight.one = one; } // whenever it comes in, that bar is its first
-    for (const b of [now, beat]) { const { g } = lanes[b - 1]; g.setValueAtTime(b === now ? 1 : 0, at - .008); g.linearRampToValueAtTime(b === now ? 0 : 1, at - .002); } turns.push({ beat, at });
+    for (const b of [now, beat]) { const { g } = lanes[b - 1]; g.setValueAtTime(b === now ? 1 : 0, at - .008); g.linearRampToValueAtTime(b === now ? 0 : 1, at - .002); } turns.push({ beat, at }); steering();
   }
   /** Which beat there is at the time t; 0: none. */
   const heard = (t) => (eight ? eight.turns.findLast((q) => q.at <= t).beat : 0);
@@ -116,13 +116,26 @@ export function makeAudio() {
 
   // Every jump plays the next note of a little tune made from the theme. The note bends to the chord the music is on, so it always fits
   const LEADS = [69, 70, 71, 72, 74, 76, 77, 79, 81, 82, 83, 84], TUNE = [74, 69, 74, 77, 76, 74, 72, 76, 79, 76, 81, 79, 77, 76, 72, 74];
-  const TRIAD = { Dm: [2, 5, 9], C: [0, 4, 7], F: [5, 9, 0], Am: [9, 0, 4], Bb: [10, 2, 5], G: [7, 11, 2], Fm: [5, 8, 0] }, VERSE = ['Dm', 'Am', 'C', 'G', 'Dm', 'F', 'Am', 'Dm'], REFRAIN = ['F', 'C', 'Dm', 'Am', 'Bb', 'F', 'C', 'Dm'], BARS = [...VERSE, ...VERSE, ...REFRAIN, ...VERSE, ...REFRAIN];
+  const TRIAD = { Dm: [2, 5, 9], C: [0, 4, 7], F: [5, 9, 0], Am: [9, 0, 4], Bb: [10, 2, 5], G: [7, 11, 2], Fm: [5, 8, 0], Ebm: [3, 6, 10] }, VERSE = ['Dm', 'Am', 'C', 'G', 'Dm', 'F', 'Am', 'Dm'], REFRAIN = ['F', 'C', 'Dm', 'Am', 'Bb', 'F', 'C', 'Dm'], BARS = [...VERSE, ...VERSE, ...REFRAIN, ...VERSE, ...REFRAIN];
   // The totem pole plays in F Hijaz, and so does everything else meanwhile
   const chord = () => (eight ? 'F' : BARS[(Math.floor((ctx.currentTime + .05 - begun) / (8 * E)) % 40 + 40) % 40]);
   function nextNote() {
     const t = ctx.currentTime; at = t - lastJump > 9 ? 0 : (at + 1) % TUNE.length; lastJump = t; const goal = TUNE[at], up = goal - wish, fits = begun || eight ? LEADS.filter((m) => TRIAD[chord()].includes(m % 12)) : LEADS;
     // Nearest note of the chord, but never the same one twice in a row, and rather in the direction of the tune
     const cost = (m) => Math.abs(m - goal) + (m === lead ? 5 : 0) + ((m - lead) * up < 0 ? 1.5 : 0); wish = goal; return lead = fits.reduce((a, m) => cost(m) < cost(a) ? m : a);
+  }
+  /** While the totem pole plays a jump is an electric one (src/jump.js), with a tune of its own that goes with the bass. The second jump in the air takes the next note, above the first. */
+  const zaps = new Map(); let hopping = -1, leapt = 0, far = null, deep = null;
+  function* zapped(hand, m, twice) { const id = `${hand} ${m} ${twice}`; if (zaps.has(id)) return; const two = yield* zapping(hand, m, twice, ctx.sampleRate); zaps.set(id, two.map((x) => { const b = ctx.createBuffer(1, x.length, ctx.sampleRate); b.copyToChannel(x, 0); return b; })); }
+  /** The space round it: what is too sharp at the top is taken off, and then the echo and a thin hall. All of it stands ready from the beginning. */
+  function spacing() {
+    if (far) return; const out = gain(1, sfx), low = (f, to) => { const q = ctx.createBiquadFilter(); q.type = 'lowpass'; q.Q.value = -3; q.frequency.value = f; q.connect(to); return q; }, into = low(TOP, out), c = ctx.createConvolver(); c.normalize = false; c.buffer = halls[0].c.buffer; c.connect(gain(.2, low(1800, out))); into.connect(c);
+    for (const [t, v, side, cut] of AWAY) { const d = ctx.createDelay(2), p = ctx.createStereoPanner(); d.delayTime.value = t; p.pan.value = side; into.connect(d).connect(low(cut, gain(v, p))); p.connect(out); } far = { into, out: out.gain };
+  }
+  function electric(twice) {
+    if (!halls) whole(rooming()); spacing(); const t = ctx.currentTime, hand = over(t + .1); hopping = t - lastJump > 9 ? 0 : (hopping + 1) % HOPS.length; lastJump = t; let m = HOPPING[hand][HOPS[hopping]]; if (twice) m = above(m, leapt); leapt = lead = m;
+    whole(zapped(hand, m, twice)); const [low, high] = zaps.get(`${hand} ${m} ${twice}`), play = (b, to) => { const s = ctx.createBufferSource(); s.buffer = b; s.connect(to); s.start(t); };
+    if (deep && t < deep.end) { deep.g.setValueAtTime(ZAP, t); deep.g.linearRampToValueAtTime(0, t + .05); } const g = gain(ZAP, sfx); deep = { g: g.gain, end: t + low.duration }; far.out.cancelScheduledValues(t); far.out.setTargetAtTime(1, t, .003); play(low, g); play(high, gain(LASER, far.into)); // the new body takes the place of the old one
   }
   // In the grey world every footstep is the next note of a long tune: 64 steps, eight lines of eight. Each floor has its own tune and its own
   // instrument (tools/steps.py), and goes on where it stopped when he comes back. 0-9, a, b: the scale upwards from D
@@ -205,6 +218,25 @@ export function makeAudio() {
   /** The note as it is, but while the totem pole plays the nearest one of its scale; never the Gb, which wants to move on. */
   /** The low note on which the bass stands in the bar at the time t. While there is none: F, on which everything else is built. */
   const under = (t) => (eight && t >= eight.from && heard(t + .001) === 2 ? BASS[Math.max(0, Math.floor((t + .001 - (eight.one ?? eight.from)) / (16 * S8))) % BASS.length][0][1] : 41);
+  /** The chord for what is held against the bass, the berries and the echo animals: E flat minor over its Eb, as the first stab has it, and F major over its F and while there is none. */
+  const over = (t) => (!eight ? chord() : under(t) % 12 === 3 ? 'Ebm' : 'F');
+  // The long, soft chord of a berry. When the bass moves on while it sounds, it goes over to the new chord in that moment, as far on as it was
+  const hums = new Set(), HUM = 2.78, SLIP = .06;
+  function voices(name, t, into) {
+    const up = [], roots = [62, 69, 76]; for (let m = 60; up.length < 5; m++) if (TRIAD[name].includes(m % 12)) up.push(m);
+    return [up[0], up[2], up[4]].map((m, k) => {
+      const near = roots.reduce((a, q, j) => (Math.abs(q - m) < Math.abs(roots[a] - m) ? j : a), 0), s = ctx.createBufferSource(), g = gain(into ? 0 : 1, gain([.30, .24, .20][k], sfx)), rate = 2 ** ((m - roots[near]) / 12), from = drums.start + .154 + RHYTHMS.length * (16 * E + .4) + near * 2.8;
+      if (into) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + SLIP); } s.buffer = drums.buffer; s.playbackRate.value = rate; s.connect(g); s.start(t, from + into * rate, HUM - into * rate); return { s, g, m };
+    });
+  }
+  function hum(t) { const name = begun || eight ? over(t) : 'Dm', h = { t, name, parts: voices(name, t, 0), next: null }; hums.add(h); steer(h); }
+  /** Where the bass moves on under a chord that sounds. Asked again when the beat changes: what was meant to come and has not is taken back. */
+  function steer(h) {
+    const now = ctx.currentTime; if (h.next && h.next.t > now) { for (const { s, g } of h.next.parts) { g.disconnect(); s.stop(); } for (const { g } of h.parts) { g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(1, now); } h.next = null; } if (h.next) h = Object.assign(h, h.next, { t: h.t, next: null });
+    if (now > h.t + HUM) { hums.delete(h); return; } if (!eight) return;
+    for (let n = Math.ceil((Math.max(now, h.t) + .005 - eight.from) / S8); ; n++) { const t = eight.from + n * S8, name = over(t); if (t > h.t + HUM - .3) return; if (name === h.name) continue; for (const { g } of h.parts) { g.gain.setValueAtTime(1, t); g.gain.linearRampToValueAtTime(0, t + SLIP); } h.next = { t, name, parts: voices(name, t, t - h.t) }; return; }
+  }
+  const steering = () => { for (const h of [...hums]) steer(h); };
   /** The nearest note of the scale; never Gb. */
   const key = (m) => { if (!eight) return m; for (const d of [0, 1, -1, 2, -2]) { const q = ((m + d) % 12 + 12) % 12; if (q !== 6 && MODE.includes(q)) return m + d; } return m; };
   const SILLY = [
@@ -223,7 +255,7 @@ export function makeAudio() {
   /** The hall, twice: when the harmony changes, the new stab sounds in the other one and the old tail steps back. Only the stabs go through it; beat and bass stay dry. */
   function* rooming() { const [l, r] = yield* halling(ctx.sampleRate), b = ctx.createBuffer(2, l.length, ctx.sampleRate), two = []; b.copyToChannel(l, 0); b.copyToChannel(r, 1); while (two.length < 2) { const c = ctx.createConvolver(), g = gain(1, sfx); c.normalize = false; c.buffer = b; c.connect(g); two.push({ c, g: g.gain, name: '' }); yield; } halls ||= Object.assign(two, { now: 0 }); }
   /** The orchestra falls silent softly: when the pole stops, or he leaves. One that has not come yet does not come. */
-  function damp(t) { if (ringing) { ringing.g.cancelScheduledValues(t); if (ringing.t > t) ringing.s.disconnect(); else ringing.g.setTargetAtTime(0, t, .08); ringing = null; } if (halls) for (const h of halls) { h.g.cancelScheduledValues(t); h.g.setTargetAtTime(0, t, .15); h.name = ''; } }
+  function damp(t) { if (far) { far.out.cancelScheduledValues(t); far.out.setTargetAtTime(0, t, .15); } if (ringing) { ringing.g.cancelScheduledValues(t); if (ringing.t > t) ringing.s.disconnect(); else ringing.g.setTargetAtTime(0, t, .08); ringing = null; } if (halls) for (const h of halls) { h.g.cancelScheduledValues(t); h.g.setTargetAtTime(0, t, .15); h.name = ''; } }
   function blow(notes, t) {
     if (!halls) whole(rooming()); const name = [...new Set(notes.map((m) => m % 12))].sort().join(); let h = halls[halls.now];
     if (ringing) { ringing.g.cancelScheduledValues(t); ringing.g.setValueAtTime(STAB, t); ringing.g.linearRampToValueAtTime(0, t + .04); } // one sampler, one voice: the old body makes room, its tail lives on
@@ -231,11 +263,10 @@ export function makeAudio() {
     const s = ctx.createBufferSource(), g = gain(STAB, sfx), wet = gain(HALL * STAB, h.c), pan = ctx.createStereoPanner(); pan.pan.value = -.12; s.buffer = sampled(notes); s.connect(pan).connect(g); s.connect(wet); s.start(t); const mine = ringing = { s, g: g.gain, t }; s.onended = () => { if (ringing === mine) ringing = null; };
     if (eight) { const d = eight.duck; d.cancelScheduledValues(t); d.setTargetAtTime(.8, t, .002); d.setValueAtTime(.8, t + .1); d.linearRampToValueAtTime(1, t + .3); } // the beat makes a little room for it
   }
-  /** One hop on the orchestra: the next stab of the tune, after a rest from the beginning. With the pole on the next sixteenth, or at once if one has just gone by; else at once, in the chord of the music. */
+  /** One hop on the orchestra: always the same stab, the one that fits the bass: Eb minor or F major. Shortly before the bass moves on, already the next one, as it still sounds then. With the pole on the next sixteenth, or at once if one has just gone by; else at once, in the chord of the music. */
   function orchestra() {
-    const now = ctx.currentTime, step = eight ? Math.max(0, Math.ceil((now - .04 - eight.from) / S8)) : 0, t = eight ? Math.max(now, eight.from + step * S8) : now, i = stabbed && t - stabbed.t < 8 && stabbed.pole === !!eight ? (stabbed.i + 1) % HOOK.length : 0;
-    const [chordal, top] = HOOK[i], low = under(t), soon = under(t + .3); // it still sounds when the bass has moved on
-    const notes = voicing(eight ? TONES[(low % 12 === 5 || soon % 12 === 5) && OVER_F[chordal] || chordal] : begun ? TRIAD[chord()] : TRIAD.Dm, top, low); blow(notes, t); stabbed = { i, t, m: notes.at(-1), wait: t - now, notes, step, pole: !!eight, low };
+    const now = ctx.currentTime, step = eight ? Math.max(0, Math.ceil((now - .04 - eight.from) / S8)) : 0, t = eight ? Math.max(now, eight.from + step * S8) : now, low = under(t + .3), notes = eight ? STRIKE[low % 12] : voicing(begun ? TRIAD[chord()] : TRIAD.Dm, 77);
+    blow(notes, t); stabbed = { i: stabbed ? stabbed.i + 1 : 0, t, m: notes.at(-1), wait: t - now, notes, step, pole: !!eight, low };
   }
   // The slime balls: every landing is the next note of an arpeggio over the present chord. Each animal has its own order (0 is the lowest note) and its own
   // way of sliding into a note, and on every floor a voice of its own (tools/balls.py): floors in the order of ROWS, five animals on each, three notes for each
@@ -270,7 +301,7 @@ export function makeAudio() {
     /** Note number `n` of the slime ball `who`. `a`: its strength; like an echo the notes grow softer and duller.
      *  `first`: a guest of the totem pole has just come up and sings its first echo: in F minor, as the user likes it, as long as beat 1 plays; the Ab would rub against the bass. */
     ball(floor, n, a, who = 0, first = false) {
-      const t = onBeat(.07), name = first && eight?.turns.at(-1).beat === 1 ? 'Fm' : begun || eight ? chord() : 'Dm', c = TRIAD[name], up = []; if (!slime) return; for (let m = 60; m <= 82; m++) if (c.includes(m % 12)) up.push(m);
+      const t = onBeat(.07), name = first && eight?.turns.at(-1).beat === 1 ? 'Fm' : begun || eight ? over(t) : 'Dm', c = TRIAD[name], up = []; if (!slime) return; for (let m = 60; m <= 82; m++) if (c.includes(m % 12)) up.push(m);
       const m = up[Math.min(ARPS[who][n % ARPS[who].length], up.length - 1)], dull = ctx.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 500 + 7500 * a ** 1.5; dull.connect(sfx);
       const row = ROWS.indexOf(floor), k = ROOTS.reduce((q, w, i) => Math.abs(w - m) < Math.abs(ROOTS[q] - m) ? i : q, 0), s = ctx.createBufferSource(), r = (d) => 2 ** ((m - ROOTS[k] + d) / 12);
       s.buffer = slime.buffer; SLIDES[who].forEach(([w, d], i) => (i ? s.playbackRate.linearRampToValueAtTime(r(d), t + w) : s.playbackRate.setValueAtTime(r(d), t))); // stretches like jelly before it rests on the note
@@ -280,10 +311,9 @@ export function makeAudio() {
     /** A berry: a long, soft chord at once, and from the next bar line or half bar on its rhythm runs along with the music for two bars. `begin` is told the beat on which it really
      *  begins; or null while the sounds are still on their way: then the rhythm is owed, and comes when they do. */
     berry(i, begin, party = false) {
-      const now = ctx.currentTime, c = begun || eight ? TRIAD[chord()] : TRIAD.Dm, up = [], owe = () => { if (eight || wanted || disco) return; owed.push({ i, begin, until: now + 8 }); begin?.(null); }; if (!drums || !keys) { shimmer(74, .6); return owe(); }
+      const now = ctx.currentTime, owe = () => { if (eight || wanted || disco) return; owed.push({ i, begin, until: now + 8 }); begin?.(null); }; if (!drums || !keys) { shimmer(74, .6); return owe(); }
       // While the magic flies up to the hat: a long, soft chord
-      for (let m = 60; up.length < 5; m++) if (c.includes(m % 12)) up.push(m); const two = 16 * E;
-      [up[0], up[2], up[4]].forEach((m, k) => { const near = [62, 69, 76].reduce((a, q, j) => Math.abs(q - m) < Math.abs([62, 69, 76][a] - m) ? j : a, 0), s = ctx.createBufferSource(); s.buffer = drums.buffer; s.playbackRate.value = 2 ** ((m - [62, 69, 76][near]) / 12); s.connect(gain([.30, .24, .20][k], sfx)); s.start(now, drums.start + .154 + RHYTHMS.length * (two + .4) + near * 2.8, 2.78); });
+      steering(); hum(now);
       if (eight) return party && groove(i, begin); // the totem pole plays the drums now: only the berries that came with it have a rhythm for that
       if (!begun && !settled) owe(); else rhythm(i, begin);
     },
@@ -304,7 +334,7 @@ export function makeAudio() {
       if (eight) tread(t); else if (tune && keys) pluck(tune, run, t); if (sung) sung.late = late;
     },
     // A soft lift underneath, the magic on top
-    jump(up = 0) { const m = nextNote() + up; note({ f0: hz(m - 24), f1: hz(m - 12), dur: .2, vol: .12, hold: .05, type: 'triangle', bright: 1100 }); boink(m - 12); shimmer(m, .55); },
+    jump(up = 0) { if (eight) return electric(up > 0); const m = nextNote() + up; note({ f0: hz(m - 24), f1: hz(m - 12), dur: .2, vol: .12, hold: .05, type: 'triangle', bright: 1100 }); boink(m - 12); shimmer(m, .55); },
     land(surface, hard = .5) { note({ f0: 190, f1: 70, dur: .11, vol: .25 + .2 * hard, type: 'triangle', bright: 900 }); },
     gem() {
       const t = ctx.currentTime; streak = t - lastGem < 2.5 ? Math.min(streak + 1, 7) : 0; lastGem = t; // quick pickups climb
@@ -357,6 +387,15 @@ export function makeAudio() {
     get bonked() { return said; },
     /** For tests: the last note of a slime ball. */
     get hopped() { return hopped; },
+    get hums() { return [...hums].map(({ t, name, parts, next }) => ({ t, name, notes: parts.map((q) => q.m), next: next && { t: next.t, name: next.name, notes: next.parts.map((q) => q.m) } })); },
+    /** The low note of the bass at the time t. */
+    bass: (t) => under(t),
+    /** The note of the bass one hears now: `m`, `age` and `long` in seconds, `n`: which one since it came in. Null without a bass, and with the sound off. */
+    get bass808() {
+      if (!eight) return null; const t = ctx.currentTime - (ctx.outputLatency || 0); if (t < eight.from || heard(t) !== 2) return null;
+      const s = (t - (eight.one ?? eight.from)) / S8 + 1e-3, bar = Math.floor(s / 16), notes = BASS[((bar % BASS.length) + BASS.length) % BASS.length], k = notes.findLastIndex(([at]) => at - 1 <= s - bar * 16); if (k < 0) return null; const [at, m, long] = notes[k];
+      return { m, age: (s - bar * 16 - at + 1) * S8, long: long * S8, n: bar * notes.length + k };
+    },
     /** For tests: the last song of a jelly friend, and the last crazy goodbye of the pole's friend. */
     get chimed() { return chimed; }, get bye() { return bye; },
     /** For tests: the note of the last step on a musical floor. */

@@ -1,15 +1,10 @@
 // The orchestra stab: one short chord of the whole orchestra, as the samplers of 1982 had it, in a big hall. The friend of the totem pole sets off one as beat 2 comes in, and the orchestra on the
-// board plays one for every hop: a small tune in F Hijaz, down from Db over the Gb and home to F. Every stab fits the note on which the bass is.
+// board plays the same one for every hop: always the chord that fits the note on which the bass is.
 
 /** How long the body of a stab is, in seconds. The hall rings on after it. */
 export const LONG = .95;
-/** The stab with which beat 2 comes in, by the note of the bass: Eb minor over Eb, F major over F, the same hand moved up. */
+/** The stab, by the note of the bass: Eb minor over Eb, F major over F, the same hand moved up. */
 export const STRIKE = { 3: [51, 58, 63, 66, 70, 75], 5: [53, 60, 65, 69, 72, 77] };
-/** The tune: [chord, highest note]. The first and the last are F and C alone. */
-export const HOOK = [['F5', 77], ['F', 81], ['Db+', 85], ['F5', 84], ['Bbm', 82], ['Db+', 81], ['Gb', 78], ['F5', 77]];
-export const TONES = { F5: [5, 0], F: [5, 9, 0], 'Db+': [1, 5, 9], Bbm: [10, 1, 5], Gb: [6, 10, 1] };
-/** Over a bass on F the Gb would rub, half a step above it: this stands in for it. */
-export const OVER_F = { Gb: 'Bbm' };
 /** The notes of a stab: two low ones, the F of the bass, and five notes of the chord down from the top: F2 F3 F4 A4 C5 F5 A5. `top`: about where the highest should be.
  *  `bass`: where the bass of the beat is. If that is not F, or the chord has none, the two low ones are those of root and fifth that lie at least a fifth above it, so that nothing growls down there. */
 export function voicing(tones, top, bass = 41) {

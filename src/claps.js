@@ -4,11 +4,11 @@ import { whole } from './stab.js';
 
 /** The kinds of claps: a quick one with a short tail; the accent, with a little room behind it; and the short one for a roll. */
 const QUICK = 0, ACCENT = 1, ROLL = 2; export const KINDS = 3;
-const both = (bars) => bars.flatMap((bar, b) => bar.map(([s, kind, v]) => [b * 16 + s - 1, kind, v])), q = (s, v = .85) => [s, QUICK, v], A = (s) => [s, ACCENT, .72], r = (s, v) => [s, ROLL, v], call = [A(5), q(7), q(8), A(13), q(15), q(16)];
-/** Per berry of src/berries.json: [sixteenth of two bars from 0, kind, how hard]. Blue: clap, clap-clap. Red: the run that grows to the end of the second bar, its last two steps in halves. The accents fall on the clap of the beat, which adds to them. */
+const both = (bars) => bars.flatMap((bar, b) => bar.map(([s, kind, v]) => [b * 16 + s - 1, kind, v])), q = (s, v = .85) => [s, QUICK, v], A = (s) => [s, ACCENT, .72], call = [A(5), q(7), q(8), A(13), q(15), q(16)];
+/** Per berry of src/berries.json: [sixteenth of two bars from 0, kind, how hard]. Blue: clap, clap-clap. Red: a bar of single ones, then clap-clap, a gap, and four in a row. The accents fall on the clap of the beat, which adds to them. */
 export const CLAPS = {
   2: both([call, call]),
-  6: both([[A(5), A(13), q(15), q(16)], [A(5), q(9, .5), q(10, .58), q(11, .66), q(12, .74), A(13), q(14, .82), r(15, .84), r(15.5, .88), r(16, .94), r(16.5, 1)]]),
+  6: both([[A(5), q(8), q(11), A(13)], [A(5), q(9), q(10), A(13), q(14), q(15), q(16)]]),
 };
 const noise = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2147483648 - 1; };
 /** Lets through what lies around `f`. */
