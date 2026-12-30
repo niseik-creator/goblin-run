@@ -263,10 +263,10 @@ export function makeAudio() {
     const s = ctx.createBufferSource(), g = gain(STAB, sfx), wet = gain(HALL * STAB, h.c), pan = ctx.createStereoPanner(); pan.pan.value = -.12; s.buffer = sampled(notes); s.connect(pan).connect(g); s.connect(wet); s.start(t); const mine = ringing = { s, g: g.gain, t }; s.onended = () => { if (ringing === mine) ringing = null; };
     if (eight) { const d = eight.duck; d.cancelScheduledValues(t); d.setTargetAtTime(.8, t, .002); d.setValueAtTime(.8, t + .1); d.linearRampToValueAtTime(1, t + .3); } // the beat makes a little room for it
   }
-  /** One hop on the orchestra: always the same stab, the one that fits the bass: Eb minor or F major. Shortly before the bass moves on, already the next one, as it still sounds then. With the pole on the next sixteenth, or at once if one has just gone by; else at once, in the chord of the music. */
+  /** The orchestra shoots on the ONE of the bar, and this orders the stab for it: always the same, the one that fits the bass that begins there, Eb minor or F major. At once if the ONE has just been heard. Without the pole at once, in the chord of the music. */
   function orchestra() {
-    const now = ctx.currentTime, step = eight ? Math.max(0, Math.ceil((now - .04 - eight.from) / S8)) : 0, t = eight ? Math.max(now, eight.from + step * S8) : now, low = under(t + .3), notes = eight ? STRIKE[low % 12] : voicing(begun ? TRIAD[chord()] : TRIAD.Dm, 77);
-    blow(notes, t); stabbed = { i: stabbed ? stabbed.i + 1 : 0, t, m: notes.at(-1), wait: t - now, notes, step, pole: !!eight, low };
+    const now = ctx.currentTime, lag = ctx.outputLatency || 0, bar = 16 * S8, one = eight ? Math.max(0, Math.ceil((now - lag - .2 - eight.from) / bar)) : 0, t = eight ? Math.max(now, eight.from + one * bar) : now, low = under(t + .3), notes = eight ? STRIKE[low % 12] : voicing(begun ? TRIAD[chord()] : TRIAD.Dm, 77);
+    blow(notes, t); stabbed = { i: stabbed ? stabbed.i + 1 : 0, t, m: notes.at(-1), wait: t - now, heard: t + lag - now, notes, step: one * 16, pole: !!eight, low };
   }
   // The slime balls: every landing is the next note of an arpeggio over the present chord. Each animal has its own order (0 is the lowest note) and its own
   // way of sliding into a note, and on every floor a voice of its own (tools/balls.py): floors in the order of ROWS, five animals on each, three notes for each

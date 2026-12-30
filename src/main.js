@@ -179,8 +179,8 @@ function treasure({ x, y, z }) {
   audio.play('gem'); navigator.vibrate?.([14, 40, 22]); magic.fire('spark', x, y - .5, z, 1, 1); magic.wind(pos.x, pos.y, pos.z, { turns: 2.4, high: 2.3, wide: .85, life: 1.3, power: 1, yaw: heading });
   for (let k = 0; k < 14; k++) { const a = k * 2.4, r = .25 + .05 * k; magic.star(x + Math.sin(a) * r, y - .3 + .09 * k, z + Math.cos(a) * r, .55, .8, k * .03); }
 }
-/** The orchestra: one stab for each landing, and how long he should fly to come down in time with the pole; else he always flies the same. */
-const stab = () => { navigator.vibrate?.(18); if (!('stabbed' in audio)) return null; audio.play('stab'); return audio.stabbed; }, inTime = (least) => (audio.step808 === null ? null : audio.hop(least));
+/** The orchestra orders its stab for the ONE a moment ahead. */
+const stab = () => { if (!('stabbed' in audio)) return null; audio.play('stab'); return audio.stabbed; };
 /** A slime ball lands or is kicked: its note, and a star as bright as the note. */
 function rung(b) { if (disco < 0) audio.play('ball', b.tune, b.n, b.a, b.i, b.first); if (!b.n) { navigator.vibrate?.(12); magic.fire('spark', b.x, b.y, b.z, .6); } if (b.a > .2) magic.star(b.x, b.y + .75, b.z, .2 + .5 * b.a, .5); }
 /** One that fell off the edge is home again, with a little magic. */
@@ -221,7 +221,7 @@ function step(dt) {
   pos.x = nx; pos.z = nz;
 
   buffer -= dt; coyote = squat > 0 ? 0 : grounded ? .16 : coyote - dt;
-  if (buffer > 0 && coyote > 0 && !stun && !(carrier && carrier === world.organ?.solid && world.organ.ready)) { squat = goblin.figure.tuck ? goblin.windup : SQUAT_TIME; goblin.gather = true; coyote = buffer = 0; }
+  if (buffer > 0 && coyote > 0 && !stun && !(carrier && carrier === world.organ?.solid && world.organ.held)) { squat = goblin.figure.tuck ? goblin.windup : SQUAT_TIME; goblin.gather = true; coyote = buffer = 0; }
   // Sofie jumps once more in the air. A press just before she lands is kept for the ground, and one that comes with the take-off is a finger that trembled
   aloft = grounded ? 0 : aloft + dt; if (grounded) spent = false;
   if (goblin.figure.twice && buffer > 0 && !grounded && coyote <= 0 && squat <= 0 && !stun && !busy) {
@@ -246,7 +246,7 @@ function step(dt) {
     pos.y = floor; vel.y = 0; grounded = true; carrier = on; if (!on.dz && over(on, pos.x, pos.z, -.7)) safe.copy(pos); }
   else { grounded = false; carrier = null; }
 
-  if (world.organ) { const v = world.organ.step(dt, grounded && carrier === world.organ.solid, stab, inTime); if (v) { vel.y = v; grounded = spent = goblin.gather = false; carrier = null; aloft = coyote = buffer = squat = 0; goblin.leap(v); if (goblin.hops) goblin.thrown = true; /* arms up high */ shot = true; halo.hush(); magic.fire('spark', pos.x, pos.y, pos.z, 1, 1); magic.wind(pos.x, pos.y, pos.z, { turns: 2.6, high: 3.2, wide: .8, life: .9, power: 1, yaw: heading }); } if (grounded && carrier !== world.organ.solid && shot) shot = false; high = shot || (grounded && carrier === world.isle.solid) || (!grounded && high) ? .25 : Math.max(0, high - dt); if (world.isle.touch(pos)) treasure(world.isle.gem); }
+  if (world.organ) { const v = world.organ.step(dt, grounded && carrier === world.organ.solid, stab); if (world.organ.held) { vel.x = vel.z = squat = buffer = 0; goblin.gather = false; } /* it has him, until the ONE */ if (v) { navigator.vibrate?.(18); vel.y = v; grounded = spent = goblin.gather = false; carrier = null; aloft = coyote = buffer = squat = 0; goblin.leap(v); if (goblin.hops) goblin.thrown = true; /* arms up high */ shot = true; halo.hush(); magic.fire('spark', pos.x, pos.y, pos.z, 1, 1); magic.wind(pos.x, pos.y, pos.z, { turns: 2.6, high: 3.2, wide: .8, life: .9, power: 1, yaw: heading }); } if (grounded && carrier !== world.organ.solid && shot) shot = false; high = shot || (grounded && carrier === world.isle.solid) || (!grounded && high) ? .25 : Math.max(0, high - dt); if (world.isle.touch(pos)) treasure(world.isle.gem); }
   const was = goblin.edge, now2 = poise(dt, grounded && !busy && !stun && squat <= 0 && mag < .1 && Math.hypot(vel.x, vel.z) < .5); goblin.edge = now2; if (now2 && !was && Math.abs(now2) === 1) audio.play('wobble');
   for (const [i, j] of world.jellies.entries()) { // every one of them has its own voice
     if (!j.solid) continue;    const on = grounded && carrier === j.solid; if (on && !j.on) { j.t = 0; j.hard = flew ? 1 : .25; if (j.play) audio.play(...j.play, flew ? 1 : .5); if (flew) { navigator.vibrate?.(15); for (let k = 0; k < 5; k++) { const a = k * 1.257 + i; magic.star(j.x + Math.sin(a) * .62, j.solid.top + .15 + .1 * (k % 2), j.z + Math.cos(a) * .62, .42, .7, k * .03); } } } j.on = on;
@@ -301,7 +301,7 @@ function frameCamera(dt, snap) {
   if (survey && (world.pole?.state !== 2 || world.party.whole || Math.hypot(at.x - world.pole.button.x, at.z - world.pole.button.z) > 2.2 || Math.abs(controls.yaw - survey.yaw) > .2)) survey = null;
   if (snap || !world.party) wide.clear(); else wide.step(dt, survey ? 1 : 0); if (wide.k) wide.place(camera, world.party.outline, yaw, portrait ? .70 : .50, portrait ? [.03, .17, .30] : [.10, .10, .06]);
   // Shot up in the air: he, the island and its diamond are in the picture, until he is down again
-  if (snap || !world.isle) sky.clear(); else sky.step(dt, !world.isle?.ready ? 0 : high > 0 || (grounded && carrier === world.organ.solid) ? 1 : world.isle.full && !survey ? .8 * smooth(3.1, 1.7, Math.hypot(at.x - world.organ.x, at.z - world.organ.z)) : 0); /* beside the orchestra one already sees what waits up there */ if (sky.k) { const { x, y, z } = world.isle.gem, r = world.isle.r; eye[0].copy(at).y -= .1; eye[1].copy(at).y += 2.25; eye[2].set(x - r - .15, y - 1, z + .3); eye[3].set(x + r + .15, y - 1, z + .3); eye[4].set(x, y - 1.4, z + r); eye[5].set(x, y + .6, z); const s = Math.sin(yaw), c = Math.cos(yaw); eye[6].copy(at); eye[6].x -= 1.25 * c; eye[6].z += 1.25 * s; eye[7].copy(at); eye[7].x += 1.25 * c; eye[7].z -= 1.25 * s; sky.place(camera, eye, yaw, .24, portrait ? [.08, .18, .30] : [.10, .10, .08]); }
+  if (snap || !world.isle) sky.clear(); else sky.step(dt, !world.isle?.ready ? 0 : high > 0 || (world.organ.held && grounded) ? 1 : world.isle.full && !survey ? .8 * smooth(3.1, 1.7, Math.hypot(at.x - world.organ.x, at.z - world.organ.z)) : 0); /* beside the orchestra one already sees what waits up there */ if (sky.k) { const { x, y, z } = world.isle.gem, r = world.isle.r; eye[0].copy(at).y -= .1; eye[1].copy(at).y += 2.25; eye[2].set(x - r - .15, y - 1, z + .3); eye[3].set(x + r + .15, y - 1, z + .3); eye[4].set(x, y - 1.4, z + r); eye[5].set(x, y + .6, z); const s = Math.sin(yaw), c = Math.cos(yaw); eye[6].copy(at); eye[6].x -= 1.25 * c; eye[6].z += 1.25 * s; eye[7].copy(at); eye[7].x += 1.25 * c; eye[7].z -= 1.25 * s; sky.place(camera, eye, yaw, .24, portrait ? [.08, .18, .30] : [.10, .10, .08]); }
   sun.target.position.copy(at); sun.position.set(at.x + 8, at.y + 9.6, at.z + 5.6);
 }
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 44 : 39; camera.updateProjectionMatrix(); }
