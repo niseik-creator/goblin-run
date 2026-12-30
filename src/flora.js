@@ -26,7 +26,10 @@ const up = (h) => { const [, y, z] = tilt(0, h, 0); return [y, z]; };
 export const joints = [up(0), up(.16), up(.45), up(.46)];
 export const pomAt = [0, .075 * cos(TILT), -.075 * sin(TILT)];
 const PANELS = 21, EDGE = box(.045, .15, .42, .5), puff = (q, n) => { const k = abs((q * n) % 1 - .5) * 2; return 1 - pow(k, 5); };
-export const brim = (nu = PANELS * 6, nv = 12, grow = 0) => surface(nu, nv, (u, v) => {
+/** The inside of the hat: seen from below when she throws her head back. */
+const lid = () => { const g = surface(32, 3, (u, v) => { const th = u * TAU, r = .335 * v; return tilt(sin(th) * r, .05 * (1 - v), cos(th) * r); }), n = g.attributes.normal; g.index.array.reverse(); for (let i = 0; i < n.array.length; i++) n.array[i] *= -1; return g; };
+export const brim = (nu, nv, grow) => (nu ? band(nu, nv, grow) : mergeGeometries([band(), lid()]));
+const band = (nu = PANELS * 6, nv = 12, grow = 0) => surface(nu, nv, (u, v) => {
   const th = u * TAU, [ca, sa] = EDGE(v), face = smooth(-.2, .6, ca), r = .334 + ca * (.024 + grow) + face * (.013 * puff(u, PANELS) - .006) + .006 * face * (1 - sa * sa);
   return tilt(sin(th) * r, sa * (.076 + grow) + .003 * sin(th * 5 + 1), cos(th) * r);
 });
@@ -200,6 +203,7 @@ function wig() {
 export const hair = () => once('hair', wig);
 
 /** Moves the hair: seven chains of four joints. Each joint is a weight on a string that is drawn to its place, hangs, lags behind and is kept out of dress, collar and arms. */
+const SIDE = new V3(1, 0, 0);
 export class Mane {
   constructor(head, node) {
     this.head = head; this.set = Array.from({ length: CHAINS }, (_, c) => { const at = LEVELS.map((_, j) => jointAt(c, j)); let up = head, o = new V3(); const bones = at.slice(0, 4).map((q) => { up = node(up, ...q.clone().sub(o).toArray()); o = q; return up; }); return { at, bones, p: at.map(() => new V3()), q: at.map(() => new V3()), len: at.map((q, j) => (j ? q.distanceTo(at[j - 1]) : 0)) }; });
@@ -213,21 +217,22 @@ export class Mane {
     const rods = g.arms.map((A) => { const M = m.A.copy(m.C); of(M, A.a.parent); of(M, A.a); const a = new V3().setFromMatrixPosition(M); of(M, A.b); const b = new V3().setFromMatrixPosition(M); of(M, A.h); const c = new V3(0, -.10, 0).applyMatrix4(M); return [a, b, c, new V3(0, -.20, 0).applyMatrix4(M)]; }); m.A.copy(m.H).invert(); rods.forEach((q, i) => [q[0], q[1], q[3]].forEach((v, k) => g.mats.hair.userData.rods[i * 3 + k].copy(v).applyMatrix4(m.A)));
     // What the figure itself has moved: the hair takes part in most of it and feels the rest
     const moved = m.d.setFromMatrixPosition(g.matrix).distanceTo(m.e.setFromMatrixPosition(this.was)); if (moved > 1.2) this.fresh = true;
-    const wind = m.wind.set(0, 0, 0); if (!this.fresh && dt > 0) { wind.copy(m.e).sub(m.d).divideScalar(dt).clampLength(0, 12); m.q.setFromRotationMatrix(g.matrix).invert(); wind.applyQuaternion(m.q); }
-    const goal = (S, j, out) => { const w = [0, .72, .50, .36, .28][j]; out.copy(S.at[j]).applyMatrix4(m.H); if (!j) return out; m.o.copy(S.at[j]).sub(S.at[0]).applyQuaternion(m.cq); m.s.copy(S.at[0]).applyMatrix4(m.H).add(m.o); return out.lerp(m.s, 1 - w); };
-    const still = this.fresh || !dt, n = still ? 1 : clamp(Math.ceil(dt * 90), 1, 5), h = still ? 1 / 90 : min(dt, .06) / n;
+    const wind = m.wind.set(0, 0, 0); if (!this.fresh && dt > 0) { wind.copy(m.e).sub(m.d).divideScalar(dt).clampLength(0, 12); m.q.setFromRotationMatrix(g.matrix).invert(); wind.applyQuaternion(m.q); if (g.air > .01 && dt < .1) wind.y += g.air * clamp(1.6 - (g.vy || 0) * .35, 0, 3); } // weightless at the top: it goes on up a little
+    if (dt) this.rise = this.fresh ? 0 : (this.rise || 0) + (max(clamp((1.5 - (g.vy || 0)) / 8.5), .42 * (g.back || 0)) * (g.air || 0) - (this.rise || 0)) * (1 - Math.exp(-dt * 7)); // when she falls it stands up behind her, and comes down after her
+    const goal = (S, j, out) => { const w = [0, .72, .50, .36, .28][j]; out.copy(S.at[j]).applyMatrix4(m.H); if (!j) return out; m.o.copy(S.at[j]).sub(S.at[0]).applyQuaternion(m.cq); if (this.rise > .01) m.o.applyAxisAngle(SIDE, this.rise * 1.7); m.s.copy(S.at[0]).applyMatrix4(m.H).add(m.o); return out.lerp(m.s, 1 - w * (1 - (this.rise || 0))); };
+    const blow = min(1, wind.length() / 4), still = this.fresh || !dt, n = still ? 1 : clamp(Math.ceil(dt * 90), 1, 5), h = still ? 1 / 90 : min(dt, .06) / n;
     if (!still) { m.A.copy(g.matrix).invert().multiply(this.was); for (const S of this.set) for (let j = 1; j < 5; j++) { m.o.copy(S.p[j]).applyMatrix4(m.A); m.s.copy(m.o).sub(S.p[j]).multiplyScalar(.30).clampLength(0, .016 * j); S.p[j].add(m.s); S.q[j].add(m.s); } }
     if (dt || this.fresh) this.was.copy(g.matrix); this.fresh = false;
     for (let k = 0; k < n; k++) for (const S of this.set) {
       goal(S, 0, S.p[0]);
       for (let j = 1; j < 5; j++) {
         const p = S.p[j], q = S.q[j], to = goal(S, j, m.a); if (still) { p.copy(to); q.copy(to); } else {
-          const loose = j / 4, pull = lerp(230, 110, loose), hold = Math.exp(-h * lerp(16, 12, loose)); m.b.copy(p).sub(q).multiplyScalar(hold); q.copy(p); p.add(m.b).addScaledVector(m.b.copy(to).sub(p), min(.5, pull * h * h * 1)).addScaledVector(wind, h * h * lerp(.6, 2.6, loose));
+          const loose = j / 4, pull = lerp(230, 110, loose), hold = Math.exp(-h * lerp(16, 12, loose)); m.b.copy(p).sub(q).multiplyScalar(hold); q.copy(p); p.add(m.b).addScaledVector(m.b.copy(to).sub(p), min(.5, pull * h * h * 1)).addScaledVector(wind, h * h * lerp(.6, 2.6, loose) * (1 + 2.8 * blow));
         }
-        const free = m.f.copy(p); this.clear(p, m, rods, j); goal(S, j, m.a); m.b.copy(p).sub(m.a); { const far = .03 + .085 * j, l = m.b.length(); if (l > far) p.copy(m.a).addScaledVector(m.b, far / l); } if (!still) p.sub(free).clampLength(0, h * .28).add(free); /* slides aside, never jumps */ const l = m.b.copy(p).sub(S.p[j - 1]).length() || 1; p.copy(S.p[j - 1]).addScaledVector(m.b, S.len[j] / l); if (still) q.copy(p);
+        const free = m.f.copy(p); this.clear(p, m, rods, j); goal(S, j, m.a); m.b.copy(p).sub(m.a); { const far = (.03 + .085 * j) * (1 + (.9 + .9 * (g.air || 0)) * blow), l = m.b.length(); if (l > far) p.copy(m.a).addScaledVector(m.b, far / l); } if (!still) p.sub(free).clampLength(0, h * .28).add(free); /* slides aside, never jumps */ const l = m.b.copy(p).sub(S.p[j - 1]).length() || 1; p.copy(S.p[j - 1]).addScaledVector(m.b, S.len[j] / l); if (still) q.copy(p);
       }
     }
-    for (const S of this.set) { m.pq.copy(m.hq); for (let j = 0; j < 4; j++) { m.a.copy(S.at[j + 1]).sub(S.at[j]).normalize().applyQuaternion(m.hq); m.b.copy(S.p[j + 1]).sub(S.p[j]).normalize(); m.q.setFromUnitVectors(m.a, m.b).multiply(m.hq); const to = m.pq.invert().multiply(m.q); if (still) S.bones[j].quaternion.copy(to); else S.bones[j].quaternion.rotateTowards(to, dt * (4.9 + 12 * (g.run || 0))); m.pq.copy(m.q); } }
+    for (const S of this.set) { m.pq.copy(m.hq); for (let j = 0; j < 4; j++) { m.a.copy(S.at[j + 1]).sub(S.at[j]).normalize().applyQuaternion(m.hq); m.b.copy(S.p[j + 1]).sub(S.p[j]).normalize(); m.q.setFromUnitVectors(m.a, m.b).multiply(m.hq); const to = m.pq.invert().multiply(m.q); if (still) S.bones[j].quaternion.copy(to); else S.bones[j].quaternion.rotateTowards(to, dt * (4.9 + 12 * max(g.run || 0, g.air || 0))); m.pq.copy(m.q); } }
   }
   clear(p, m, rods, j) {
     const v = m.e.copy(p).applyMatrix4(m.I); // dress and collar, seen from the hips

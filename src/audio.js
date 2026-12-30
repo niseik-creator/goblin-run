@@ -224,7 +224,7 @@ export function makeAudio() {
       if (eight) oud(run, t); else if (tune && keys) pluck(tune, run, t); if (sung) sung.late = late;
     },
     // A soft lift underneath, the magic on top
-    jump() { const m = nextNote(); note({ f0: hz(m - 24), f1: hz(m - 12), dur: .2, vol: .12, hold: .05, type: 'triangle', bright: 1100 }); boink(m - 12); shimmer(m, .55); },
+    jump(up = 0) { const m = nextNote() + up; note({ f0: hz(m - 24), f1: hz(m - 12), dur: .2, vol: .12, hold: .05, type: 'triangle', bright: 1100 }); boink(m - 12); shimmer(m, .55); },
     land(surface, hard = .5) { note({ f0: 190, f1: 70, dur: .11, vol: .25 + .2 * hard, type: 'triangle', bright: 900 }); },
     gem() {
       const t = ctx.currentTime; streak = t - lastGem < 2.5 ? Math.min(streak + 1, 7) : 0; lastGem = t; // quick pickups climb

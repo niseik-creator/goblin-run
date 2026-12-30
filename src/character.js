@@ -258,6 +258,25 @@ function runPose(ph) {
     rx: R.feet, rz: r[0] * R.stride + R.legZ, rp: r[1], rl: Math.max(0, r[2]), lx: R.feet, lz: l[0] * R.stride + R.legZ, lp: l[1], ll: Math.max(0, l[2]), toe: R.toe, hipZ: R.hipZ, sway: R.sway * w(1, R.swayBody), lean: R.lean,
   };
 }
+// ---- Sofie runs in her own way, traced frame by frame from her video
+/** One boot through a whole cycle from the moment it lands: ankle in front of the hip, height over the ground, pitch. While it carries her it moves
+ * with the ground, and rolls over the toe. */
+const SKIP = [[0.172, 0.000, 23], [0.184, 0.000, 0], [0.071, 0.000, 0], [-0.043, 0.000, 0], [-0.118, 0.000, -7], [-0.145, 0.000, -22], [-0.132, 0.000, -42], [-0.281, 0.096, -66], [-0.292, 0.182, -85], [-0.301, 0.218, -91], [-0.260, 0.229, -100], [-0.222, 0.206, -105], [-0.096, 0.147, -94], [0.121, 0.088, -58], [0.295, 0.152, -18], [0.371, 0.217, 25], [0.414, 0.250, 50], [0.414, 0.245, 52], [0.383, 0.179, 46], [0.305, 0.066, 30]];
+/** How high she bounces, from one landing to the next: down at once, up slowly. */
+const BOUNCE = [.025, .006, .022, .048, .065, .076, .079, .080, .076, .058].map((v) => [v]);
+/** A table that goes round, read at `f`. */
+const round = (T, f) => { const n = T.length, i = Math.floor(f), t = f - i, [a, b, c, d] = [-1, 0, 1, 2].map((k) => T[((i + k) % n + n) % n]); return b.map((_, k) => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t)); };
+function skipPose(ph) {
+  const t = ph - FOOTFALLS[0], r = round(SKIP, t * 20), l = round(SKIP, t * 20 + 10), [bob] = round(BOUNCE, t * 20), w = (k, at) => cos(k * TAU * (t - at)), c = w(1, .31), e = w(1, .34); // the arm is in front a third of a cycle after its own boot has landed
+  const arm = (s, b) => [lerp(-64, 14, (1 + s) / 2), lerp(30, 34, (1 + s) / 2), lerp(42, 92, (1 + b) / 2), lerp(8, -18, (1 + s) / 2)];
+  const [aRs, aRo, aRe, aRi] = arm(c, e), [aLs, aLo, aLe, aLi] = arm(-c, -e);
+  return {
+    ...runPose(ph), bob, hipPitch: 6, hipYaw: -5 * c, pitch: 3 + 1.5 * w(2, .06), yaw: 15 * c, roll: -2 * w(1, .05),
+    headPitch: -28 + 4 * w(2, .13), headYaw: -5 * c, headRoll: 2.5 * w(1, .12), hat: 1 - 8 * w(2, .22), // the head comes after the body, the pompom after the head
+    aRs, aRo, aRe, aRi, aLs, aLo, aLe, aLi, rz: r[0], rl: Math.max(0, r[1]), rp: r[2], lz: l[0], ll: Math.max(0, l[1]), lp: l[2], hipZ: 0,
+  };
+}
+const RUNS = { skip: skipPose };
 // The jump: gather in a squat with the fists in front of the belt, shoot up with the boots together and one
 // arm reaching, open both arms wide on the way down.
 const both = (s, o, e, n) => ({ aRs: s, aRo: o, aRe: e, aRi: n, aLs: s, aLo: o, aLe: e, aLi: n });
@@ -279,6 +298,16 @@ const FALL = {
   ...RISE, hipPitch: 2, pitch: 3, headPitch: -12, hat: -13, earUp: 62, earTip: -10, ...both(4, 122, 10, 0), wrist: 0,
   rx: .19, rz: .02, rp: 4, rl: .04, lx: .19, lz: -.02, lp: -4, ll: .02, toe: 8,
 };
+/** Sofie's jumps, after her video: down with the arms stretched back, up long and thin, hands by her ears at the top. `back`: thrown over backwards in the second jump. */
+const HOPS = { skip: {
+  squat: { ...SQUAT, bob: -.17, hipPitch: 8, pitch: 24, headPitch: -26, hat: -4, earUp: 46, ...both(-74, 14, 8, 0), fist: 0 },
+  rise: { ...RISE, bob: .06, hipPitch: 1, pitch: -2, headPitch: -18, hat: -8, ...both(96, 34, 74, -6), wrist: 0, rx: .15, lx: .15, rz: -.05, rp: -46, rl: 0, lz: -.08, lp: -50, ll: .02 },
+  top: { ...RISE, bob: .02, hipPitch: 5, pitch: 8, headPitch: 0, hat: 2, earUp: 56, earTip: 6, ...both(172, 34, 26, 4), wrist: 0, rx: .15, lx: .15, rz: -.14, rp: -34, rl: .15, lz: -.18, lp: -38, ll: .17 },
+  fall: { ...RISE, bob: .03, hipPitch: 1, pitch: 4, headPitch: -4, hat: 8, earUp: 70, earTip: -8, ...both(174, 34, 18, 4), wrist: 0, rx: .16, lx: .16, rz: .02, rp: -14, rl: 0, lz: -.03, lp: -20, ll: .02, toe: 3 },
+  back: { ...RISE, bob: .02, hipPitch: -9, pitch: -9, headPitch: -46, hat: -6, earUp: 62, earTip: 10, earFwd: -4, ...both(150, 30, 62, 10), wrist: 0, rx: .15, lx: .15, rz: -.27, rp: -62, rl: .17, lz: -.31, lp: -68, ll: .19 },
+} };
+/** Off from a run: the free leg reaches ahead and is the one she lands on, the other trails. [front foot forwards, height, pitch, the same for the back foot] going up, and coming down. */
+const OFFRUN = [[.30, .20, 24, -.33, .15, -74], [.25, .02, 16, -.34, .20, -78]];
 const mix = (a, b, w) => { const o = {}; for (const k in a) o[k] = lerp(a[k], b[k], w); return o; };
 // Always the same jump, but never quite identical: a few degrees of difference, drawn anew at every take-off
 const VARY = { aRs: 8, aRo: 9, aRe: 7, aLs: 8, aLo: 9, aLe: 7, roll: 2, headRoll: 2, headYaw: 4 };
@@ -475,7 +504,7 @@ export class Goblin extends THREE.Group {
     if (B?.crown) { // her own round hat: only its top gives a little, and the pompom nods
       const soft = (g) => { const uv = g.attributes.uv; return chainSkin(g, (x, y, z, i) => B.give(uv.getY(i))); };
       skinned(soft(B.crown()), M.hat, head, this.hat); skinned(B.shells(soft(B.crown(40, 14)), 2, .007), M.hatFur, head, this.hat).castShadow = false;
-      mesh(B.pompom(), M.pom, this.hat[3]).position.set(...B.pomAt); fuzz(B.pompom(false), 3, .026, M.pomFur, this.hat[3]).position.set(...B.pomAt);
+      this.pom = new THREE.Group(); this.pom.home = B.pomAt; this.pom.position.set(...B.pomAt); this.hat[3].add(this.pom); mesh(B.pompom(), M.pom, this.pom); fuzz(B.pompom(false), 3, .026, M.pomFur, this.pom);
     } else {
     const crown = (hg) => { const uv = hg.attributes.uv; return chainSkin(hg, (x, y, z, i) => { const s = uv.getY(i) / .94; return B ? smooth(.14, .56, s) + smooth(.36, .80, s) + smooth(.56, 1, s) : smooth(.2, .45, s) + smooth(.45, .66, s) + smooth(.66, .9, s); }); };
     skinned(crown(B ? hatGeometry(48, 44) : hatGeometry()), M.hat, head, this.hat); if (B) skinned(B.shells(crown(hatGeometry(36, 22)), 2, .007), M.hatFur, head, this.hat).castShadow = false;
@@ -513,7 +542,7 @@ export class Goblin extends THREE.Group {
     // Bind in a neutral position
     this.neutral(); for (const L of this.legs) if (L.shin) L.leg.scale.y = 1; this.updateMatrixWorld(true);
     for (const [o, bones] of this.skins) o.bind(new THREE.Skeleton(bones));
-    this.style = { rise: RISE, top: TOP, fall: FALL }; this.clip = this.fast = this.bound = 0; this.aloft = this.flip = false; this.landed = 9; this.wind = 0; this.phase = 0; this.time = 0; this.run = 0; this.air = 0; this.arms01 = 0; this.duck = 0; this.dip = 0; this.dipTo = 0; this.gather = false; this.party = -1; this.act = null; this.cues = NONE; this.hands = null; this.hop = 0; this.turn = 0; this.apply(idlePose(0));
+    this.style = { rise: RISE, top: TOP, fall: FALL }; this.clip = this.fast = this.bound = this.back = this.goal = this.kick = this.pace = 0; this.aloft = this.flip = false; this.landed = 9; this.wind = 0; this.phase = 0; this.time = 0; this.run = 0; this.air = 0; this.arms01 = 0; this.duck = 0; this.dip = 0; this.dipTo = 0; this.gather = false; this.party = -1; this.act = null; this.cues = NONE; this.hands = null; this.hop = 0; this.turn = 0; this.apply(idlePose(0));
   }
 
   neutral() { this.traverse((o) => { if (o.isBone) o.rotation.set(0, 0, 0); }); this.body.position.set(0, 0, 0); }
@@ -522,12 +551,15 @@ export class Goblin extends THREE.Group {
   setTextured(on) { this.mats.setTextured(on); this.eyes.visible = on; }
 
   happy(on) { this.smile.visible = !!on; this.eyes.visible = !on && !!this.rich; }
+  get hops() { return HOPS[this.figure.run]; }
+  /** Once more, in the middle of the air: over backwards. */
+  again() { this.thrown = true; this.kick = (this.vy || 0) - 7.1; }
   /** Which jump: on the spot or, while running, a long leap off the foot that carries him now. */
   choose() { this.bound = this.run > .5 ? 1 : 0; const f = ((8.9 + (this.phase - FOOTFALLS[0]) * 13) % 13 + 13) % 13; this.flip = !(f > .5 && f < 7); }
   /** Seconds between the button and the take-off, for figures with a jump of their own. */
   get windup() { return WINDUP[this.run > .5 ? 1 : 0]; }
   /** Take-off */
-  leap(vy = 8.7) { if (!this.gather) this.choose(); this.gather = false; this.style = { rise: RISE, top: vary(TOP), fall: vary(FALL) }; this.leapt = vy; }
+  leap(vy = 8.7) { if (!this.gather) this.choose(); this.gather = false; const H = this.hops; this.style = H ? { rise: H.rise, top: vary(H.top, .5), fall: vary(H.fall, .5) } : { rise: RISE, top: vary(TOP), fall: vary(FALL) }; this.leapt = vy; if (H) { this.thrown = false; this.sprung = true; this.kick = this.air > .5 ? (this.vy || 0) - vy : 0; this.pace = this.run; this.left = (this.phase - FOOTFALLS[0] + 1) % 1 < .5; } } // `left`: the leg that swings ahead
   /** Starts the victory hops. */
   cheer() { this.party = 0; this.act = CHEER; this.gather = false; return this.act.seconds; }
   /** Starts the disco dance, DANCE.seconds long. */
@@ -535,10 +567,10 @@ export class Goblin extends THREE.Group {
   /** Lets go of a dance or victory; the pose fades out. */
   stopParty() { if (this.party >= 0) this.party = Math.max(this.party, this.act.seconds - .01); }
   /** Touch-down: knees give way according to the impact (0..1). */
-  land(k) { this.dipTo = k; if (this.leapt || k > .6) this.landed = 0; this.leapt = 0; }
+  land(k) { this.dipTo = k; if (this.leapt || k > .6) this.landed = 0; this.leapt = 0; if (this.hops) (this.soft ||= { x: 0, v: 0, late: 0 }).v += 24 * k; }
   /** How far his hat reaches to the side. */
   get wide() { return this.figure.wide || (this.figure.cap === 'cone' ? .46 : this.shape.brimR); }
-  still() { if (this.mane) this.mane.fresh = true; this.since = 9; this.fast = this.bound = 0; this.aloft = this.flip = false; this.clip = this.wind = this.knee = this.leapt = 0; this.landed = 9; this.gather = false; this.party = -1; this.fore = this.swing = null; this.edge = this.tip = this.lean = this.over = this.slide = 0; this.whoa = false; this.hands = null; this.turn = this.hop = this.ease = 0; this.happy(false); this.air = this.arms01 = this.duck = this.dip = this.dipTo = 0; }
+  still() { if (this.mane) this.mane.fresh = true; this.since = 9; this.fast = this.bound = 0; this.aloft = this.flip = false; this.clip = this.wind = this.knee = this.leapt = 0; this.landed = 9; this.gather = false; this.weight = this.soft = null; this.back = this.goal = this.kick = this.pace = 0; this.thrown = this.flew = false; if (this.pom) { this.puff = null; this.pom.position.set(...this.pom.home); this.pom.scale.setScalar(1); } this.party = -1; this.fore = this.swing = null; this.edge = this.tip = this.lean = this.over = this.slide = 0; this.whoa = false; this.hands = null; this.turn = this.hop = this.ease = 0; this.happy(false); this.air = this.arms01 = this.duck = this.dip = this.dipTo = 0; }
   /** speed: ratio of full running speed (0..1) */
   update(dt, speed, airborne = false, vy = 0) {
     this.time += dt; this.dt = dt; this.vy = vy;
@@ -552,12 +584,12 @@ export class Goblin extends THREE.Group {
     this.phase = (this.phase + go / 2) % 1;
     // Arms sink slowly from the open landing pose when he stands still
     const ease = (r) => 1 - Math.exp(-dt * r);
-    this.arms01 = airborne ? this.air : this.arms01 * Math.exp(-dt * lerp(6.5, 14, this.run));
+    this.arms01 = airborne ? this.air : this.arms01 * Math.exp(-dt * (this.hops ? 15 : lerp(6.5, 14, this.run)));
     this.duck += ((this.gather && !this.figure.tuck ? 1 : 0) - this.duck) * ease(this.gather ? 60 : 13);
     this.dip += (this.dipTo - this.dip) * ease(40); this.dipTo *= Math.exp(-dt * 9); if (airborne) this.dipTo = 0;
-    const own = this.figure.tuck, ground = mix(idlePose(this.time), (own ? stridePose : runPose)(this.phase), this.run), jump = this.jump ||= {};
-    Object.assign(jump, airborne ? jumpPose(vy, this.style) : this.style.fall);
-    const p = {}; for (const k in ground) p[k] = lerp(lerp(ground[k], jump[k], ARMS.has(k) ? this.arms01 : this.air), SQUAT[k], this.duck);
+    const own = this.figure.tuck, ground = mix(idlePose(this.time), (own ? stridePose : this.gait)(this.phase), this.run), jump = this.jump ||= {};
+    Object.assign(jump, airborne ? jumpPose(this.hops ? vy + (this.kick *= Math.exp(-dt * 9)) : vy, this.style) : this.style.fall); if (this.hops) this.fly(jump, dt, airborne, vy);
+    const p = {}; for (const k in ground) p[k] = lerp(lerp(ground[k], jump[k], ARMS.has(k) ? this.arms01 : this.air), (this.hops?.squat || SQUAT)[k], this.duck);
     if (!airborne && this.arms01 > .12 && this.run < .5) p.fist = 0;
     if (own) { // his own jump is played as one long movement: wind-up, flight by the vertical speed, landing by the clock
       const up = airborne, start = this.gather ? !this.wind : up && !this.aloft && !this.leapt; this.landed += dt; this.wind = this.gather ? this.wind + dt : 0;
@@ -573,7 +605,9 @@ export class Goblin extends THREE.Group {
       this.since = (this.since ?? 9) + dt; const h = 1 - smooth(0, .11, this.since); if (h > 0 && this.from) for (const k in p) p[k] = lerp(p[k], this.from[k], h); // glides into the jump from whatever he was doing
       Object.assign(this.shown ||= {}, p);
     }
-    const dip = this.dip; if (own) this.dip *= 1 - this.clip; p.bob -= .13 * this.dip; p.headPitch += 9 * this.dip; p.pitch += 5 * this.dip; p.hat -= 9 * this.dip; p.earUp -= 10 * this.dip;
+    if (this.figure.toss) this.nod(p, dt, speed);
+    if (this.hops) this.squash(p, dt, airborne, vy);
+    const dip = this.dip; if (this.hops) this.dip *= .3; if (own) this.dip *= 1 - this.clip; p.bob -= .13 * this.dip; p.headPitch += 9 * this.dip; p.pitch += 5 * this.dip; p.hat -= 9 * this.dip; p.earUp -= 10 * this.dip;
     this.dip = dip; this.low = own ? this.clip * (airborne ? 0 : 1) : 0;
     // At an edge: the wobble fades in, and out again as soon as he steps back
     // Only one at a time: a wobble to another side waits until the first has faded away, and it never starts over in the middle
@@ -592,8 +626,35 @@ export class Goblin extends THREE.Group {
     this.hands = this.ease > .5 && this.last ? this.last.hands : null; this.swing = this.last?.swing && this.ease > .01 ? this.last.swing.map((v) => v * this.ease) : null; this.fore = this.last?.fore && this.ease > .01 ? this.last.fore.map((v) => v * this.ease) : null; this.happy(on && this.last.smile);
     this.apply(p);
   }
-  pose(phase) { return phase < 0 ? idlePose(0) : runPose(phase); }
-  freeze(phase) { this.phase = phase; this.apply(phase < 0 ? idlePose(0) : runPose(phase)); }
+  /** Her pose in the air: leaping from a run, and over backwards the second time. */
+  fly(q, dt, up, vy) {
+    if (up && !this.flew && !this.leapt) { this.style = { ...this.hops }; this.pace = this.run; this.left = (this.phase - FOOTFALLS[0] + 1) % 1 < .5; } // ran off an edge
+    if (!up && this.flew && this.sprung && this.run > .5) this.phase = (FOOTFALLS[0] + (this.left ? .5 : 0) + .004) % 1; this.flew = up; if (!up) this.sprung = false; // runs on from the foot she lands on
+    const goal = up && this.thrown && vy > -3 ? 1 : 0; this.goal += (goal - this.goal) * (1 - Math.exp(-dt * 30)); this.back += (this.goal - this.back) * (1 - Math.exp(-dt * (goal ? 17 : 9))); if (!up) this.thrown = false;
+    const B = this.back, k = (this.pace || 0) * (1 - .75 * B); if (k > .01) { const w = smooth(1.5, -4, vy), [fz, fl, fp, bz, bl, bp] = OFFRUN[0].map((v, i) => lerp(v, OFFRUN[1][i], w)), [a, b] = this.left ? ['l', 'r'] : ['r', 'l'], c = this.left ? 1 : -1; for (const [n, v] of [[a + 'z', fz], [a + 'l', fl], [a + 'p', fp], [b + 'z', bz], [b + 'l', bl], [b + 'p', bp], ['yaw', 9 * c], ['hipYaw', -5 * c]]) q[n] = lerp(q[n], v, k); }
+    if (B > .01) for (const n in this.hops.back) q[n] = lerp(q[n], this.hops.back[n], B);
+  }
+  /** She lands softly: sinks, swings back a little too far, and the head comes last. The pompom lets go of the hat when she falls, and plops back on after her. */
+  squash(p, dt, up, vy) {
+    const S = this.soft ||= { x: 0, v: 0, late: 0 }, P = this.puff ||= { x: 0, v: 0, s: 0, w: 0 }, n = Math.max(1, Math.ceil(dt * 120)), h = dt / n, far = up ? Math.min(.36, Math.max(0, -vy - .5) * .0165 + (this.thrown || this.back > .1 ? .05 + .06 * this.back : 0)) : 0;
+    for (let i = 0; i < n; i++) {
+      S.v += (-240 * S.x - 13 * S.v) * h; S.x += S.v * h; S.late += (S.x - S.late) * (1 - Math.exp(-h * 22));
+      if (up) P.v += (150 * (far - P.x) - 15 * P.v) * h; else P.v -= P.x > 0 || P.v > 0 ? 20 * h : 0; P.x += P.v * h; if (P.x < 0) { P.x = 0; if (P.v < -.25) P.w += -P.v * 5; P.v = P.v < -.6 ? -.32 * P.v : 0; } if (!up && P.x < .001 && P.v <= 0) P.x = P.v = 0;
+      P.w += (-420 * P.s - 17 * P.w) * h; P.s += P.w * h;
+    }
+    const k = 1 - this.air, x = Math.min(1.15, S.x) * k, l = Math.min(1.15, S.late) * k; p.bob -= .15 * x; p.hipPitch += 5 * x; p.pitch += 13 * x; p.headPitch += 24 * l - 4 * x; p.hat -= 8 * l; for (const a of ['aRs', 'aLs']) p[a] += 16 * x; for (const a of ['aRe', 'aLe']) p[a] += 34 * x;
+    if (this.pom) { const H = this.pom.home, l = Math.hypot(...H), q = 1 + P.x / l; this.pom.position.set(H[0], H[1] * q, H[2] * q); const s = clamp(P.s, -.25, .32); this.pom.scale.set(1 + .45 * s, 1 - s, 1 + .45 * s); }
+  }
+  /** The head is heavy: it stays behind when she sets off and swings on when she brakes, on a soft spring pushed by the change of her speed. The chest leans against it. */
+  nod(p, dt, speed) {
+    const T = this.weight ||= { x: 0, v: 0, a: 0, was: 0, run: 0 }, n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; if (!dt) return; const a = clamp((speed - T.was) / dt, -10, 10); T.was = speed;
+    for (let i = 0; i < n; i++) { T.a += ((a > 0 ? a : .72 * a) - T.a) * (1 - Math.exp(-h * 18)); T.v += (-this.figure.toss * T.a - 78 * T.x - 8.6 * T.v) * h; T.x += T.v * h; }
+    const x = 28 * Math.tanh(T.x / 28) * (1 - .6 * this.air), run = this.run * (1 - this.air), t = this.time; T.run += (run - T.run) * (1 - Math.exp(-dt * 20)); // and it never finds quite the same place
+    p.headPitch += x + 11 * (run - T.run) + T.run * 3 * sin(t * 1.17); p.headRoll += run * 1.6 * sin(t * .83 + 1); p.pitch -= .28 * x; p.hat += .35 * x; p.earFwd -= .5 * x;
+  }
+  get gait() { return RUNS[this.figure.run] || runPose; }
+  pose(phase) { return phase < 0 ? idlePose(0) : this.gait(phase); }
+  freeze(phase) { this.phase = phase; this.apply(this.pose(phase)); }
 
   /** The thighs push the skirt of the shirt in front of them instead of going through it. Works on the 65 x 41 grid of tunicGeometry:
    * every point moves straight out from the middle until it is outside the thigh; its neighbours follow, so that the cloth stays smooth.
@@ -602,8 +663,8 @@ export class Goblin extends THREE.Group {
     const g = this.shirt.geometry, p = g.attributes.position, n = g.attributes.normal, W = 65, C = this._cloth ||= { p: p.array.slice(), n: n.array.slice(), out: new Float32Array(W), was: new Float32Array(p.count), lift: 0, speed: 0, m: new THREE.Matrix4(), legs: this.legs.map(() => ({ a: new THREE.Vector3(), d: new THREE.Vector3() })), r: Float64Array.from({ length: p.count }, (_, i) => Math.hypot(p.array[i * 3], p.array[i * 3 + 2]) || 1) }, P = C.p, N = C.n, t = C.out, was = C.was;
     this.hips.updateMatrix(); C.m.copy(this.hips.matrix); C.m.elements[12] += this.body.position.x; C.m.elements[13] += this.body.position.y; C.m.elements[14] += this.body.position.z; C.m.invert();
     const dt = Math.min(.05, this.dt || 0), sink = dt ? Math.exp(-dt * 11) : 0, air = this.air || 0, run = (this.run || 0) * (1 - air), hem = -.249 * this.figure.skirt, T = this.time || 0;
-    const want = air * clamp(-(this.vy || 0) / 7, -.25, 1) * .085 + run * .012; C.speed += ((want - C.lift) * 210 - C.speed * 13) * dt; C.lift += C.speed * dt; this.dt = 0;
-    const legs = C.legs; this.legs.forEach((L, i) => { legs[i].a.copy(L.leg.position).applyMatrix4(C.m); legs[i].d.set(0, -1, 0).applyQuaternion(L.leg.quaternion).transformDirection(C.m); }); const R = this.shape.legR * this.figure.leg, wide = (this.fast || 0) * (this.clip || 0), len = knee + .06, most = this.figure.knee ? .12 + .2 * (this.knee || 0) + .13 * wide : this.figure.give || .055; // short legs swing out so flat that the cloth would become a spike
+    const want = air * clamp(-(this.vy || 0) / 7, -.25, 1) * .085 + run * (this.figure.flare || .012) + (this.hops ? air * (.06 + .22 * clamp(.42 - (this.vy || 0) / 7) + .08 * this.back) + .12 * this.duck + .11 * clamp(this.soft?.x || 0) : 0); C.speed += ((want - C.lift) * 210 - C.speed * 13) * dt; C.lift += C.speed * dt; this.dt = 0;
+    const legs = C.legs; this.legs.forEach((L, i) => { legs[i].a.copy(L.leg.position).applyMatrix4(C.m); legs[i].d.set(0, -1, 0).applyQuaternion(L.leg.quaternion).transformDirection(C.m); }); const R = this.shape.legR * this.figure.leg, wide = Math.max((this.fast || 0) * (this.clip || 0), this.figure.flare ? Math.max(run, air, this.duck, clamp(this.soft?.x || 0)) : 0), len = knee + .06, most = this.figure.knee ? .12 + .2 * (this.knee || 0) + .13 * wide : (this.figure.give || .055) + (this.hops ? .15 * Math.max(run, air, this.duck, clamp(this.soft?.x || 0)) : 0); // short legs swing out so flat that the cloth would become a spike
     for (let j = 0; j < p.count / W; j++) {
       const y = P[j * W * 3 + 1]; if (y > -.03) continue; const inner = j > 33, r = R + (inner ? .016 : .040), fade = smooth(-.03, -.12, y);
       for (let i = 0; i < W; i++) {
@@ -645,7 +706,7 @@ export class Goblin extends THREE.Group {
     const low = 0; this.body.position.set(p.sway, p.bob + F.rise - low, p.lean); // up on his toes while running
     const swing = this.swing || [0, 0, 0]; rot(this.hips, p.hipPitch, p.hipYaw + swing[1], swing[2]); this.hips.position.x = swing[0];
     rot(this.chest, p.pitch, p.yaw, p.roll);
-    rot(this.scarf, (p.headPitch + (F.nod || 0)) * .5, p.headYaw * .5, p.headRoll * .35);
+    rot(this.scarf, (p.headPitch + (F.nod || 0)) * (this.hops ? .5 - .24 * this.back : .5), p.headYaw * .5, p.headRoll * .35); if (this.hops) this.scarf.position.y = .4 + F.up - .025 * this.back; // no gap at the throat
     rot(this.head, p.headPitch + (F.nod || 0), p.headYaw, p.headRoll);
     // Breathing: the chest swells, everything attached to it keeps its size and is only carried along
     const bx = 1 + .035 * p.breath, by = 1 + .016 * p.breath, bz = 1 + .055 * p.breath;

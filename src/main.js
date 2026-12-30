@@ -65,7 +65,7 @@ function startDisco() {
   magic.fire('spark', d.x, d.y, d.z, 1, 1); magic.fire('spark', d.x, d.y + 1, d.z, .7, 1); magic.wind(d.x, d.y, d.z, { turns: 2.5, high: 2.2, wide: .95, life: 1.4, power: 1 }); toast('Diskosvamp! Alting danser', 2600);
 }
 function stopDisco() { if (disco < 0) return; disco = -1; goblin.stopParty(); audio.party(false); worlds.course.disco.ready = 3; }
-const JUMP = 8.7, SQUAT_TIME = .06; // he gathers for a moment first, too short to feel like a delay
+const JUMP = 8.7, TWICE = 7.1, SQUAT_TIME = .06; let spent = false, aloft = 0; // he gathers for a moment first, too short to feel like a delay
 // Soft contact shadow straight below him while jumping: shows where he lands
 const spot = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, uniforms: { a: { value: 0 } },
@@ -209,6 +209,12 @@ function step(dt) {
 
   buffer -= dt; coyote = squat > 0 ? 0 : grounded ? .16 : coyote - dt;
   if (buffer > 0 && coyote > 0 && !stun) { squat = goblin.figure.tuck ? goblin.windup : SQUAT_TIME; goblin.gather = true; coyote = buffer = 0; }
+  // Sofie jumps once more in the air. A press just before she lands is kept for the ground, and one that comes with the take-off is a finger that trembled
+  aloft = grounded ? 0 : aloft + dt; if (grounded) spent = false;
+  if (goblin.figure.twice && buffer > 0 && !grounded && coyote <= 0 && squat <= 0 && !stun && !busy) {
+    if (aloft < .09) buffer = 0; else if (!spent && !(vel.y < 0 && under > -50 && pos.y - under < -vel.y * buffer + 11 * buffer * buffer)) { spent = true; buffer = 0; vel.y = TWICE; goblin.again(); audio.play('jump', 12); magic.fire('spark', pos.x, pos.y, pos.z, .8); magic.wind(pos.x, pos.y, pos.z, { turns: 1.6, high: 1.2, wide: .6, life: .8, yaw: heading + 2.5 }); }
+  }
+  if (squat > 0 && goblin.figure.twice) buffer = 0;
   if (squat > 0 && (squat -= dt) <= 0) { squat = 0; vel.y = JUMP; grounded = false; coyote = 0; goblin.leap(); audio.play('jump'); if (under > -50 && pos.y - under < .8) { magic.fire('spark', pos.x, under, pos.z); magic.wind(pos.x + vel.x * .22, under, pos.z + vel.z * .22, { yaw: heading + 2.5 }); } }
   vel.y -= (grounded ? 18 : Math.abs(vel.y) < 2.2 ? 12 : vel.y > 0 ? 19 : 23) * dt; // hangs a little at the top, comes down briskly
   const y0 = pos.y, flew = !grounded; pos.y += vel.y * dt;
@@ -234,7 +240,7 @@ function step(dt) {
     if (b) { const { begin } = world.berries; audio.play('berry', b.i, (beat) => begin(b, beat)); navigator.vibrate?.(18); magic.fire('spark', b.x, b.y - .9, b.z, .8); magic.wind(pos.x, pos.y, pos.z, { turns: 2.2, high: 2.2, wide: .75, life: 1.1, yaw: heading }); for (let k = 0; k < 6; k++) { const a = k * 1.047; magic.star(b.x + Math.sin(a) * .45, b.y + .25 * Math.cos(a * 2), b.z + Math.cos(a) * .45, .5, .7, k * .035); } }
   }
   if (mode !== 'course') return;
-  for (const p of world.pads) if (vel.y <= 0 && Math.hypot(pos.x - p.x, pos.z - p.z) < p.r && pos.y < p.top) { vel.y = p.power; grounded = false; coyote = 0; p.t = 0; squat = 0; goblin.leap(p.power); magic.fire('spark', p.x, p.top, p.z); audio.play('bounce'); }
+  for (const p of world.pads) if (vel.y <= 0 && Math.hypot(pos.x - p.x, pos.z - p.z) < p.r && pos.y < p.top) { vel.y = p.power; grounded = spent = false; aloft = coyote = 0; p.t = 0; squat = 0; goblin.leap(p.power); magic.fire('spark', p.x, p.top, p.z); audio.play('bounce'); }
   for (const g of world.gems) if (!g.taken && Math.hypot(pos.x - g.x, pos.z - g.z) < .75 && Math.abs(pos.y + .85 - g.y) < 1.2) { g.taken = true; g.mesh.visible = false; got++; audio.play('gem'); navigator.vibrate?.(12); }
   const d = world.disco, away = Math.hypot(pos.x - d.x, pos.z - d.z);
   if (d.taken && disco < 0 && (d.ready -= dt) < 0 && away > 2.2) d.taken = false;
