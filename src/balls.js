@@ -12,8 +12,8 @@ const ANIMALS = [
   { kind: 'antenna', at: [1.5, -2.5] }, { kind: 'bear', floor: 'wood', at: [-2.6, 1.1] }, { kind: 'sprout', floor: 'meadow', at: [-.6, 1.3] },
   { kind: 'bunny', floor: 'wool', at: [-2.4, .9] }, { kind: 'horns', floor: 'choc', at: [-2.4, 1.1] },
 ];
-/** Three more of them, who come when the totem pole plays, one on each side and the blue one with the two ears farther out behind it, and leave when it stops. Places seen from the pole, the best one first: those one sees from the friend, also on a phone. */
-const GUESTS = [{ kind: 'horns', at: [[-.45, 2.5], [-2.2, 2.7], [-2.0, 8.3], [2.2, 9.9]] }, { kind: 'sprout', at: [[2.9, 1.55], [5.9, 2.9], [2.3, 4.6], [2.2, 10.2]] }, { kind: 'bunny', at: [[-1.7, -3.7], [4.5, .2], [5.8, 1.2], [-2.2, -4.3]] }], POP = .42, GONE = .5;
+/** Three more of them, who come when the totem pole plays, one on each side and the blue one with the two ears farther out in front, and leave when it stops. Places seen from the pole, the best one first: those one sees from the friend, also on a phone. */
+const GUESTS = [{ kind: 'horns', at: [[-.45, 2.5], [-2.2, 2.7], [-2.0, 8.3], [2.2, 9.9]] }, { kind: 'sprout', at: [[2.9, 1.55], [5.9, 2.9], [2.3, 4.6], [2.2, 10.2]] }, { kind: 'bunny', at: [[2.4, 4.1], [1.6, 4.5], [5.8, 1.2], [4.5, .2]] }], POP = .42, GONE = .5;
 const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 const made = new Map(); let lips = null; // both worlds show the same animals

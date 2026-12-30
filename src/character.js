@@ -304,7 +304,7 @@ const HOPS = { skip: {
   rise: { ...RISE, bob: .06, hipPitch: 1, pitch: -2, headPitch: -18, hat: -8, ...both(46, 62, 36, 6), wrist: 0, rx: .15, lx: .15, rz: -.05, rp: -46, rl: 0, lz: -.08, lp: -50, ll: .02 },
   top: { ...RISE, bob: .02, hipPitch: 5, pitch: 8, headPitch: 0, hat: 2, earUp: 56, earTip: 6, ...both(42, 76, 32, 10), wrist: 0, rx: .15, lx: .15, rz: -.14, rp: -34, rl: .15, lz: -.18, lp: -38, ll: .17 },
   fall: { ...RISE, bob: .03, hipPitch: 1, pitch: 4, headPitch: -4, hat: 8, earUp: 70, earTip: -8, ...both(34, 84, 32, 12), wrist: 0, rx: .16, lx: .16, rz: .02, rp: -14, rl: 0, lz: -.03, lp: -20, ll: .02, toe: 3 },
-  back: { ...RISE, bob: .02, hipPitch: -9, pitch: -9, headPitch: -46, hat: -6, earUp: 62, earTip: 10, earFwd: -4, ...both(-64, 134, -44, -4), wrist: 0, twist: -90, rx: .15, lx: .15, rz: -.27, rp: -62, rl: .17, lz: -.31, lp: -68, ll: .19 },
+  back: { ...RISE, bob: .02, hipPitch: -9, pitch: -9, headPitch: -46, hat: -6, earUp: 62, earTip: 10, earFwd: -4, ...both(-64, 134, -44, -4), wrist: 0, twist: -90, rx: .15, lx: .15, rz: -.14, rp: -40, rl: .14, lz: -.18, lp: -46, ll: .16 },
 } };
 /** Off from a run: the free leg reaches ahead and is the one she lands on, the other trails. [front foot forwards, height, pitch, the same for the back foot] going up, and coming down. */
 const OFFRUN = [[.30, .20, 24, -.33, .15, -74], [.25, .02, 16, -.34, .20, -78]];
@@ -486,6 +486,8 @@ export class Goblin extends THREE.Group {
     this.scarf = node(chest, 0, .4 + F.up, 0);
     mesh(B ? B.scarf(G) : arcUV(scarfGeometry(), 96).translate(0, -1.215, 0), M.scarf, this.scarf); const fuzz = (g, n, long, mat, parent) => mesh(B.shells(g, n, long), mat, parent, false); if (B) fuzz(B.scarf(G, 72, B.head ? 12 : 20), 2, .009, M.scarfFur, this.scarf);
 
+    if (B?.neck) mesh(B.neck(), M.skin, this.scarf);
+
     // head, hat and ears
     const head = this.head = node(chest, 0, G.headY + F.up, 0);
     const skull = new THREE.SphereGeometry(.335, 48, 32), sp = skull.attributes.position;
@@ -558,8 +560,8 @@ export class Goblin extends THREE.Group {
   choose() { this.bound = this.run > .5 ? 1 : 0; const f = ((8.9 + (this.phase - FOOTFALLS[0]) * 13) % 13 + 13) % 13; this.flip = !(f > .5 && f < 7); }
   /** Seconds between the button and the take-off, for figures with a jump of their own. */
   get windup() { return WINDUP[this.run > .5 ? 1 : 0]; }
-  /** Take-off */
-  leap(vy = 8.7) { if (!this.gather) this.choose(); this.gather = false; const H = this.hops; this.style = H ? { rise: H.rise, top: vary(H.top, .5), fall: vary(H.fall, .5) } : { rise: RISE, top: vary(TOP), fall: vary(FALL) }; this.leapt = vy; if (H) { this.thrown = false; this.sprung = true; this.kick = this.air > .5 ? (this.vy || 0) - vy : 0; this.pace = this.run; this.left = (this.phase - FOOTFALLS[0] + 1) % 1 < .5; } } // `left`: the leg that swings ahead
+  /** Take-off. `step`: with one foot ahead as from a run, even if she stood still. */
+  leap(vy = 8.7, step = false) { if (!this.gather) this.choose(); this.gather = false; const H = this.hops; this.style = H ? { rise: H.rise, top: vary(H.top, .5), fall: vary(H.fall, .5) } : { rise: RISE, top: vary(TOP), fall: vary(FALL) }; this.leapt = vy; if (H) { this.thrown = false; this.sprung = true; this.kick = this.air > .5 ? (this.vy || 0) - vy : 0; this.pace = step ? 1 : this.run; this.left = (this.phase - FOOTFALLS[0] + 1) % 1 < .5; } } // `left`: the leg that swings ahead
   /** Starts the victory hops. */
   cheer() { this.party = 0; this.act = CHEER; this.gather = false; return this.act.seconds; }
   /** Starts the disco dance, DANCE.seconds long. */

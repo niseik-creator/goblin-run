@@ -45,6 +45,9 @@ export const scarf = (G, nu = RIBS * 5, nv = 16, grow = 0) => surface(nu, nv, (u
   const r = .248 + .030 * sa + ca * (.028 + grow) + face * (.012 * puff(u, RIBS) - .005) + .012 * face * (1 - sa * sa) + .005 * sin(th * 3 + 2);
   return [sin(th) * r, cy + sa * (hh + grow) + .004 * sin(th * 4), cos(th) * r * .98 + .006 + .012 * f];
 });
+/** Her neck, seen from the joint of the collar: it closes the collar and goes up into the head, so that nobody looks down into the dress when she throws the head back. */
+const NECK = curve([[0, .262, .000], [.22, .235, .040], [.42, .190, .066], [.58, .160, .100], [.74, .150, .150], [1, .146, .240]]);
+export const neck = () => rest(surface(36, 14, (u, v) => { const [r, y] = NECK(v), th = u * TAU; return [sin(th) * r, y, cos(th) * r * .96 + .008]; }), 1);
 /** Height from the hips and radius. */
 const LINE = [[.47, .12], [.455, .19], [.42, .238], [.35, .262], [.24, .264], [.10, .276], [0, .290], [-.12, .315], [-.22, .338], [-.29, .348], [-.325, .347], [-.347, .334], [-.354, .315]];
 const ARC = [0]; for (let i = 1; i < LINE.length; i++) ARC.push(ARC[i - 1] + hypot(LINE[i][0] - LINE[i - 1][0], LINE[i][1] - LINE[i - 1][1]));
@@ -94,16 +97,26 @@ export const EAR = { at: [.362, .037, -.075], rest: [13, 0, -38] };
 const CUP = curve([[0, 0, -.058, 1], [.12, .30, -.053, 1], [.24, .56, -.036, .9], [.35, .73, -.014, .55], [.44, .84, .004, .1], [.52, .925, .010, -.1], [.60, .985, .003, -.5], [.67, 1, -.012, -.6], [.74, .965, -.027, -.2], [.82, .84, -.044, 0], [.91, .52, -.066, 0], [1, 0, -.076, 0]]);
 const earShape = () => once('earShape', () => {
   const R = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...EAR.rest.map((a) => a * D), 'YXZ')).invert(), P = EDGE3.map(([x, y, z]) => new V3((x - (x - 184) * .03) * .00213 - EAR.at[0], (1892 - (y - 1020) * .97 - 1020) * .00213 - 1.72 - EAR.at[1], -(z + 5 + max(0, z - 60) * .10) * .00213 - EAR.at[2]).applyMatrix4(R)), C = new THREE.CatmullRomCurve3(P, true, 'centripetal'), O = C.getSpacedPoints(40).slice(0, 40), M = O.reduce((a, q) => a.add(q), new V3()).divideScalar(40), n = new V3();
-  O.forEach((q, i) => { const a = q.clone().sub(M), b = O[(i + 1) % 40].clone().sub(M); n.add(a.cross(b)); }); n.normalize(); const tip = P[0].clone().sub(M), front = new V3(.6, 0, .8).applyMatrix4(R); if (n.dot(front) < 0) n.negate(); M.addScaledVector(tip, -.10); return { O, M, n, tip };
+  O.forEach((q, i) => { const a = q.clone().sub(M), b = O[(i + 1) % 40].clone().sub(M); n.add(a.cross(b)); }); n.normalize(); const tip = P[0].clone().sub(M), front = new V3(.6, 0, .8).applyMatrix4(R); if (n.dot(front) < 0) n.negate(); M.addScaledVector(tip, -.10);
+  const into = new V3(-1, 0, .10).applyMatrix4(R).normalize(), to = new V3(-.56, 0, .83).applyMatrix4(R).normalize(), most = Math.max(...O.map((q) => q.clone().sub(M).dot(to))); return { O, M, n, tip, into, to, most }; // into the head; and the side of the ear that is turned to the hat
 });
 /** A middle joint of the ear, for its soft tip. */
 export const earTip = () => { const { M, tip } = earShape(); return M.clone().addScaledVector(tip, .25).toArray(); };
+/** Across the ear at the share u of its edge and v of the way over it. */
+const leaf = ({ O, M, n, tip }, u, v) => { const [k, h] = CUP(v), q = O[Math.round(u * 40) % 40], x = q.x - M.x, y = q.y - M.y, z = q.z - M.z, far = clamp((x * tip.x + y * tip.y + z * tip.z) / tip.lengthSq()), t = lerp(1, .62, far * k); return [M.x + x * k + n.x * h * t, M.y + y * k + n.y * h * t, M.z + z * k + n.z * h * t]; };
+/** The root behind the ear, hidden by the leaf: it begins on the back of the ear itself, all the way round, draws together softly and goes into the hat as a round stem. No edge and no gap: the ear is fast there. */
+const root = (E, turned) => {
+  const { M, n, into, to, most } = E, A = M.clone().addScaledVector(to, most * .30).addScaledVector(n, -.062), a = new V3(), b = new V3(), c = new V3(), g = surface(40, 14, (u, v) => {
+    a.set(...leaf(E, turned ? 1 - u : u, .895)).addScaledVector(n, .006); b.copy(a).sub(A); b.addScaledVector(into, -b.dot(into)).setLength(.074).add(A); c.copy(b).addScaledVector(into, .21); b.addScaledVector(into, .012);
+    return a.multiplyScalar((1 - v) * (1 - v)).addScaledVector(b, 2 * v * (1 - v)).addScaledVector(c, v * v).toArray(); }), p = g.attributes.position, m = g.attributes.normal, at = 7 * 41 + 5;
+  b.set(p.getX(at), p.getY(at), p.getZ(at)).sub(A); b.addScaledVector(into, -b.dot(into)); if (!turned && b.x * m.getX(at) + b.y * m.getY(at) + b.z * m.getZ(at) < 0) return root(E, true); return rest(chainSkin(g, () => 0));
+};
 /** Her own ears: a plump leaf, hollow in front, with a soft rolled rim and a round back. */
 export const ear = () => {
-  const { O, M, n, tip } = earShape(), N = 40, L = tip.lengthSq(), g = surface(N, 18, (u, v) => { const [k, h] = CUP(v), q = O[Math.round(u * N) % N], x = q.x - M.x, y = q.y - M.y, z = q.z - M.z, far = clamp((x * tip.x + y * tip.y + z * tip.z) / L), t = lerp(1, .62, far * k); return [M.x + x * k + n.x * h * t, M.y + y * k + n.y * h * t, M.z + z * k + n.z * h * t]; });
+  const E = earShape(), { O, M, n, tip } = E, N = 40, L = tip.lengthSq(), g = surface(N, 18, (u, v) => leaf(E, u, v));
   { const a = O[0].clone().sub(M).cross(O[1].clone().sub(M)); if (a.dot(n) > 0) { const q = g.index.array; for (let i = 0; i < q.length; i += 3) { const t = q[i]; q[i] = q[i + 1]; q[i + 1] = t; } const m = g.attributes.normal.array; for (let i = 0; i < m.length; i++) m[i] *= -1; } }
   { const m = g.attributes.normal; for (let i = 0; i <= N; i++) { m.setXYZ(i, n.x, n.y, n.z); m.setXYZ(18 * (N + 1) + i, -n.x, -n.y, -n.z); } } // the two middles
-  const uv = g.attributes.uv; chainSkin(g, (x, y, z) => smooth(-.25, .85, ((x - M.x) * tip.x + (y - M.y) * tip.y + (z - M.z) * tip.z) / L)); return rest(g, 1, (i) => CUP(uv.getY(i))[2]);
+  const uv = g.attributes.uv; chainSkin(g, (x, y, z) => smooth(-.25, .85, ((x - M.x) * tip.x + (y - M.y) * tip.y + (z - M.z) * tip.z) / L)); return mergeGeometries([rest(g, 1, (i) => CUP(uv.getY(i))[2]), root(E)]);
 };
 
 // ---------------------------------------------------------------- boots, origin at the ankle, sole at y = -.33 like the others
