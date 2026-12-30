@@ -1,10 +1,10 @@
-"""Renders src/assets/beat808.mp3: two bars of beat 1, two bars of the drums of beat 2 and one of each of its bass notes (`mix` in src/beat808.js puts the eight bars together), with tempo, steps and bass from src/beat808.js.
+"""Renders src/assets/beat808.mp3: two bars of beat 1, two bars of the drums of beat 2 and one of each note of its basses (`mix` in src/beat808.js puts them together), with tempo, steps and bass from src/beat808.js.
 No recordings are used. The sounds are models of the circuits of the Roland TR-808, after
   Werner, Abel, Smith: A physically-informed, circuit-bendable, digital model of the Roland TR-808 bass drum circuit, DAFx-14
   Werner, Abel, Smith: The TR-808 cymbal: a physically-informed, circuit-bendable, digital model, ICMC/SMC 2014 (six oscillators, two band-passes)
 The spectra (LOOK) and decays are set to numbers measured on recordings of a real machine (Michael Fischer's set of 1994; "absolutely free", but
 without a licence, so it was only measured).
-The bass of beat 2 is an analogue mono synth: a sawtooth through a low-pass of 24 dB an octave.
+The bass of beat 2 is a small analogue mono synth, dry: a square and a sawtooth through a low-pass of 24 dB an octave that closes quickly.
 Usage: python tools/beat808.py   (needs numpy and ffmpeg)"""
 import os, re, subprocess
 import numpy as np
@@ -13,7 +13,7 @@ SR = 44100; HERE = os.path.dirname(os.path.abspath(__file__)); js = open(f'{HERE
 STEPS = {}
 for beat, block in re.findall(r"^  (\d): \{\n(.*?)^  \},", js, re.S | re.M):
     for snd, steps in re.findall(r"sound: '(\w+)', steps: \[([\d, ]+)\]", block): STEPS.setdefault(int(beat), {}).setdefault(snd, set()).update(int(x) - 1 for x in steps.split(','))
-BASS = [[int(x) for x in q] for q in re.findall(r"\[(\d+), (\d+), (\d+)\]", re.search(r"BASS = \[(.*?)\n\];", js, re.S)[1])]; NOTES = sorted({m for _, m, _ in BASS})
+NOTES = sorted({int(m) + up for m in re.findall(r"\[\d+, (\d+), [\d.]+\]", re.search(r"const EB = (.*?), F =", js)[1]) for up in (0, 2)})
 DRY, PAD, NOTE = (float(re.search(rf"\b{k} = ([\d.]+)", js)[1]) for k in ('DRY', 'PAD', 'NOTE'))
 rng = np.random.default_rng(808); pi = np.pi; T = lambda d: np.arange(int(d * SR)) / SR; peak = lambda x: x / np.abs(x).max()
 EDGE = [20, 80, 150, 250, 500, 1000, 2000, 4000, 8000, 12000, 20000]
@@ -50,14 +50,15 @@ def opened(): t = T(.6); return metal('open', t, np.clip(t / .0015, 0, 1) * np.e
 def cowbell():
     t = T(.7); e = (.80 * np.exp(-t / .0125) + .24 * np.exp(-t / .105)) * np.clip(t / .0005, 0, 1); x = .28 * square(540, t, .44) + square(800, t, .5); return peak(shaped(x, 'cowbell', e) * e * np.clip((.7 - t) / .1, 0, 1))
 def bass(midi, steps):
-    # Sawtooth, 24 dB an octave at 1200 Hz with a little resonance; at the start of a note the filter stands 1.4 octaves higher (35 % of four). Built from its
-    # overtones, each as strong and as late as the filter lets it through, so that nothing folds back
-    f0 = 440 * 2 ** ((midi - 69) / 12); gate = steps * S; t = T(gate + .12); fall = np.exp(-t / .060); fc = 1200 * 2 ** (1.4 * (.25 + .75 * fall)) / 2 ** (1.4 * .25); x = np.zeros(len(t))
-    for k in range(1, int(9000 / f0)):
-        p = 1 / (1 + 1j * k * f0 / fc) ** 4; H = p * 1.8 / (1 + .8 * p); x += np.abs(H) / k * np.sin(2 * pi * k * f0 * t + np.angle(H))
-    e = (.25 + .75 * fall) * np.clip(t / .0004, 0, 1) * np.where(t > gate, np.exp(-(t - gate) / .013), 1) * np.clip((t[-1] - t) / .02, 0, 1); return np.tanh(1.6 * x * e) / 1.5
+    # The user's description: ten overtones as 1/n, the even ones upside down and at .65, the fundamental once more at .53; low-pass 1500 Hz, 12 dB an octave; tanh with drive 1.3; 4 ms attack, then exp(-5.5 t).
+    # The fade of 10 ms at the end of each note is made in src/beat808.js, where the lengths are
+    f0 = 440 * 2 ** ((midi - 69) / 12); t = T(steps * S); x = .53 * np.sin(2 * pi * f0 * t)
+    for k in range(1, 11): x += (1 if k % 2 else -.65) / k * np.sin(2 * pi * k * f0 * t)
+    c = np.tan(pi * 1500 / SR); g = 1 / (1 + 2 ** .5 * c + c * c); b0, a1, a2 = c * c * g, 2 * (c * c - 1) * g, (1 - 2 ** .5 * c + c * c) * g; y = np.zeros(len(x)); x1 = x2 = y1 = y2 = 0.
+    for i, v in enumerate(x): w = b0 * (v + 2 * x1 + x2) - a1 * y1 - a2 * y2; x2, x1, y2, y1 = x1, v, y1, w; y[i] = w
+    return np.tanh(1.3 * y) * np.clip(t / .004, 0, 1) * np.exp(-5.5 * t)
 MAKE = {'kick': kick, 'snare': snare, 'clap': clap, 'closed': closed, 'open': opened, 'cowbell': cowbell}
-LEVEL = {'kick': 1, 'snare': .80, 'clap': .72, 'closed': .40, 'open': .36, 'cowbell': .46, 'bass': .62}   # the knobs of the machine
+LEVEL = {'kick': 1, 'snare': .80, 'clap': .72, 'closed': .40, 'open': .36, 'cowbell': .46, 'bass': .43}   # the knobs of the machine
 # What a new hit silences: the kick has one resonator, and a closed hat shuts the open one
 CUT = {'kick': ['kick'], 'closed': ['closed', 'open'], 'open': ['closed', 'open'], 'snare': [], 'clap': [], 'cowbell': ['cowbell']}
 N = 32; size = int(round(N * S * SR)); first = {k: f() for k, f in MAKE.items()}; pad = int(.2 * SR); SAME = {}
@@ -78,7 +79,7 @@ def play(beat, dry=False):
     x = sum(v * LEVEL[k] for k, v in voices.items()) / 1.25; return (x * DRY if dry else warm(x) * .84)[size:]
 def write(x, dst, rate): subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ac', '1', '-ar', str(SR), '-i', '-', '-c:a', 'libmp3lame', '-b:a', rate, dst], input=x.astype(np.float32).tobytes(), check=True); print(dst, round(len(x) / SR, 2), 's', os.path.getsize(dst), 'bytes, peak', round(float(np.abs(x).max()), 2), 'rms', round(float(x.std()), 3))
 if __name__ == '__main__':
-    print(BPM, 'BPM', STEPS, BASS); one, two = play(1), play(2, dry=True); low = []; gap = np.zeros(int(round(.05 * SR)))
+    print(BPM, 'BPM', STEPS, NOTES); one, two = play(1), play(2, dry=True); low = []; gap = np.zeros(int(round(.05 * SR)))
     for m in NOTES: x = np.zeros(int(round(NOTE * SR))); y = bass(m, 2.2)[:len(x)] * LEVEL['bass'] / 1.25 * DRY; x[:len(y)] = y; low += [x, gap]
     # A click marks where the file really begins (see `ready` in src/audio.js); each beat with .2 s of its loop repeated at both ends
     write(np.concatenate([np.zeros(int(.05 * SR)), np.full(40, .8), np.zeros(int(.15 * SR) - 40), *(np.concatenate([x[-pad:], x, x[:pad]]) for x in (one, two)), *low]), f'{HERE}/../src/assets/beat808.mp3', '112k'); assert np.abs(two).max() < .98

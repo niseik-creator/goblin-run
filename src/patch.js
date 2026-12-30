@@ -6,15 +6,15 @@ import { FLOORS, pattern } from './floors.js';
 import { lerp, smooth } from './geo.js';
 
 const { min, max, hypot, abs, sin, cos, exp, sqrt } = Math, clamp = (x, a = 0, b = 1) => min(b, max(a, x));
-const X0 = -11.62, X1 = -3.0, Z0 = -5.5, Z1 = 4.9, N = 256, GREY = 0x918a89, EDGE = .30; // the outline that counts for feet lies a little inside
+const X0 = -11.62, X1 = -1.0, Z0 = -.5, Z1 = 11.0, N = 256, GREY = 0x918a89, EDGE = .30; // the outline that counts for feet lies a little inside
 /** Blobs and arms: [x, z, radius, when it is reached (0-1)]. Neighbours in a chain are joined by an arm that tapers. */
-const GRASS = [[[-8.9, 1.2, 1.5, 0], [-8.75, 2.45, 1.55, .3], [-7.3, 3.2, .95, .55], [-6.6, 2.7, .6, .6]], [[-8.75, 2.45, 1.3, .3], [-10.35, 1.5, 1.35, .5]], [[-6.9, -2.2, 1.0, 0], [-6.15, -3.1, 1.15, .3]], [[-9.4, -2.6, 1.2, 0], [-9.7, -4.1, 1.15, .4]], [[-5.7, .4, .9, 0], [-4.75, .55, .75, .35]], [[-6.75, 3.05, 1.2, .3], [-6.0, 1.5, 1.25, .1], [-5.45, 2.35, 1.15, .4], [-4.1, 1.85, .95, .6], [-3.95, 3.1, .85, .7], [-5.0, 3.75, .8, .7]]];
-const CHOC = [[[-5.75, -1.55, .55, .02], [-4.95, -1.45, 1.12, .2], [-4.45, -.55, .72, .32], [-4.55, .35, .34, .45], [-4.95, 1.05, .30, .55], [-5.35, 1.62, .40, .65], [-5.95, 1.98, .20, .78], [-6.25, 2.42, .10, .86]], [[-4.95, 1.05, .22, .55], [-4.35, 1.55, .20, .72], [-4.2, 2.05, .13, .8]], [[-5.35, 1.62, .3, .65], [-5.2, 2.3, .15, .82]],
-  [[-7.2, -4.0, .16, .30], [-7.85, -4.15, .82, .4], [-8.8, -4.35, .42, .5], [-9.55, -3.75, .40, .58], [-10.25, -3.2, .85, .66], [-10.75, -2.2, .24, .78], [-10.7, -1.55, .12, .86]],
-  [[-5.0, 2.72, .11, .9]], [[-6.42, 2.78, .09, .92]], [[-4.05, 2.45, .09, .9]], [[-5.95, -2.35, .16, .4]], [[-6.55, -3.75, .20, .46]], [[-6.05, -4.0, .10, .5]], [[-10.55, -1.05, .10, .92]], [[-9.05, -3.45, .12, .7]], [[-3.55, -.2, .13, .6]]]; // the last ones are drops
-const WOOL = [[[-5.45, 2.62, .72, .35], [-4.75, 2.85, .98, .5], [-4.15, 2.35, .55, .65]], [[-4.75, 2.95, .8, .5], [-5.35, 3.55, .5, .7]]];
+const GRASS = [[[-8.0, 1.5, 1.3, 0], [-9.2, 2.9, 1.7, .15], [-9.4, 4.5, 1.45, .35], [-8.7, 5.7, 1.45, .5], [-9.5, 7.3, 1.25, .7], [-10.0, 8.6, .9, .85]], [[-6.6, 1.9, 1.1, 0], [-5.0, 2.4, 1.15, .2], [-3.7, 2.5, .75, .4]], [[-6.7, 2.4, 1.1, .05], [-6.2, 4.2, 1.35, .25], [-6.4, 6.2, 2.05, .45], [-7.0, 8.1, 1.35, .7], [-6.2, 9.4, .85, .85]], [[-9.5, 4.5, .9, .35], [-7.7, 4.2, 1.0, .4], [-6.1, 4.2, .9, .35]], [[-6.4, 6.2, 1.2, .45], [-4.9, 7.3, 1.05, .6], [-3.6, 7.2, .9, .65]]];
+const CHOC = [[[-4.6, 2.65, .60, .18], [-4.0, 3.55, .34, .26], [-3.05, 4.65, 1.22, .3], [-3.35, 5.75, .72, .42], [-4.35, 5.65, .34, .5], [-5.05, 5.0, .30, .58], [-5.75, 4.65, .42, .66], [-6.6, 4.62, .19, .78], [-7.15, 4.95, .10, .86]], [[-3.35, 5.75, .30, .45], [-3.15, 6.7, .30, .55], [-3.85, 7.35, .62, .6], [-2.75, 7.75, .20, .72], [-2.25, 8.35, .11, .85]], [[-3.05, 4.65, .40, .35], [-2.15, 3.75, .38, .5], [-1.95, 3.05, .13, .65]], [[-4.6, 2.65, .20, .22], [-5.35, 3.05, .13, .4]],
+  [[-7.55, 8.35, .15, .6], [-8.25, 8.75, .72, .68], [-9.05, 9.4, .42, .78], [-9.75, 9.3, .13, .9]], [[-8.25, 8.75, .22, .68], [-8.1, 9.75, .14, .85]], [[-10.45, 3.95, .13, .5], [-10.75, 4.6, .28, .6]],
+  [[-5.35, 3.75, .10, .6]], [[-7.65, 5.55, .11, .9]], [[-1.65, 5.2, .15, .6]], [[-1.95, 5.85, .09, .7]], [[-7.35, 3.35, .12, .4]], [[-8.75, 7.6, .13, .75]], [[-10.35, 9.85, .10, .95]], [[-4.75, 4.45, .09, .55]]]; // the last ones are drops
+const WOOL = [[[-3.95, 7.95, .75, .6], [-4.6, 8.75, 1.05, .7], [-5.55, 8.95, .55, .82]], [[-4.6, 8.75, .8, .7], [-3.45, 9.25, .55, .85]], [[-10.3, 5.65, .80, .55], [-10.05, 6.55, .85, .65]]];
 /** A little hill of grass, and the chocolate that swells where the slab has broken out of it. */
-const KNOLL = { x: -8.62, z: 2.42, r: 1.15, h: .27 };
+const KNOLL = { x: -9.2, z: 2.9, r: 1.15, h: .27 };
 
 const near = (x, z, list) => { // distance inside, and when that place is reached
   let d = -9, at = 1; const join = (e, t) => { const k = .22, h = clamp(.5 + .5 * (e - d) / k); if (e > d - .5) at = lerp(at, t, h); d = lerp(d, e, h) + k * h * (1 - h); };
@@ -30,10 +30,11 @@ export const inside = {
 };
 export const hill = (x, z) => KNOLL.h * smooth(KNOLL.r, .32, hypot(x - KNOLL.x, z - KNOLL.z));
 export const TOP = .034;
+const MID = [(X0 + X1) / 2, (Z0 + Z1) / 2];
 
 export function makePatch(parent) {
   // The picture: grass, chocolate, knitting, and how much is left of it towards the grey
-  const F = [0, 1, 2].map(() => new Float32Array(N * N)), px = new Uint16Array(N * N * 4), half = THREE.DataUtils.toHalfFloat, w = X1 - X0, d = Z1 - Z0; const far = (x, z) => smooth(5.75, 4.55, hypot((x + 7.75) * 1.12, (z + .55) * .98) + .35 * K.noise(x * 1.2, z * 1.2, 21));
+  const F = [0, 1, 2].map(() => new Float32Array(N * N)), px = new Uint16Array(N * N * 4), half = THREE.DataUtils.toHalfFloat, w = X1 - X0, d = Z1 - Z0; const far = (x, z) => smooth(6.45, 5.35, hypot((x + 6.35) * 1.06, (z - 5.2) * 1.0) + .35 * K.noise(x * 1.2, z * 1.2, 21));
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = X0 + (i + .5) / N * w, z = Z0 + (j + .5) / N * d, rim = min(1, min(x - X0, X1 - x, z - Z0, Z1 - z) / .3); [inside.grass(x, z), inside.choc(x, z), inside.wool(x, z), rim * far(x, z)].forEach((v, k) => { if (k < 3) F[k][j * N + i] = v; px[(j * N + i) * 4 + k] = half(clamp(v, -1.5, 1.5)); }); }
   const map = new THREE.DataTexture(px, N, N, THREE.RGBAFormat, THREE.HalfFloatType); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true;
   // The cloth: only where there is something, a little raised; every point knows when the ground gets there
@@ -65,6 +66,6 @@ export function makePatch(parent) {
   // What the feet feel, from the same picture
   const read = (k, x, z) => { const a = clamp((x - X0) / w * N - .5, 0, N - 1.001), b = clamp((z - Z0) / d * N - .5, 0, N - 1.001), i = Math.floor(a), j = Math.floor(b), q = j * N + i, G = F[k]; return lerp(lerp(G[q], G[q + 1], a - i), lerp(G[q + N], G[q + N + 1], a - i), b - j); };
   const ground = (kind, snd, tune, top, x, z, wide) => ({ x, z, wide, edge: (X, Z) => read(kind, X, Z) - (kind ? .02 : EDGE), top, h: top, snd, tune });
-  const solids = [ground(1, 'stone', 'choc', TOP + .002, -7.4, -.9, 4.6), ground(2, 'grass', 'wool', TOP + .001, -4.9, 2.9, 2.2), ground(0, 'grass', 'meadow', TOP, -7.6, -.4, 5.2), { x: KNOLL.x, z: KNOLL.z, r: KNOLL.r - .12, top: KNOLL.h + TOP, h: KNOLL.h, high: (x, z) => TOP + hill(x, z), snd: 'grass', tune: 'meadow' }];
+  const solids = [ground(1, 'stone', 'choc', TOP + .002, MID[0], MID[1], 5.8), ground(2, 'grass', 'wool', TOP + .001, MID[0], MID[1], 5.8), ground(0, 'grass', 'meadow', TOP, MID[0], MID[1], 5.8), { x: KNOLL.x, z: KNOLL.z, r: KNOLL.r - .12, top: KNOLL.h + TOP, h: KNOLL.h, high: (x, z) => TOP + hill(x, z), snd: 'grass', tune: 'meadow' }];
   return { mesh, solids: solids.slice(0, 3), /** This one waits until nobody stands there. */ knoll: solids[3], set grow(v) { U.uGrow.value = v; mesh.visible = v > 0; }, get grow() { return U.uGrow.value; } };
 }

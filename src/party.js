@@ -1,4 +1,4 @@
-// What comes out round the totem pole when the bass sets in: a ground of grass, melting chocolate and knitting, five jelly friends and four berries from the musical floors, each in its own
+// What comes up before the totem pole when the bass sets in, as a board to play on: a ground of grass, melting chocolate and knitting, five jelly friends and four berries from the musical floors, each in its own
 // way on the beat. They sink again when the pole stops. At rest nothing of it is there: it cannot be seen, stepped on or touched.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -13,21 +13,22 @@ import { BPM } from './beat808.js';
 
 const { sin, cos, PI, exp, min, max, hypot, floor } = Math, STEPS = BPM / 15, FLAT = { x: 0, z: 0 };
 /** The slab of chocolate that sticks up at a slant: its middle, half its side, how it is turned, how far one side is lifted. */
-const SLAB = { x: -5.02, z: -1.72, half: .66, yaw: .5, rise: .25, mid: .27, thick: .17 };
-/** The friends: floor and number there, place, the way they look, when they come (in sixteenths after the ground) and how. */
+const SLAB = { x: -3.05, z: 4.65, half: .66, yaw: .5, rise: .25, mid: .27, thick: .17 };
+/** The board lies before the pole, where the camera looks. Two ways lead from friend to friend out to the orchestra in the middle of it: over the hill on the left, and over the slab and the knitting on the right.
+ * The friends: floor and number there, place, the way they look, when they come (in sixteenths after the ground) and how. */
 const FRIENDS = [
-  { tune: 'choc', n: 0, x: SLAB.x, z: SLAB.z, yaw: -.35, at: 5, how: 'over' }, // on the slant, looking out over it all
-  { tune: 'meadow', n: 1, x: -6.12, z: -3.02, yaw: -.55, at: 9, how: 'peep' }, // peeps out from behind the rock
-  { tune: 'meadow', n: 0, x: -8.62, z: 2.42, yaw: .55, at: 3, how: 'spin' }, // king of the little hill
-  { tune: 'choc', n: 2, x: -10.28, z: -3.12, yaw: .95, at: 12, how: 'spin' }, // these two sit behind the pole and look at each other
-  { tune: 'choc', n: 1, x: -8.02, z: -4.18, yaw: -.95, at: 14, how: 'over' },
+  { tune: 'choc', n: 0, x: SLAB.x, z: SLAB.z, yaw: -.35, at: 7, how: 'over' }, // on the slant, looking out over it all
+  { tune: 'meadow', n: 1, x: -8.65, z: 5.45, yaw: .45, at: 9, how: 'peep' },
+  { tune: 'meadow', n: 0, x: -9.2, z: 2.9, yaw: .3, at: 3, how: 'spin' }, // king of the little hill
+  { tune: 'choc', n: 2, x: -3.85, z: 7.4, yaw: -.55, at: 12, how: 'spin' }, // where the chocolate has run in under the knitting
+  { tune: 'choc', n: 1, x: -4.6, z: 2.7, yaw: .15, at: 5, how: 'over' },
 ];
-/** The berries: [which, x, height of the ground below it, z, when]. Most hang so high that one has to hop from a friend. */
-const BERRIES = [[6, -4.72, 1.70, -2.02, 7], [2, -6.02, 1.42, -2.98, 11], [7, -9.10, 1.36, -3.86, 16], [3, -10.62, 0, 1.02, 13]];
+/** The berries: [which, x, height of the ground below it, z, when]. Most hang so high that one has to hop from a friend: between the hill and the next one, over the edge of the slab, and beside the orchestra. */
+const BERRIES = [[6, -3.42, 1.62, 5.85, 10], [2, -4.95, 1.50, 7.0, 14], [7, -8.95, 1.40, 4.25, 11], [3, -9.75, 0, 7.75, 16]];
 /** Loose pieces of the bar: place, size, turn, tilt and lift, when. The first one has the yarn round it. */
-const BITS = [[-7.32, 2.86, .42, .5, .10, .02, 8], [-4.05, -1.05, .50, .9, -.16, .03, 6], [-5.92, -.62, .30, .3, .12, .0, 7], [-6.62, -4.12, .34, 1.1, .14, .02, 10], [-9.62, -2.62, .32, .2, -.12, .0, 13], [-4.52, 1.98, .30, .7, .10, .01, 9]];
-/** The strand that has come loose from the knitting: through the grass, round the piece of chocolate and up the hill. */
-const YARN = [[-5.35, 2.95], [-5.95, 2.72], [-6.35, 3.02], [-6.75, 3.30], [-7.08, 3.16], [-7.05, 2.72], [-7.30, 2.55], [-7.62, 2.74], [-7.60, 3.10], [-7.28, 3.20], [-7.02, 2.98], [-7.12, 2.58], [-7.52, 2.38], [-7.95, 2.72], [-8.12, 3.12], [-8.55, 3.30], [-8.95, 3.22], [-9.12, 3.00], [-8.98, 2.86], [-8.82, 3.00]];
+const BITS = [[-7.0, 8.2, .42, .5, .10, .02, 11], [-2.05, 3.55, .50, .9, -.16, .03, 6], [-4.3, 5.75, .30, .3, .12, .0, 8], [-8.75, 9.35, .34, 1.1, .14, .02, 13], [-2.55, 8.0, .32, .2, -.12, .0, 13], [-5.75, 4.45, .30, .7, .10, .01, 9]];
+/** The strand that has come loose from the knitting: through the grass, round the piece of chocolate and on. */
+const YARN = [[-5.35, 2.95], [-5.95, 2.72], [-6.35, 3.02], [-6.75, 3.30], [-7.08, 3.16], [-7.05, 2.72], [-7.30, 2.55], [-7.62, 2.74], [-7.60, 3.10], [-7.28, 3.20], [-7.02, 2.98], [-7.12, 2.58], [-7.52, 2.38], [-7.95, 2.72], [-8.12, 3.12], [-8.55, 3.30], [-8.95, 3.22], [-9.12, 3.00], [-8.98, 2.86], [-8.82, 3.00]].map(([x, z]) => [x + .32, z + 5.34]);
 const RISE = .62, SINK = .34; // seconds
 
 /** `friend`: makes one, see world.js; `buddy`: the one who starts the pole. */
@@ -48,8 +49,8 @@ export function makeParty(parent, solids, jellies, friend, pole, film) {
   const berries = makeBerries(group, null, BERRIES.map(([i, x, y, z]) => [i, x, y, z]), { ...film, still: film.run, rest() {} }, 60 / BPM); berries.list.forEach((b, i) => { b.of = berries; b.there = false; b.t = 99; add({ kind: 'berry', b, x: b.x, z: b.z, room: 1.0, at: BERRIES[i][4], high: b.y }); });
   // New blades: over the grass, and a few that come up through the edge of the chocolate and between the stitches
   const rnd = K.rnd, blades = [[], []], tint = (k, r) => new THREE.Color(k * (1.12 + r), k * 1.28, k), LAWN = (x, z) => 3.5 - hypot(x + 7.85, z + .6);
-  for (let i = 0, n = 0; i < 4200 && n < 210; i++) { const x = lerp(-11.5, -3.6, rnd()), z = lerp(-5.2, 4.6, rnd()), g = inside.grass(x, z), c = inside.choc(x, z), w = inside.wool(x, z), s = .62 + rnd() * .62, k = .86 + .14 * K.noise(x * .7, z * .7) + rnd() * .16, thin = rnd(); if (g < .12 || c > .05 || thin > smooth(0, 1.0, g) || (LAWN(x, z) > .9 && thin > .25) || (w > .1 && thin > .22) || hypot(x - pole.button.x, z - pole.button.z) < .78 || hypot(x - pole.x, z - pole.z) < 1.75) continue; if (FRIENDS.some((f) => hypot(f.x - x, f.z - z) < .5) || hypot(x - SLAB.x, z - SLAB.z) < .8) continue; n++; blades[0].push([x, TOP - .006 + hill(x, z), z, s * lerp(.5, 1, smooth(0, .8, g)), rnd() * 6.3, tint(k, 0)]); }
-  for (const [x, z, n, wide, tall] of [[-9.72, 2.55, 3, .28, .72], [-8.0, 1.62, 2, .16, .5], [-6.75, -3.5, 3, .22, .85], [-5.62, -2.35, 3, .20, .62], [-4.38, .98, 2, .14, .5], [-6.25, 2.05, 2, .16, .5], [-9.0, -4.85, 3, .3, .8], [-10.95, -2.55, 2, .2, .7], [-7.75, 3.55, 2, .2, .5]]) for (let j = 0; j < n; j++) { const b = j * 2.4 + rnd(), q = wide * Math.sqrt(j / n); blades[1].push([x + cos(b) * q, TOP - .02 + hill(x + cos(b) * q, z + sin(b) * q), z + sin(b) * q, tall * (1 - .5 * q / wide) * (.85 + .3 * rnd()), rnd() * 6.3, tint(.86 + rnd() * .2, rnd() * .12)]); }
+  for (let i = 0, n = 0; i < 4200 && n < 210; i++) { const x = lerp(-11.4, -1.6, rnd()), z = lerp(-.2, 10.4, rnd()), g = inside.grass(x, z), c = inside.choc(x, z), w = inside.wool(x, z), s = .62 + rnd() * .62, k = .86 + .14 * K.noise(x * .7, z * .7) + rnd() * .16, thin = rnd(); if (g < .12 || c > .05 || thin > smooth(0, 1.0, g) || (LAWN(x, z) > .9 && thin > .25) || (w > .1 && thin > .22) || hypot(x - pole.button.x, z - pole.button.z) < .78 || hypot(x - pole.x, z - pole.z) < 1.75) continue; if (FRIENDS.some((f) => hypot(f.x - x, f.z - z) < .5) || hypot(x - SLAB.x, z - SLAB.z) < .8 || solids.some((s) => s.throws && hypot(x - s.x, z - s.z) < s.r + .16)) continue; n++; blades[0].push([x, TOP - .006 + hill(x, z), z, s * lerp(.5, 1, smooth(0, .8, g)), rnd() * 6.3, tint(k, 0)]); }
+  for (const [x, z, n, wide, tall] of [[-10.3, 3.45, 3, .28, .72], [-7.95, 2.95, 2, .16, .5], [-9.45, 5.25, 3, .22, .85], [-7.95, 6.95, 3, .20, .62], [-5.45, 3.35, 2, .14, .5], [-5.75, 8.35, 2, .16, .5], [-10.3, 8.15, 3, .3, .8], [-3.75, 1.95, 2, .2, .7], [-6.75, 9.35, 2, .2, .5]]) for (let j = 0; j < n; j++) { const b = j * 2.4 + rnd(), q = wide * Math.sqrt(j / n); blades[1].push([x + cos(b) * q, TOP - .02 + hill(x + cos(b) * q, z + sin(b) * q), z + sin(b) * q, tall * (1 - .5 * q / wide) * (.85 + .3 * rnd()), rnd() * 6.3, tint(.86 + rnd() * .2, rnd() * .12)]); }
   const turf = [K.sown(0, blades[0]), K.sown(1, blades[1])], all = blades[0].length; group.add(...turf);
   // The yarn
   const curve = new THREE.CatmullRomCurve3(YARN.map(([x, z], i) => new THREE.Vector3(x, TOP + .022 + hill(x, z) + (i === 10 || i === 11 ? .05 : 0), z))), thread = new THREE.TubeGeometry(curve, 130, .024, 4), p = thread.attributes.position, u = thread.attributes.uv; { const col = new Float32Array(p.count * 3), a = new THREE.Color('#e58fb2'), b = new THREE.Color('#c05f8c'), c = new THREE.Color(); for (let i = 0; i < p.count; i++) { c.copy(a).lerp(b, .5 + .5 * sin(u.getX(i) * 520 + u.getY(i) * 6.283)); c.toArray(col, i * 3); } thread.setAttribute('color', new THREE.BufferAttribute(col, 3)); }

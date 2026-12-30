@@ -106,7 +106,7 @@ function enter(m) {
   if (L.slab) world.slab.color.set(L.slab);
   const c = sun.shadow.camera; c.left = c.bottom = -L.shadow; c.right = c.top = L.shadow; c.near = 1; c.far = 40; c.updateProjectionMatrix();
   $('m-studio').setAttribute('aria-pressed', m === 'studio'); $('m-course').setAttribute('aria-pressed', m === 'course'); $('hud').hidden = m !== 'course';
-  magic.clear(); trail.clear(); audio.calm(); for (const w of Object.values(worlds)) { w?.party?.clear(); w?.aura?.clear(); w?.berries.clear(); w?.balls.home(); w?.floaters?.home(); } pair.at = -99; heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; respawn(); restart(); camAt.copy(pos);
+  magic.clear(); trail.clear(); audio.calm(); for (const w of Object.values(worlds)) { w?.party?.clear(); w?.aura?.clear(); w?.organ?.clear(); w?.berries.clear(); w?.balls.home(); w?.floaters?.home(); } pair.at = -99; heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; respawn(); restart(); camAt.copy(pos);
   if (m === 'studio') setTimeout(fillCast, 250);
 }
 $('m-studio').onclick = () => { setMode('studio'); audio.play('click'); }; $('m-course').onclick = () => { if (!hushed && audio.muted) { audio.setMuted(false); showSound(); } setMode('course'); audio.play('click'); };
@@ -171,6 +171,8 @@ function brink() {
   const n = Math.sin(heading), c = Math.cos(heading), firm = (f, l) => { const x = pos.x + n * f + c * l, z = pos.z + c * f - n * l; return world.solids.some((s) => over(s, x, z) && Math.abs(topAt(s, x, z) - pos.y) < .75); };
   for (let d = .05; d < .5; d += .08) { gapAt = d; if (!firm(d, 0)) return 1; if (!firm(-d, 0)) return -1; if (!firm(0, d)) return 2; if (!firm(0, -d)) return -2; } return 0;
 }
+/** The orchestra: one stab for each landing, and how long he should fly to come down in time with the pole; else he always flies the same. */
+const stab = () => { navigator.vibrate?.(18); if (!('stabbed' in audio)) return null; audio.play('stab'); return audio.stabbed; }, inTime = (least) => (audio.step808 === null ? null : audio.hop(least));
 /** A slime ball lands or is kicked: its note, and a star as bright as the note. */
 function rung(b) { if (disco < 0) audio.play('ball', b.tune, b.n, b.a, b.i); if (!b.n) { navigator.vibrate?.(12); magic.fire('spark', b.x, b.y, b.z, .6); } if (b.a > .2) magic.star(b.x, b.y + .75, b.z, .2 + .5 * b.a, .5); }
 /** One that fell off the edge is home again, with a little magic. */
@@ -211,7 +213,7 @@ function step(dt) {
   pos.x = nx; pos.z = nz;
 
   buffer -= dt; coyote = squat > 0 ? 0 : grounded ? .16 : coyote - dt;
-  if (buffer > 0 && coyote > 0 && !stun) { squat = goblin.figure.tuck ? goblin.windup : SQUAT_TIME; goblin.gather = true; coyote = buffer = 0; }
+  if (buffer > 0 && coyote > 0 && !stun && !(carrier && carrier === world.organ?.solid)) { squat = goblin.figure.tuck ? goblin.windup : SQUAT_TIME; goblin.gather = true; coyote = buffer = 0; }
   // Sofie jumps once more in the air. A press just before she lands is kept for the ground, and one that comes with the take-off is a finger that trembled
   aloft = grounded ? 0 : aloft + dt; if (grounded) spent = false;
   if (goblin.figure.twice && buffer > 0 && !grounded && coyote <= 0 && squat <= 0 && !stun && !busy) {
@@ -234,6 +236,7 @@ function step(dt) {
     pos.y = floor; vel.y = 0; grounded = true; carrier = on; if (!on.dz && over(on, pos.x, pos.z, -.7)) safe.copy(pos); }
   else { grounded = false; carrier = null; }
 
+  if (world.organ) { const v = world.organ.step(dt, grounded && carrier === world.organ.solid, buffer > 0, stab, inTime); if (v) { vel.y = v; grounded = spent = goblin.gather = false; carrier = null; aloft = coyote = buffer = squat = 0; goblin.leap(v); magic.fire('spark', pos.x, pos.y, pos.z, .9, 1); } }
   const was = goblin.edge, now2 = poise(dt, grounded && !busy && !stun && squat <= 0 && mag < .1 && Math.hypot(vel.x, vel.z) < .5); goblin.edge = now2; if (now2 && !was && Math.abs(now2) === 1) audio.play('wobble');
   for (const [i, j] of world.jellies.entries()) { // every one of them has its own voice
     if (!j.solid) continue;    const on = grounded && carrier === j.solid; if (on && !j.on) { j.t = 0; j.hard = flew ? 1 : .25; if (j.play) audio.play(...j.play, flew ? 1 : .5); if (flew) { navigator.vibrate?.(15); for (let k = 0; k < 5; k++) { const a = k * 1.257 + i; magic.star(j.x + Math.sin(a) * .62, j.solid.top + .15 + .1 * (k % 2), j.z + Math.cos(a) * .62, .42, .7, k * .03); } } } j.on = on;
@@ -342,12 +345,13 @@ function show(dt, snap, part = 1) {
     // The boots touch down at these two points of the run cycle
     const b = goblin.phase + (goblin.phase < a ? 1 : 0);
     if (!grounded) flown += dt; else if (flown) { if (flown > .2) touched = time; flown = 0; } const quiet = time - touched < .16; // the foot a jump lands on is no step: the tune goes on with the next one
+    audio.walk(!won && disco < 0 && (speed > .15 || !grounded));
     if (grounded && !won && disco < 0 && speed > .15) for (const f of FOOTFALLS) if ((f > a && f <= b) || (f + 1 > a && f + 1 <= b)) { if (!quiet) audio.play('step', carrier?.snd, Math.min(1, speed), carrier?.tune); footprint(); }
   }
   const gap = at.y + goblin.hop - under; spot.visible = warming || (!grounded || goblin.hop > 0) && under > -50 && gap > .02;
   if (spot.visible) { const k = Math.min(1, gap / 3); spot.position.set(at.x, under + .03, at.z); spot.scale.setScalar(1.75 - .55 * k); const [sx, sz] = slope(below, at.x, at.z); spot.quaternion.setFromUnitVectors(UP, way.set(-sx, 1, -sz).normalize()); spot.material.uniforms.a.value = Math.min(1, gap / .35) * (.72 - .3 * k); }
   if (fresh < 1) cast.pop(goblin, fresh += dt);
-  if (!frozen) { world.pole?.update(dt, audio.step808, audio.beat808now); if (mode === 'studio') cast.update(dt, at, view.height); world.balls.show(dt, time, at); world.floaters?.show(dt, time, at, controls.yaw); if (dent < 9) { dent = dent > 1 ? 9 : dent + dt; goblin.hat[0].scale.y = dent < 9 ? 1 - .30 * Math.exp(-dent * 7) * Math.cos(dent * 17) : 1; } world.berries.update(dt, time, audio.beats, goblin.hat[0], goblin.wide, view.height, at); world.party?.update(dt, time, audio.beats, goblin.hat[0], goblin.wide, view.height, at, taken, magic); world.aura?.update(dt, view.height); }
+  if (!frozen) { world.pole?.update(dt, audio.step808, audio.beat808now); if (mode === 'studio') cast.update(dt, at, view.height); world.balls.show(dt, time, at); world.floaters?.show(dt, time, at, controls.yaw); if (dent < 9) { dent = dent > 1 ? 9 : dent + dt; goblin.hat[0].scale.y = dent < 9 ? 1 - .30 * Math.exp(-dent * 7) * Math.cos(dent * 17) : 1; } world.berries.update(dt, time, audio.beats, goblin.hat[0], goblin.wide, view.height, at); world.party?.update(dt, time, audio.beats, goblin.hat[0], goblin.wide, view.height, at, taken, magic); world.aura?.update(dt, view.height); world.organ?.update(dt, view.height); }
   if (world.focus) { world.focus.set(at.x, at.y + 1, at.z); world.U.tall.value = .35 + goblin.figure.rise * 2; world.px.value = view.height; } magic.update(dt, view.height); trail.mould(world.jellies); trail.update(dt, view.height); frameCamera(dt, snap);
   if (mode === 'course') { const L = LOOK.course, g = groove; sun.intensity = L.power * (1 - .18 * g); hemi.color.set(L.sky); if (g > .002) hemi.color.lerp(PINK, g * .5); }
   const q = LEVELS[quality]; world.prepare?.(camera, q.grass);
@@ -392,7 +396,7 @@ async function boot() {
   try {
     await frame(); while (cast.next()) await frame(); slim(world.group, { whole: () => true }); /* flat things show every change of the light: simpler in the shadow only */ await Promise.race([world.berries.film.ready, new Promise((r) => setTimeout(r, 2500))]);
     await Promise.race([Promise.all([trimmed, worlds.studio.pole.ready]), new Promise((r) => setTimeout(r, 1500))]);
-    const seen = []; scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; seen.push(o); } }); world.berries.warm(true); world.balls.warm(true); world.party.warm(true); world.aura.warm(true); prime(true); show(0, true); world.party.warm(false); world.aura.warm(false); world.berries.warm(false); world.balls.warm(false); prime(false); for (const o of seen) o.frustumCulled = true; await frame(); choose(); await frame();
+    const seen = []; scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; seen.push(o); } }); world.berries.warm(true); world.balls.warm(true); world.party.warm(true); world.aura.warm(true); world.organ.warm(true); prime(true); show(0, true); world.party.warm(false); world.aura.warm(false); world.organ.warm(false); world.berries.warm(false); world.balls.warm(false); prime(false); for (const o of seen) o.frustumCulled = true; await frame(); choose(); await frame();
   } catch (e) { console.error(e); }
   const seen = performance.now() - window.logoAt; if (seen < 1800) await new Promise((r) => setTimeout(r, 1800 - seen)); // the logo is there long enough to be read
   last = performance.now(); acc = 0; renderer.setAnimationLoop(loop); away(); toast('Styr med joysticket', 2600);

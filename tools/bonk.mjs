@@ -3,7 +3,7 @@
 import puppeteer from 'puppeteer-core';
 const url = (process.argv[2] || 'http://localhost:5199/') + '?debug', wait = (ms) => new Promise((r) => setTimeout(r, ms)); let bad = 0, who = ''; const check = (n, ok, x = '') => { console.log(ok ? 'ok  ' : 'FAIL', who, n, x); if (!ok) bad++; };
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'] });
-const TRIAD = { Dm: [2, 5, 9], C: [0, 4, 7], F: [5, 9, 0], Am: [9, 0, 4], Bb: [10, 2, 5], G: [7, 11, 2], Fm: [5, 8, 0] };
+const TRIAD = { Dm: [2, 5, 9], C: [0, 4, 7], F: [5, 9, 0], Am: [9, 0, 4], Bb: [10, 2, 5], G: [7, 11, 2] };
 for (who of process.argv[3] ? [process.argv[3]] : ['flora', 'bolle', 'stilk']) {
   const c = await b.createBrowserContext(), p = await c.newPage(); p.on('pageerror', (e) => check('page error', false, e.message)); await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   await p.goto(url); await p.evaluate((i) => { localStorage.setItem('goblin-figure', i); localStorage.setItem('goblin-first', 'flora'); }, who); await p.reload(); await p.waitForFunction('window.__g', { timeout: 40000 });
@@ -38,7 +38,7 @@ for (who of process.argv[3] ? [process.argv[3]] : ['flora', 'bolle', 'stilk']) {
   await p.tap('#snd'); await p.waitForFunction('__g.audio.ready && __g.audio.beats > 1', { timeout: 20000 }); await p.evaluate(() => { const g = __g, F = g.worlds.studio.floaters; g.audio.bonked.count = 0; window.hit = (i) => { const f = F.list[i]; F.home(); put(f.home.x, f.home.z); plays.length = 0; want.jump = true; g.tick(70); return { said: { ...g.audio.bonked }, fx: bonks().length }; }; });
   for (const beat of [0, 1]) {
     if (beat) { await p.evaluate(() => __g.audio.beat808(1)); await wait(700); } const s = []; for (const i of [0, 1, 2]) { s.push(await p.evaluate((i) => hit(i), i)); const pk = await p.evaluate(() => __g.audio.peak(600, 'sfx')); s.at(-1).peak = pk.peak; await wait(1500); }
-    check(beat ? 'while the pole plays they keep to its scale' : 'each says its own sound once, in the chord of the music', s.every((q, i) => q.fx === 1 && q.said.count === i + 1 && q.said.kind === ['puffer', 'moon', 'bee'][i] && TRIAD[q.said.chord] && (!beat || q.said.chord === 'Fm') && q.said.notes.every((m) => TRIAD[q.said.chord].includes(m % 12))) && s.every((q) => q.peak > .03 && q.peak < .9), s.map((q) => `${q.said.kind} ${q.said.chord} ${q.said.notes} peak ${q.peak}`).join(' | '));
+    check(beat ? 'while the pole plays they keep to its scale' : 'each says its own sound once, in the chord of the music', s.every((q, i) => q.fx === 1 && q.said.count === i + 1 && q.said.kind === ['puffer', 'moon', 'bee'][i] && TRIAD[q.said.chord] && (!beat || q.said.chord === 'F') && q.said.notes.every((m) => TRIAD[q.said.chord].includes(m % 12))) && s.every((q) => q.peak > .03 && q.peak < .9), s.map((q) => `${q.said.kind} ${q.said.chord} ${q.said.notes} peak ${q.peak}`).join(' | '));
     if (beat) await p.evaluate(() => __g.audio.beat808(0)); await p.evaluate(() => { __g.audio.bonked.count = 0; });
   }
   if (who === 'flora') { // A change of world in the middle of a flight

@@ -13,7 +13,7 @@ const ANIMALS = [
   { kind: 'bunny', floor: 'wool', at: [-2.4, .9] }, { kind: 'horns', floor: 'choc', at: [-2.4, 1.1] },
 ];
 /** Two more of them, who come when the totem pole plays, one on each side, and leave when it stops. Places seen from the pole, the best one first: those one sees from the friend, also on a phone. */
-const GUESTS = [{ kind: 'horns', at: [[-1.5, -4.2], [-1.2, -4.5], [-2.3, 4.4], [-1.2, 5.0]] }, { kind: 'sprout', at: [[3.7, 1.5], [3.9, 2.3], [2.7, 4.4]] }], POP = .42, GONE = .5;
+const GUESTS = [{ kind: 'horns', at: [[-.45, 2.5], [-2.2, 2.7], [-2.0, 8.3], [2.2, 9.9]] }, { kind: 'sprout', at: [[2.9, 1.55], [5.9, 2.9], [2.3, 4.6], [2.2, 10.2]] }], POP = .42, GONE = .5;
 const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 const made = new Map(); let lips = null; // both worlds show the same animals

@@ -5,14 +5,15 @@ import * as K from './candy.js';
 import { berry, skin } from './fruit.js';
 import { makeFilm } from './film.js';
 import RHYTHMS from './berries.json';
+import { CLAPS } from './claps.js';
 
 const BEAT = 60 / 104, PLAY = 8, MOST = (PLAY + 2) * BEAT + 1.1, AGAIN = MOST + 6, ARMS = 3, TAIL = 26, FREE = 34, COUNT = ARMS * TAIL + FREE;
 /** Sixteenths to beats, with the swing of the music (or without, for the totem pole). */
-const swung = (s, swing) => { const at = (e) => e + (e % 2 ? swing : 0), e = s >> 1; return (at(e) + (at(e + 1) - at(e)) / 2 * (s & 1)) / 2; };
+const swung = (s, swing) => { if (!swing) return s / 4; const at = (e) => e + (e % 2 ? swing : 0), e = s >> 1; return (at(e) + (at(e + 1) - at(e)) / 2 * (s & 1)) / 2; };
 // What can be heard, as things: [the thing, size, what flies off it (0 a ring, 1 grains, 2 drops, 3 bubbles), colour of that]
-const LOOKS = { woodblock: ['log', 1, 1, '#ffd9a0'], melodic_tom: ['tom', .95, 0, null], taiko_drum: ['drum', 1.15, 0, null], seeds: ['rattle', 1, 1, '#ffe7a6'], beans: ['sack', 1.05, 1, '#c98a5a'], drop: ['drop', 1, 2, '#9fd8ff'], pop: ['bubble', 1, 3, '#ffe3f4'] };
+const LOOKS = { woodblock: ['log', 1, 1, '#ffd9a0'], melodic_tom: ['tom', .95, 0, null], taiko_drum: ['drum', 1.15, 0, null], seeds: ['rattle', 1, 1, '#ffe7a6'], beans: ['sack', 1.05, 1, '#c98a5a'], drop: ['drop', 1, 2, '#9fd8ff'], pop: ['bubble', 1, 3, '#ffe3f4'], clap: ['hands', 1.1, 1, '#fff3dc'] };
 /** Per berry: its instruments, the deep ones larger, each with its own hits in beats. */
-const bands = (swing) => RHYTHMS.map((b) => { const by = new Map(); for (const [s, sound, note, v] of b.hits) { const k = `${sound}${note}`; if (!by.has(k)) by.set(k, { sound, note, hits: [] }); by.get(k).hits.push([swung(s, swing), v]); } const list = [...by.values()].sort((p, q) => p.note - q.note); return list.map((q, i) => ({ ...q, scale: 1.12 - .13 * i, top: Math.max(...q.hits.map((h) => h[1])) })); });
+const bands = (swing, pole) => RHYTHMS.map((b, i) => { const by = new Map(), hits = pole && CLAPS[i] ? CLAPS[i].map(([s, k, v]) => [s, 'clap', k, v]) : b.hits; for (const [s, sound, note, v] of hits) { const k = `${sound}${note}`; if (!by.has(k)) by.set(k, { sound, note, hits: [] }); by.get(k).hits.push([swung(s, swing), v]); } const list = [...by.values()].sort((p, q) => p.note - q.note); return list.map((q, i) => ({ ...q, scale: 1.12 - .13 * i, top: Math.max(...q.hits.map((h) => h[1])) })); });
 
 function thing(kind, colour) {
   const c = new THREE.Color(colour), pale = c.clone().lerp(new THREE.Color(0xffffff), .45), out = [], add = (g, col, o) => out.push(K.part(g, col, { rough: .75, glow: .10, ...o })), C = (a, b, h, n = 20) => new THREE.CylinderGeometry(a, b, h, n), B = (r, n = 14) => new THREE.SphereGeometry(r, n, 10);
@@ -20,11 +21,15 @@ function thing(kind, colour) {
   if (kind === 'log') { add(C(.085, .085, .34).rotateZ(Math.PI / 2), 0xa9683a); for (const s of [-1, 1]) { add(C(.074, .074, .012).rotateZ(Math.PI / 2), 0xf0c68c, { at: [s * .172, 0, 0] }); add(C(.04, .04, .014).rotateZ(Math.PI / 2), 0xb97f4b, { at: [s * .173, 0, 0] }); } add(new THREE.BoxGeometry(.2, .03, .04), 0x4a2a16, { at: [0, .075, .02] }); add(C(.012, .012, .24, 7), 0xf0c68c, { at: [.04, .19, .02], rot: [0, 0, -.7] }); add(B(.034), c, { at: [-.045, .115, .02] }); }
   if (kind === 'rattle') { add(B(.125).scale(1, 1.08, 1), c, { at: [0, .07, 0] }); for (let i = 0; i < 6; i++) { const a = i * 1.047; add(B(.022, 8), 0xfff3dc, { at: [Math.sin(a) * .118, .08, Math.cos(a) * .118] }); } add(C(.02, .027, .2, 9), 0xc98f58, { at: [0, -.13, 0] }); add(B(.034, 9), pale, { at: [0, -.235, 0] }); }
   if (kind === 'sack') { add(B(.14).scale(1, .95, .9), 0xcaa273); add(C(.085, .045, .08), 0xdbb68a, { at: [0, .16, 0] }); add(new THREE.TorusGeometry(.05, .016, 7, 16).rotateX(Math.PI / 2), c, { at: [0, .122, 0] }); for (const [x, y, r] of [[-.03, .205, .3], [.035, .21, -.5], [0, .225, 1]]) add(B(.034, 9).scale(1.4, .8, .8), 0x5e3420, { at: [x, y, 0], rot: [0, r, r] }); add(B(.045, 9).scale(1.5, .85, .4), 0x5e3420, { at: [0, .0, .125], rot: [0, 0, .5] }); }
+  if (kind === 'hands') for (const s of [-1, 1]) { // two gloves that face each other, with a cuff in the colour of the berry
+    add(B(.08).scale(.42, .95, .85), 0xfff3dc, { at: [s * .10, 0, 0] }); for (let i = 0; i < 4; i++) add(new THREE.CapsuleGeometry(.021, .075, 4, 9), 0xfff3dc, { at: [s * (.10 + .012), .105 - .012 * Math.abs(i - 1.4), -.051 + i * .034], rot: [(i - 1.5) * .10, 0, -s * .14] });
+    add(new THREE.CapsuleGeometry(.022, .05, 4, 9), 0xfff3dc, { at: [s * .09, .02, .085], rot: [.9, 0, 0] }); add(C(.052, .062, .06), c, { at: [s * .10, -.095, 0] });
+  }
   if (kind === 'drop') { add(new THREE.LatheGeometry([[0, -.14], [.075, -.12], [.115, -.05], [.10, .03], [.055, .11], [.018, .18], [0, .21]].map(([x, y]) => new THREE.Vector2(x, y)), 22), 0x5fb8ff, { rough: .5, glow: .3 }); add(B(.028, 8).scale(.7, 1.3, .5), 0xffffff, { glow: .5, at: [-.045, -.02, .092] }); }
   if (kind === 'bubble') { add(B(.12, 20), pale, { rough: .5, glow: .35 }); add(B(.03, 8).scale(1.2, .8, .4), 0xffffff, { glow: .6, at: [-.045, .055, .097] }); add(B(.014, 7), 0xffffff, { glow: .6, at: [.045, -.045, .102] }); }
   return K.settle(K.merge(out.map((g) => (g.index ? g : g))), 1);
 }
-const WAVE = { drum: 0, tom: 0, log: 1, rattle: 2, sack: 2, drop: 3, bubble: 4 };
+const WAVE = { drum: 0, tom: 0, log: 1, hands: 1, rattle: 2, sack: 2, drop: 3, bubble: 4 };
 /** The sound itself: at each hit a wave of light leaves the magic on the hat. Drums send a broad ring, wood two sharp ones, rattles a crackling one, drops ripples, bubbles beads. */
 function wave(kind, colour) {
   const m = new THREE.Mesh(new THREE.RingGeometry(.001, 1, 72, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
@@ -99,7 +104,7 @@ const shade = (g) => { g.computeBoundingBox(); const s = g.boundingBox.getSize(n
 const once = new Map(), kept = (key, f) => { if (!once.has(key)) once.set(key, f()); return once.get(key); }; // geometries that both worlds use
 /** `middle(floor)`: where the floor lies. `places`: other spots, [which berry, x, ground, z], in a world so large that only those near him live; they share the `film`. `BEAT`: another tempo than that of the music, and then straight. */
 export function makeBerries(parent, middle, places = null, film = makeFilm(), BEAT = 60 / 104) {
-  const BANDS = bands(BEAT === 60 / 104 ? .12 : 0);
+  const BANDS = bands(BEAT === 60 / 104 ? .12 : 0, BEAT !== 60 / 104);
   const common = { t: { value: 0 }, px: { value: 800 } }, list = (places || RHYTHMS.map((b, i) => { const [cx, cz] = middle(b.floor), [x, z, y] = b.spot; return [i, cx + x, y, cz + z]; })).map(([i, x, y, z]) => {
     const b = RHYTHMS[i], g = new THREE.Group(), fruit = kept(`b${i}`, () => berry(b)).clone(), glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: b.colour, transparent: true, opacity: .5, depthWrite: false })), h = halo(b.magic || b.colour);
     const band = BANDS[i].map((q) => { const [kind, size, mode, tint] = LOOKS[q.sound], m = new THREE.Mesh(kept(`${kind}${b.colour}`, () => thing(kind, b.colour)), K.candy), s = spray(mode, tint || b.magic || b.colour); const ring = wave(kind, b.magic || b.colour); m.frustumCulled = false; m.visible = s.visible = ring.visible = false; parent.add(m, s, ring); return { ...q, kind, size: size * q.scale, m, s, ring }; });
@@ -136,10 +141,11 @@ export function makeBerries(parent, middle, places = null, film = makeFilm(), BE
           // Which of its notes was the last, how long ago, how loud
           let ago = 99, v = 0; for (const [h, loud] of q.hits) { const d = (at - h + 8) % 8; if (d < ago && d <= since + .001 && since - d < PLAY - .001) { ago = d; v = loud / q.top; } } { const n = since - ago; v *= Math.min(1, .45 + .22 * n, .45 + .28 * (PLAY - n)); } const s = ago * BEAT, k = v * Math.exp(-s * 9), go = Math.min(1, Math.max(0, (b.t - n * .1) / .95)), e = go * go * (3 - 2 * go), w = b.t * .85 * (b.slot % 2 ? -1 : 1) + n * 6.2832 / b.band.length + b.i, m = q.m;
           spot.set(u.hat.value.x + Math.sin(w) * far, u.hat.value.y + .30 + .14 * b.slot + .04 * Math.sin(b.t * 2.3 + n * 2), u.hat.value.z + Math.cos(w) * far); m.position.lerpVectors(u.from.value, spot, e); m.position.y += .5 * Math.sin(e * Math.PI);
-          let y = 1, x = 1, turn = 0, lift = 0; const spring = v * Math.exp(-s * 7) * Math.cos(s * 26);
+          let y = 1, x = 1, turn = 0, lift = 0, apart = 1; const spring = v * Math.exp(-s * 7) * Math.cos(s * 26);
           if (q.kind === 'drum' || q.kind === 'tom') { y = 1 - .42 * spring; x = 1 + .24 * spring; lift = .16 * v * Math.sin(Math.min(1, s / .26) * Math.PI); } else if (q.kind === 'log') { turn = .5 * spring; lift = .12 * v * Math.sin(Math.min(1, s / .22) * Math.PI); }
+          else if (q.kind === 'hands') { apart = 1.35 - v * .95 * Math.exp(-s * 13); lift = .07 * k; y = 1 + .12 * k; }
           else if (q.kind === 'rattle' || q.kind === 'sack') { turn = .75 * v * Math.exp(-s * 8) * Math.sin(s * 52); lift = .05 * k; } else if (q.kind === 'drop') { lift = -.26 * v * Math.sin(Math.min(1, s / .34) * Math.PI); y = 1 + .3 * spring; x = 1 - .15 * spring; } else { const g = Math.min(1, s / .3); x = y = s < .05 ? 1 + 9 * s * v : .35 + .65 * g + .15 * Math.sin(g * Math.PI); }
-          const z = 1.18 * q.size * out * Math.min(1, b.t * 5); m.position.y += lift; m.scale.set(Math.max(.001, z * x), Math.max(.001, z * y), Math.max(.001, z * x)); m.rotation.set(0, w, turn, 'YXZ'); m.visible = true;
+          const z = 1.18 * q.size * out * Math.min(1, b.t * 5); m.position.y += lift; m.scale.set(Math.max(.001, z * x * apart), Math.max(.001, z * y), Math.max(.001, z * x)); m.rotation.set(0, w, turn, 'YXZ'); m.visible = true;
           const U = q.s.material.uniforms; q.s.visible = s < .7 || warm; U.h.value = s; U.v.value = v; U.px.value = height / 2; if (s < q.last || s < .02) U.at.value.copy(spot); q.last = s; q.ago = s;
           const R = q.ring.material.uniforms; q.ring.visible = s < .55 || warm; R.h.value = s; R.v.value = v; R.r.value.set(wide + .05, wide + 1.05 + .25 * v); q.ring.position.copy(u.hat.value); q.ring.position.y += .10 + .17 * (b.slot % 4) + .05 * n; q.ring.rotation.set(.10 * Math.sin(b.i + n * 2), 0, .10 * Math.cos(b.i + n * 2)); p = Math.max(p, k);
         }
