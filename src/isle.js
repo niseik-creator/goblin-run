@@ -21,7 +21,7 @@ export function makeIsle(parent, x, y, z) {
   for (let i = 0; i < 11; i++) { const a = i * 2.4, q = .75 + .5 * ((i * .37) % 1); sweet.push(K.settle(K.part(new THREE.SphereGeometry(1, 8, 6), [0xff8a2e, 0xffd23f, 0xff5a7a, 0xfff6ea, 0x40d8d0][i % 5], { rough: .6, at: [cos(a) * q, .035, sin(a) * q], scale: .035 + .02 * ((i * .61) % 1) }), 0)); }
   mesh(K.merge(sweet), K.candy);
   const gem = mesh(brilliant(), new THREE.MeshStandardMaterial({ color: 0x25d6cf, emissive: 0x0a9fa6, emissiveIntensity: .55, roughness: .38, flatShading: true })); gem.receiveShadow = false; gem.scale.setScalar(1.25);
-  const solid = { x, z, r: R, top: y, h: .3, snd: 'grass', tune: 'meadow' }, G = { x, y: y + 1.0, z }; let there = 0, warm = false, gone = 0, age = 9, time = 0, twinkle = 0;
+  const solid = { x, z, r: R, top: y, h: .3, snd: 'grass', tune: 'still' }, G = { x, y: y + 1.0, z }; let there = 0, warm = false, gone = 0, age = 9, time = 0, twinkle = 0;
   return {
     group, solid, gem: G, r: R, get ready() { return there === 1; }, /** Is the diamond there to be taken? */ get full() { return gone <= 0; },
     warm(v) { warm = v; group.visible = v || there > 0; group.scale.setScalar(v ? 1 : max(.001, there)); gem.visible = true; },

@@ -327,11 +327,11 @@ export function makeAudio() {
     bonk(kind, n) { bonk(ctx, sfx, kind, n, onBeat(.06), begun || eight ? TRIAD[chord()] : TRIAD.Dm, begun || eight ? chord() : ''); },
     sigh() { squeak(ctx, sfx, ctx.currentTime, begun || eight ? TRIAD[chord()] : TRIAD.Dm); },
     silly(i, v = 1) { SILLY[i % SILLY.length](ctx.currentTime + .005, v); },
-    // Little pitter-patter: soft wooden taps, left and right foot differ
+    // Little pitter-patter: soft wooden taps, left and right foot differ. On ground that is 'still', the island, there is no tune with it: only the taps, over the bass
     step(surface = 'grass', run = 1, tune = '') {
-      const base = { grass: 300, wood: 430, stone: 560 }[surface] * (foot++ % 2 ? 1.19 : 1), t = onBeat(tune || eight ? .11 : .05);
-      note({ t, f0: base, f1: base * .55, dur: .055, vol: (.16 + .1 * run) * (eight || (tune && keys) ? .4 : 1), type: 'triangle', bright: 1800 });
-      if (eight) tread(t); else if (tune && keys) pluck(tune, run, t); if (sung) sung.late = late;
+      const still = tune === 'still', base = { grass: 300, wood: 430, stone: 560 }[surface] * (foot++ % 2 ? 1.19 : 1), t = onBeat(tune || eight ? .11 : .05);
+      note({ t, f0: base, f1: base * .55, dur: .055, vol: (.16 + .1 * run) * (!still && (eight || (tune && keys)) ? .4 : 1), type: 'triangle', bright: 1800 });
+      if (still) return; if (eight) tread(t); else if (tune && keys) pluck(tune, run, t); if (sung) sung.late = late;
     },
     // A soft lift underneath, the magic on top
     jump(up = 0) { if (eight) return electric(up > 0); const m = nextNote() + up; note({ f0: hz(m - 24), f1: hz(m - 12), dur: .2, vol: .12, hold: .05, type: 'triangle', bright: 1100 }); boink(m - 12); shimmer(m, .55); },
