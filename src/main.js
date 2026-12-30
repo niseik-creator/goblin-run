@@ -106,7 +106,7 @@ function enter(m) {
   if (L.slab) world.slab.color.set(L.slab);
   const c = sun.shadow.camera; c.left = c.bottom = -L.shadow; c.right = c.top = L.shadow; c.near = 1; c.far = 40; c.updateProjectionMatrix();
   $('m-studio').setAttribute('aria-pressed', m === 'studio'); $('m-course').setAttribute('aria-pressed', m === 'course'); $('hud').hidden = m !== 'course';
-  magic.clear(); trail.clear(); audio.calm(); for (const w of Object.values(worlds)) { w?.berries.clear(); w?.balls.home(); } pair.at = -99; heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; respawn(); restart(); camAt.copy(pos);
+  magic.clear(); trail.clear(); audio.calm(); for (const w of Object.values(worlds)) { w?.party?.clear(); w?.aura?.clear(); w?.berries.clear(); w?.balls.home(); } pair.at = -99; heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; respawn(); restart(); camAt.copy(pos);
   if (m === 'studio') setTimeout(fillCast, 250);
 }
 $('m-studio').onclick = () => { setMode('studio'); audio.play('click'); }; $('m-course').onclick = () => { if (!hushed && audio.muted) { audio.setMuted(false); showSound(); } setMode('course'); audio.play('click'); };
@@ -224,7 +224,7 @@ function step(dt) {
   if (grounded && carrier && mag < .1 && !busy && vel.y <= 0 && on !== carrier && over(carrier, pos.x, pos.z, .3)) { const top = topAt(carrier, pos.x, pos.z); if (Math.abs(top - y0) < .1 && top > floor) { floor = top; on = carrier; const [u, v] = inward(on, pos.x, pos.z); pos.x += u * 1.2 * dt; pos.z += v * 1.2 * dt; } }
   const reach = grounded ? .36 : 0;
   under = floor; below = on;
-  if (vel.y <= 0 && pos.y <= floor + reach) { if (flew && vel.y < -2.5 && on === world.pole?.button) { audio.beat808(world.pole.press()); world.berries.hush(); }
+  if (vel.y <= 0 && pos.y <= floor + reach) { if (flew && vel.y < -2.5 && on === world.pole?.button) { audio.beat808(world.pole.press(), true); world.berries.hush(); }
     if (!grounded && vel.y < -2.5) audio.play('land', on.snd, Math.min(1, -vel.y / 14));
     if (!grounded && vel.y < -4) { const k = Math.min(1, -vel.y / 9); goblin.land(k); magic.fire('smoke', pos.x, floor, pos.z, k); }
     if (!flew && carrier && carrier !== on && Math.abs(floor - y0) < .4) sunk += y0 - floor; // a low step: the body follows softly
@@ -236,8 +236,8 @@ function step(dt) {
     if (!j.solid) continue;    const on = grounded && carrier === j.solid; if (on && !j.on) { j.t = 0; j.hard = flew ? 1 : .25; if (j.play) audio.play(...j.play, flew ? 1 : .5); if (flew) { navigator.vibrate?.(15); for (let k = 0; k < 5; k++) { const a = k * 1.257 + i; magic.star(j.x + Math.sin(a) * .62, j.solid.top + .15 + .1 * (k % 2), j.z + Math.cos(a) * .62, .42, .7, k * .03); } } } j.on = on;
   }
   {
-    world.balls.step(dt, pos, vel, mode === 'studio' ? cast.spots : [], audio.hop, rung, back); if (mode === 'studio') cast.touch(pos, squat > 0); const b = disco < 0 && !won && world.berries.touch(pos);
-    if (b) { const { begin } = world.berries; audio.play('berry', b.i, (beat) => begin(b, beat)); navigator.vibrate?.(18); magic.fire('spark', b.x, b.y - .9, b.z, .8); magic.wind(pos.x, pos.y, pos.z, { turns: 2.2, high: 2.2, wide: .75, life: 1.1, yaw: heading }); for (let k = 0; k < 6; k++) { const a = k * 1.047; magic.star(b.x + Math.sin(a) * .45, b.y + .25 * Math.cos(a * 2), b.z + Math.cos(a) * .45, .5, .7, k * .035); } }
+    world.balls.step(dt, pos, vel, mode === 'studio' ? cast.spots : [], audio.hop, rung, back); if (mode === 'studio') cast.touch(pos, squat > 0); const b = disco < 0 && !won && (world.berries.touch(pos) || world.party?.touch(pos));
+    if (b) { const { begin } = b.of || world.berries; audio.play('berry', b.i, (beat) => begin(b, beat), !!b.of); navigator.vibrate?.(18); magic.fire('spark', b.x, b.y - .9, b.z, .8); magic.wind(pos.x, pos.y, pos.z, { turns: 2.2, high: 2.2, wide: .75, life: 1.1, yaw: heading }); for (let k = 0; k < 6; k++) { const a = k * 1.047; magic.star(b.x + Math.sin(a) * .45, b.y + .25 * Math.cos(a * 2), b.z + Math.cos(a) * .45, .5, .7, k * .035); } }
   }
   if (mode !== 'course') return;
   for (const p of world.pads) if (vel.y <= 0 && Math.hypot(pos.x - p.x, pos.z - p.z) < p.r && pos.y < p.top) { vel.y = p.power; grounded = spent = false; aloft = coyote = 0; p.t = 0; squat = 0; goblin.leap(p.power); magic.fire('spark', p.x, p.top, p.z); audio.play('bounce'); }
@@ -319,6 +319,8 @@ function cue(c) {
   if (c === 'pose') { [[-.75, .15, .5], [.72, .3, .4], [-.55, .62, .28], [.9, .75, .3], [.45, .08, .3], [-1, .95, .22]].forEach(([r, h, s], i) => magic.star(...side(r, h, .4), s, .9 + .2 * (i % 3), i * .11)); audio.play('glint'); }
   if (c === 'glint') { const v = goblin.arms[1].h.getWorldPosition(sole); magic.star(v.x, v.y + .36, v.z, .95, .7); audio.play('glint'); }
 }
+/** Does he, an echo ball or one of the others stand there? */
+const taken = (x, z, room) => Math.hypot(pos.x - x, pos.z - z) < room || world.balls.list.some((b) => Math.hypot(b.x - x, b.z - z) < room - .1) || cast.spots.some((s) => Math.hypot(s.x - x, s.z - z) < room + .1);
 /** `part`: how far the picture is between the last two steps of the physics; makes the motion even at any frame rate. */
 function show(dt, snap, part = 1) {
   if (!frozen) setOff(dt);
@@ -338,7 +340,7 @@ function show(dt, snap, part = 1) {
   const gap = at.y + goblin.hop - under; spot.visible = warming || (!grounded || goblin.hop > 0) && under > -50 && gap > .02;
   if (spot.visible) { const k = Math.min(1, gap / 3); spot.position.set(at.x, under + .03, at.z); spot.scale.setScalar(1.75 - .55 * k); const [sx, sz] = slope(below, at.x, at.z); spot.quaternion.setFromUnitVectors(UP, way.set(-sx, 1, -sz).normalize()); spot.material.uniforms.a.value = Math.min(1, gap / .35) * (.72 - .3 * k); }
   if (fresh < 1) cast.pop(goblin, fresh += dt);
-  if (!frozen) { world.pole?.update(dt, audio.step808, audio.beat808now); if (mode === 'studio') cast.update(dt, at, view.height); world.balls.show(dt, time, at); world.berries.update(dt, time, audio.beats, goblin.hat[0], goblin.wide, view.height, at); }
+  if (!frozen) { world.pole?.update(dt, audio.step808, audio.beat808now); if (mode === 'studio') cast.update(dt, at, view.height); world.balls.show(dt, time, at); world.berries.update(dt, time, audio.beats, goblin.hat[0], goblin.wide, view.height, at); world.party?.update(dt, time, audio.beats, goblin.hat[0], goblin.wide, view.height, at, taken, magic); world.aura?.update(dt, view.height); }
   if (world.focus) { world.focus.set(at.x, at.y + 1, at.z); world.U.tall.value = .35 + goblin.figure.rise * 2; world.px.value = view.height; } magic.update(dt, view.height); trail.mould(world.jellies); trail.update(dt, view.height); frameCamera(dt, snap);
   if (mode === 'course') { const L = LOOK.course, g = groove; sun.intensity = L.power * (1 - .18 * g); hemi.color.set(L.sky); if (g > .002) hemi.color.lerp(PINK, g * .5); }
   const q = LEVELS[quality]; world.prepare?.(camera, q.grass);
@@ -383,7 +385,7 @@ async function boot() {
   try {
     await frame(); while (cast.next()) await frame(); slim(world.group, { whole: () => true }); /* flat things show every change of the light: simpler in the shadow only */ await Promise.race([world.berries.film.ready, new Promise((r) => setTimeout(r, 2500))]);
     await Promise.race([Promise.all([trimmed, worlds.studio.pole.ready]), new Promise((r) => setTimeout(r, 1500))]);
-    const seen = []; scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; seen.push(o); } }); world.berries.warm(true); world.balls.warm(true); prime(true); show(0, true); world.berries.warm(false); world.balls.warm(false); prime(false); for (const o of seen) o.frustumCulled = true; await frame(); choose(); await frame();
+    const seen = []; scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; seen.push(o); } }); world.berries.warm(true); world.balls.warm(true); world.party.warm(true); world.aura.warm(true); prime(true); show(0, true); world.party.warm(false); world.aura.warm(false); world.berries.warm(false); world.balls.warm(false); prime(false); for (const o of seen) o.frustumCulled = true; await frame(); choose(); await frame();
   } catch (e) { console.error(e); }
   last = performance.now(); acc = 0; renderer.setAnimationLoop(loop); away(); toast('Styr med joysticket', 2600);
 }

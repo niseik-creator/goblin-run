@@ -1,20 +1,20 @@
-"""Renders src/assets/beat808.mp3: two bars of each of the totem pole's beats, with tempo, steps and bass from src/beat808.js.
+"""Renders src/assets/beat808.mp3: two bars of beat 1, two bars of the drums of beat 2 and one of each of its bass notes (`mix` in src/beat808.js puts the eight bars together), with tempo, steps and bass from src/beat808.js.
 No recordings are used. The sounds are models of the circuits of the Roland TR-808, after
   Werner, Abel, Smith: A physically-informed, circuit-bendable, digital model of the Roland TR-808 bass drum circuit, DAFx-14
   Werner, Abel, Smith: The TR-808 cymbal: a physically-informed, circuit-bendable, digital model, ICMC/SMC 2014 (six oscillators, two band-passes)
 The spectra (LOOK) and decays are set to numbers measured on recordings of a real machine (Michael Fischer's set of 1994; "absolutely free", but
 without a licence, so it was only measured).
 The bass of beat 2 is an analogue mono synth: a sawtooth through a low-pass of 24 dB an octave.
-Usage: python tools/beat808.py [<folder for beat1.mp3, beat2.mp3 and skift.mp3, to listen to>]   (needs numpy and ffmpeg)"""
-import os, re, subprocess, sys
+Usage: python tools/beat808.py   (needs numpy and ffmpeg)"""
+import os, re, subprocess
 import numpy as np
 
 SR = 44100; HERE = os.path.dirname(os.path.abspath(__file__)); js = open(f'{HERE}/../src/beat808.js').read(); BPM = float(re.search(r'BPM = ([\d.]+)', js)[1]); S = 60 / BPM / 4
 STEPS = {}
 for beat, block in re.findall(r"^  (\d): \{\n(.*?)^  \},", js, re.S | re.M):
     for snd, steps in re.findall(r"sound: '(\w+)', steps: \[([\d, ]+)\]", block): STEPS.setdefault(int(beat), {}).setdefault(snd, set()).update(int(x) - 1 for x in steps.split(','))
-BASS = {int(a) - 1: (int(m), int(n)) for a, m, n in re.findall(r"\[(\d+), (\d+), (\d+)\]", re.search(r"BASS = \[(.*)\];", js)[1])}
-assert set(BASS) == STEPS[2]['bass']
+BASS = [[int(x) for x in q] for q in re.findall(r"\[(\d+), (\d+), (\d+)\]", re.search(r"BASS = \[(.*?)\n\];", js, re.S)[1])]; NOTES = sorted({m for _, m, _ in BASS})
+DRY, PAD, NOTE = (float(re.search(rf"\b{k} = ([\d.]+)", js)[1]) for k in ('DRY', 'PAD', 'NOTE'))
 rng = np.random.default_rng(808); pi = np.pi; T = lambda d: np.arange(int(d * SR)) / SR; peak = lambda x: x / np.abs(x).max()
 EDGE = [20, 80, 150, 250, 500, 1000, 2000, 4000, 8000, 12000, 20000]
 # How the sound is spread over these bands, in dB below the whole
@@ -67,7 +67,7 @@ def hit(k, s):  # the same hiss on the same step in both beats, so that one can 
     if (k, s) not in SAME: rng = np.random.default_rng([808, list(MAKE).index(k), s]); SAME[k, s] = MAKE[k]()
     return SAME[k, s]
 warm = lambda x: np.tanh(x * 1.15) / np.tanh(1.15)
-def play(beat, without=()):
+def play(beat, dry=False):
     steps = STEPS[beat]; voices = {k: np.zeros(size * 2) for k in LEVEL}
     for turn in (0, 1):  # the loop twice: the second time everything from the first still rings, as it will for ever after
         for s in range(N):
@@ -75,13 +75,10 @@ def play(beat, without=()):
             for k in now:
                 for c in CUT[k]: r = 200; voices[c][at - r if at > r else 0:at] *= np.linspace(1, 0, min(r, at)); voices[c][at:] = 0
             for k in now: x = hit(k, s); n = min(len(x), size * 2 - at); voices[k][at:at + n] += x[:n]
-            if 'bass' in steps and s % 16 in BASS: x = bass(*BASS[s % 16]); n = min(len(x), size * 2 - at); voices['bass'][at:at + n] += x[:n]
-    return (warm(sum(v * LEVEL[k] for k, v in voices.items() if k not in without) / 1.25) * .84)[size:]
+    x = sum(v * LEVEL[k] for k, v in voices.items()) / 1.25; return (x * DRY if dry else warm(x) * .84)[size:]
 def write(x, dst, rate): subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ac', '1', '-ar', str(SR), '-i', '-', '-c:a', 'libmp3lame', '-b:a', rate, dst], input=x.astype(np.float32).tobytes(), check=True); print(dst, round(len(x) / SR, 2), 's', os.path.getsize(dst), 'bytes, peak', round(float(np.abs(x).max()), 2), 'rms', round(float(x.std()), 3))
 if __name__ == '__main__':
-    print(BPM, 'BPM', STEPS, BASS); one, two = play(1), play(2)
+    print(BPM, 'BPM', STEPS, BASS); one, two = play(1), play(2, dry=True); low = []; gap = np.zeros(int(round(.05 * SR)))
+    for m in NOTES: x = np.zeros(int(round(NOTE * SR))); y = bass(m, 2.2)[:len(x)] * LEVEL['bass'] / 1.25 * DRY; x[:len(y)] = y; low += [x, gap]
     # A click marks where the file really begins (see `ready` in src/audio.js); each beat with .2 s of its loop repeated at both ends
-    write(np.concatenate([np.zeros(int(.05 * SR)), np.full(40, .8), np.zeros(int(.15 * SR) - 40), *(np.concatenate([x[-pad:], x, x[:pad]]) for x in (one, two))]), f'{HERE}/../src/assets/beat808.mp3', '112k')
-    if len(sys.argv) > 1:
-        def out(x, name): x = x[:int(12.5 * SR)].copy(); x[-pad:] *= np.linspace(1, 0, pad); write(x, os.path.join(sys.argv[1], name), '160k')
-        a, b = np.tile(one, 3), np.tile(two, 3); at = int(round(24 * S * SR)); r = int(.006 * SR); m = np.clip((np.arange(len(a)) - at + r) / r, 0, 1); out(a, 'beat1.mp3'); out(b, 'beat2.mp3'); out(a * (1 - m) + b * m, 'skift.mp3') # as in the game: on a quarter note, here the third of bar two
+    write(np.concatenate([np.zeros(int(.05 * SR)), np.full(40, .8), np.zeros(int(.15 * SR) - 40), *(np.concatenate([x[-pad:], x, x[:pad]]) for x in (one, two)), *low]), f'{HERE}/../src/assets/beat808.mp3', '112k'); assert np.abs(two).max() < .98

@@ -33,8 +33,8 @@ const AT = new THREE.Vector3(), size = new THREE.Vector2();
 const sharp = (r, camera, o) => { AT.setFromMatrixPosition(o.matrixWorld).applyMatrix4(camera.matrixWorldInverse); r.getDrawingBufferSize(size); return camera.projectionMatrix.elements[5] * size.y / 2 / Math.max(.5, -AT.z); };
 const also = (o, k, f) => { const was = Object.hasOwn(o, k) ? o[k] : null; o[k] = was ? (...a) => { was.apply(o, a); f(...a); } : f; };
 
-/** All the meshes below `root` that are worth it. `whole(mesh)`: leave its full shape for the picture close by. Resolves when they are ready. */
-export function slim(root, { least = 300, whole = () => false } = {}) {
+/** All the meshes below `root` that are worth it. `whole(mesh)`: leave its full shape for the picture close by. `loose`: how many times more may be seen of the difference. Resolves when they are ready. */
+export function slim(root, { least = 300, whole = () => false, loose = 1 } = {}) {
   const all = []; root.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !o.userData.slim && !o.userData.box /* has versions already, see world.js */ && (o.castShadow || !whole(o)) && o.geometry.attributes.normal && o.geometry.userData.far === undefined && (o.geometry.index?.count || o.geometry.attributes.position.count) >= least * 3) all.push(o); });
   return Promise.all(all.map((o) => {
     o.userData.slim = true; const g = o.geometry;
@@ -43,7 +43,7 @@ export function slim(root, { least = 300, whole = () => false } = {}) {
       also(o, 'onBeforeRender', (r, s, camera) => {
         if (o.material.colorWrite === false) return g.setDrawRange(0, 0); // casts a shadow only
         if (fuzz && !spare.fur) return g.setDrawRange(0, 0);
-        let k = 0; if (!full) { const px = sharp(r, camera, o); k = SHADOW - 1; while (k > 0 && ERRORS[k - 1].far * px > spare.slack) k--; } g.setDrawRange(...ranges[k]);
+        let k = 0; if (!full) { const px = sharp(r, camera, o); k = SHADOW - 1; while (k > 0 && ERRORS[k - 1].far * px > spare.slack * loose) k--; } g.setDrawRange(...ranges[k]);
       });
       also(o, 'onBeforeShadow', () => g.setDrawRange(...ranges[SHADOW]));
     });

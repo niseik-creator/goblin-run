@@ -6,7 +6,8 @@ import RHYTHMS from './berries.json';
 import berriesUrl from './assets/berries.mp3';
 import ballsUrl from './assets/balls.mp3';
 import beatUrl from './assets/beat808.mp3';
-import { BPM as BPM8 } from './beat808.js';
+import berries8Url from './assets/berries808.mp3';
+import { BPM as BPM8, BASS, PAD, mix } from './beat808.js';
 import { MODE, TUNE as WALK, next, pluck as string } from './oud.js';
 
 /** Music (a recording of sampled instruments, see tools/music.py), soft birdsong and classic platform-game effects. */
@@ -17,10 +18,10 @@ export const BPM = 104;
 const E = 60 / BPM / 2, LOOP = 40 * 8 * E, SWING = .12, S8 = 60 / BPM8 / 4;   // 40 bars; every other eighth comes a little late
 
 export function makeAudio() {
-  let ctx = null, master, sfx, music, nature, nextBird = 0, foot = 0, streak = 0, lastGem = 0; const OUD = .24; // the strings: as loud as the snare at most
+  let ctx = null, master, sfx, music, nature, nextBird = 0, foot = 0, streak = 0, lastGem = 0; const VOICE = .40, GROOVE = .62, OUD = .24; // the strings: as loud as the snare at most
   let muted = true; // every visit begins in silence
-  const get = (url) => fetch(url, { priority: 'low' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => null), file = get(themeUrl), extra = [get(discoUrl), get(magicUrl), get(stepsUrl), get(berriesUrl), get(ballsUrl), get(beatUrl)];
-  let tune = null, flourish = null, keys = null, drums = null, slime = null, disco = null, pole = null, wanted = 0, eight = null, settled = false, begun = 0, at = -1, lastJump = 0, wish = 0, lead = 74;
+  const get = (url) => fetch(url, { priority: 'low' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => null), file = get(themeUrl), extra = [get(discoUrl), get(magicUrl), get(stepsUrl), get(berriesUrl), get(ballsUrl), get(beatUrl), get(berries8Url)];
+  let tune = null, flourish = null, keys = null, drums = null, slime = null, disco = null, pole = null, wanted = 0, eight = null, drums8 = null, bye = null, settled = false, begun = 0, at = -1, lastJump = 0, wish = 0, lead = 74;
 
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
   // The music itself: one player at a time. It is really stopped while the disco plays, and comes back at the place it would have reached
@@ -31,9 +32,9 @@ export function makeAudio() {
     if (!theme || playing) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = theme; s.loop = true;
     // The file has .3 s of the loop repeated at both ends, so this window is seamless whatever the decoder pads
     const pad = theme.duration > LOOP + .62 ? .025 : 0; // some decoders leave the encoder's delay in front
-    s.loopStart = .15 + pad; s.loopEnd = .15 + pad + LOOP; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + rise); s.connect(g).connect(music); s.start(t, .15 + pad + (((t - begun + .15) % LOOP) + LOOP) % LOOP); playing = { s, g };
+    s.loopStart = .15 + pad; s.loopEnd = .15 + pad + LOOP; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + rise); s.connect(g).connect(music); s.start(t, .15 + pad + (((t - begun + .15) % LOOP) + LOOP) % LOOP); playing = { s, g, t, rise };
   }
-  function rest(t) { if (!playing) return; const { s, g } = playing; playing = null; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(1, t); g.gain.linearRampToValueAtTime(0, t + .06); s.stop(t + .08); }
+  function rest(t) { if (!playing) return; const { s, g, t: from, rise } = playing, v = Math.min(1, Math.max(0, (t - from) / rise)); playing = null; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(v, t); g.gain.linearRampToValueAtTime(0, t + .06); s.stop(t + .08); }
   function build() {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -8; limit.ratio.value = 6; limit.connect(ctx.destination);
@@ -46,21 +47,39 @@ export function makeAudio() {
     // Where the sound really begins: decoders differ in how much silence they leave in front
     const ready = (data) => data && new Promise((ok, no) => ctx.decodeAudioData(data, ok, no)).then((buffer) => { const d = buffer.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < .02) i++; return { buffer, start: Math.max(0, i / buffer.sampleRate - .004) }; });
     extra[0].then(ready).then((q) => { tune = q; }).catch((e) => console.warn('disco', e)); extra[1].then(ready).then((q) => { flourish = q; }).catch((e) => console.warn('magic', e)); extra[2].then(ready).then((q) => { keys = q; repay(); }).catch((e) => console.warn('steps', e)); extra[3].then(ready).then((q) => { drums = q; repay(); }).catch((e) => console.warn('berries', e)); extra[4].then(ready).then((q) => { slime = q; }).catch((e) => console.warn('balls', e));
-    extra[5].then(ready).then((q) => { pole = q; if (!wanted) return; if (q) strike(wanted); else band(ctx.currentTime + .02, .02); }).catch((e) => console.warn('beat808', e));
+    extra[6].then(ready).then((q) => { drums8 = q; }).catch((e) => console.warn('berries808', e));
+    extra[5].then(ready).then(async (q) => { if (q) { const { buffer: { sampleRate: R } } = q, x = await mix(q.buffer.getChannelData(0), R, q.start + .154 + PAD, () => new Promise((ok) => setTimeout(ok, 4))); q.two = ctx.createBuffer(1, x.length, R); q.two.copyToChannel(x, 0); } pole = q; if (!wanted) return; if (q) strike(wanted); else band(ctx.currentTime + .02, .02); }).catch((e) => console.warn('beat808', e));
   }
 
   /** Starts beat 1 or 2 of the totem pole. The usual music really stops; `hush` ends it again. Both beats run side by side from the same moment, and only one is let through:
-   *  so `turn` can go from one to the other in the middle of a bar. */
+   *  so `turn` can go from one to the other in the middle of a bar. Beat 1 is a loop of two bars, beat 2 of eight. */
+  function lane(b, when, into, out) { const s = ctx.createBufferSource(), g = gain(0, out), two = b === 2, len = (two ? 16 * BASS.length : 32) * S8; s.buffer = two ? pole.two : pole.buffer; s.loop = true; s.loopStart = two ? 0 : pole.start + .154 + PAD; s.loopEnd = s.loopStart + len; s.connect(g); s.start(when, s.loopStart + (into % len + len) % len); return { s, g: g.gain }; }
   function strike(beat) {
-    if (eight || !pole) return; const t = ctx.currentTime, out = gain(.62, master), from = t + .12; rest(t); if (disco) { disco.s.stop(t + .08); disco = null; }
-    const lanes = [1, 2].map((b, i) => { const s = ctx.createBufferSource(), g = gain(b === beat ? 1 : 0, out); s.buffer = pole.buffer; s.loop = true; s.loopStart = pole.start + .154 + .2 + i * (32 * S8 + .4); s.loopEnd = s.loopStart + 32 * S8; s.connect(g); s.start(from, s.loopStart); return { s, g: g.gain }; });
-    eight = { lanes, out: out.gain, from, turns: [{ beat, at: 0 }] };
+    if (eight || !pole) return; const t = ctx.currentTime, out = gain(.62, master), from = t + .12; rest(t); silence(t); if (disco) { disco.s.stop(t + .08); disco = null; }
+    const lanes = [1, 2].map((b) => lane(b, from, 0, out)); lanes[beat - 1].g.value = 1;
+    eight = { lanes, bus: out, out: out.gain, from, turns: [{ beat, at: 0 }] };
   }
+  const silence = (t) => { if (!bye) return; bye.g.setTargetAtTime(0, t, .02); for (const s of bye.s) s.stop(t + .15); bye = null; };
   function hush(t = ctx.currentTime) { if (!eight) return; const { lanes, out } = eight; eight = null; out.setValueAtTime(.62, t); out.linearRampToValueAtTime(0, t + .12); for (const { s } of lanes) s.stop(t + .14); }
+  /** The third jump: the friend cries out, and everything goes down with it like a record that is held back. The music comes in on a beat of its own, just as the cry ends in a "boink"
+   *  on a note that belongs both to the pole's F minor and to the chord the music is on by then. */
+  function farewell() {
+    const t = ctx.currentTime, { lanes, bus, out } = eight, len = 1.15; eight = null; const low = ctx.createBiquadFilter(), g = gain(1, master); low.type = 'lowpass'; low.Q.value = .8; low.frequency.setValueAtTime(9000, t); low.frequency.exponentialRampToValueAtTime(160, t + len); bus.disconnect(); bus.connect(low).connect(g);
+    out.setValueAtTime(.62, t); out.setValueAtTime(.62, t + .25); out.linearRampToValueAtTime(0, t + len); for (const { s } of lanes) { s.playbackRate.setValueAtTime(1, t); s.playbackRate.exponentialRampToValueAtTime(.22, t + len); s.stop(t + len + .02); }
+    // The first beat of the music that comes after it, and its chord
+    const beat = 2 * E, on = begun ? begun + Math.ceil((t + len + .02 - begun) / beat) * beat : t + len + .1, name = BARS[(Math.floor((on + .05 - begun) / (8 * E)) % 40 + 40) % 40], last = [65, 72, 67, 70, 60].find((m) => TRIAD[name].includes(m % 12)), nodes = [];
+    // "wuAAooooo": up from Ab to C, then down over an octave and a half; it shakes, and more slowly the further it falls
+    const P = [], M = [], end = on - t - .16; for (let k = 0; k <= 48; k++) { const x = k / 48, a = x * end, up = Math.min(1, a / .16), fall = Math.max(0, (a - .20) / (end - .20)); P.push([a, 60 + 12 * Math.sin(up * Math.PI / 2) - 21 * fall ** 1.25 + (.25 + 1.5 * fall) * Math.sin(6.283 * (7.5 * a - 2.4 * a * a))]); }
+    M.push([0, 300, 700], [.13, 820, 1350], [end * .35, 760, 1200], [end * .7, 520, 950], [end, 330, 700]); nodes.push(...voice(t + .004, end, P, M, VOICE, { to: g, bright: 2600, held: .88 }));
+    [[0, last - 5, 1], [.075, last + 2, .85]].forEach(([a, m, v]) => nodes.push(note({ t: on - .15 + a, f0: hz(m - 9), f1: hz(m + 3), dur: .07, vol: .26 * v, type: 'sine', bright: 5000, to: g }))); // blub-blub
+    nodes.push(note({ t: on, f0: hz(last), dur: .42, hold: .05, vol: .20, type: 'triangle', bright: 1800, to: g }));
+    bye = { g: g.gain, s: [...lanes.map((l) => l.s), ...nodes], t, on, last, chord: name }; if (!disco) band(on - .02, .16);
+  }
   /** The other beat from the next quarter note on. A change that has not come yet is taken back first. */
   function turn(beat) {
     const t = ctx.currentTime, { turns, lanes, from } = eight, q = 4 * S8; if (turns.at(-1).at > t + .02) { const { beat: was } = turns.pop(), now = turns.at(-1).beat; for (const b of [was, now]) { const { g } = lanes[b - 1]; g.cancelScheduledValues(t); g.setValueAtTime(b === now ? 1 : 0, t); } }
     const now = turns.at(-1).beat; if (now === beat) return; const at = from + Math.max(0, Math.ceil((t + .04 - from) / q)) * q;
+    if (beat === 2) { const bar = 16 * S8, one = from + Math.floor((at - from) / bar + 1e-6) * bar; lanes[1].s.stop(); lanes[1] = lane(2, at - .012, at - .012 - one, eight.bus); eight.one = one; } // whenever it comes in, that bar is its first
     for (const b of [now, beat]) { const { g } = lanes[b - 1]; g.setValueAtTime(b === now ? 1 : 0, at - .008); g.linearRampToValueAtTime(b === now ? 0 : 1, at - .002); } turns.push({ beat, at });
   }
   /** Which beat there is at the time t; 0: none. */
@@ -72,7 +91,7 @@ export function makeAudio() {
     o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); if (hold) g.gain.setValueAtTime(vol, t + attack + hold); g.gain.exponentialRampToValueAtTime(.0001, t + Math.max(dur, attack + hold + .02));
     let out = g; if (pan && ctx.createStereoPanner) { out = ctx.createStereoPanner(); out.pan.value = pan; g.connect(out); }
-    o.connect(f).connect(g); out.connect(to); o.start(t); o.stop(t + Math.max(dur, attack + hold) + .05);
+    o.connect(f).connect(g); out.connect(to); o.start(t); o.stop(t + Math.max(dur, attack + hold) + .05); return o;
   }
   function birds() {
     const t = ctx.currentTime; if (ctx.state !== 'running' || t < nextBird) return;
@@ -157,13 +176,13 @@ export function makeAudio() {
     if (!flourish) return; const s = ctx.createBufferSource(), g = gain(vol, sfx), k = LEADS.reduce((a, q, i) => (Math.abs(q - m) < Math.abs(LEADS[a] - m) ? i : a), 0); s.buffer = flourish.buffer; s.playbackRate.value = 2 ** ((m - LEADS[k]) / 12); s.connect(g); s.start(0, flourish.start + 1.4 * k, 1.36);
   }
   /** A voice: a buzzing tone through a mouth. `pitch`: [time, note]..., `mouth`: [time, first and second resonance]... */
-  function voice(t, dur, pitch, mouth, vol, { type = 'sawtooth', shake = 0, rate = 6, purr = 0 } = {}) {
+  function voice(t, dur, pitch, mouth, vol, { type = 'sawtooth', shake = 0, rate = 6, purr = 0, to = sfx, bright = 3400, held = .65 } = {}) {
     const o = ctx.createOscillator(), g = ctx.createGain(), end = t + dur; o.type = type; pitch.forEach(([a, m], i) => (i ? o.frequency.exponentialRampToValueAtTime(hz(m), t + a) : o.frequency.setValueAtTime(hz(m), t + a)));
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(.02, dur * .2)); g.gain.setValueAtTime(vol, t + dur * .65); g.gain.exponentialRampToValueAtTime(.0005, end);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(.02, dur * .2)); g.gain.setValueAtTime(vol, t + dur * held); g.gain.exponentialRampToValueAtTime(.0005, end);
     const wave = (f, depth, to, kind = 'sine') => { const l = ctx.createOscillator(), d = ctx.createGain(); l.type = kind; l.frequency.value = f; d.gain.value = depth; l.connect(d).connect(to); l.start(t); l.stop(end + .02); };
     if (shake) wave(rate, shake * 100, o.detune); if (purr) wave(purr, vol * .5, g.gain, 'triangle');
     for (const k of [1, 2]) { const f = ctx.createBiquadFilter(), a = ctx.createGain(); f.type = 'bandpass'; f.Q.value = k === 1 ? 3 : 5; a.gain.value = k === 1 ? 1.6 : 1; mouth.forEach((q, i) => (i ? f.frequency.exponentialRampToValueAtTime(q[k], t + q[0]) : f.frequency.setValueAtTime(q[k], t + q[0]))); o.connect(f).connect(a).connect(g); }
-    const top = ctx.createBiquadFilter(); top.type = 'lowpass'; top.frequency.value = 3400; g.connect(top).connect(sfx); o.start(t); o.stop(end + .02);
+    const top = ctx.createBiquadFilter(); top.type = 'lowpass'; top.frequency.value = bright; g.connect(top).connect(to); o.start(t); o.stop(end + .02); return [o];
   }
   /** Note of the present chord nearest to m, so that the silly voices sing along with the music. */
   const tuned = (m) => { if (!begun && !eight) return m; const c = TRIAD[chord()]; for (let d = 0; d < 7; d++) for (const s of [d, -d]) if (c.includes(((m + s) % 12 + 12) % 12)) return m + s; return m; };
@@ -182,7 +201,7 @@ export function makeAudio() {
   // way of sliding into a note, and on every floor a voice of its own (tools/balls.py): floors in the order of ROWS, five animals on each, three notes for each
   const ARPS = [[0, 1, 2, 3, 4, 5, 4, 3, 2, 1], [0, 2, 1, 3, 2, 4, 3, 5], [0, 1, 2, 3, 4, 5, 5, 4, 3, 2, 1, 0], [5, 4, 3, 2, 1, 0], [0, 2, 4, 2, 1, 3, 5, 3]], ROWS = ['grey', 'wood', 'meadow', 'wool', 'choc'], LOUD = [.50, .54, .48, .60, .56], ROOTS = [64, 71, 78];
   const SLIDES = [[[0, -1.2], [.04, .2], [.09, 0]], [[0, -4], [.08, .5], [.14, -.2], [.2, 0]], [[0, 1.5], [.05, -.2], [.09, 0]], [[0, -3], [.045, .8], [.09, -.3], [.13, 0]], [[0, -2], [.05, .5], [.1, -.5], [.15, .3], [.2, 0]]];
-  let hopped = null; const owed = [];
+  let hopped = null, chimed = null; const owed = [];
   /** The rhythm of berry `i`, from the next bar line or half bar on, for two bars. */
   function rhythm(i, begin) {
     const now = ctx.currentTime, two = 16 * E, first = begun ? begun + Math.ceil((now + .5 - begun) / (4 * E)) * 4 * E : now + .7, into = begun ? (Math.round((first - begun) / E) % 16 + 16) % 16 * E : 0, start = drums.start + .154 + .2 + i * (two + .4), s = ctx.createBufferSource(), g = gain(0, sfx), end = first + 16 * E, vol = .62 / (1 + .3 * layers.size); // several at once share the room
@@ -190,6 +209,14 @@ export function makeAudio() {
     const open = ctx.createBiquadFilter(); open.type = 'lowpass'; open.Q.value = .3; const f = open.frequency; f.setValueAtTime(700, first); f.exponentialRampToValueAtTime(11000, first + 5 * E); f.setValueAtTime(11000, end - 4 * E); f.exponentialRampToValueAtTime(900, end + .2);
     g.gain.setValueAtTime(0, first - .01); g.gain.linearRampToValueAtTime(vol * .3, first + .003); g.gain.linearRampToValueAtTime(vol, first + 5 * E); g.gain.setValueAtTime(vol, end - 4 * E); g.gain.linearRampToValueAtTime(vol * .35, end - .02); g.gain.linearRampToValueAtTime(0, end + .22);
     s.buffer = drums.buffer; s.loop = true; s.loopStart = start; s.loopEnd = start + two; s.connect(open).connect(g); s.start(first, start + into); s.stop(end + .25); const layer = { s, g, i, into: into / E, first }; layers.add(layer); s.onended = () => layers.delete(layer); if (begun) begin?.((first - begun) / E / 2);
+  }
+  /** The same on the beat of the pole: its own tempo, straight, a little below the drums. In time with it to the sample, whichever beat is let through. */
+  const PARTY = [2, 3, 6, 7];
+  function groove(i, begin) {
+    const k = PARTY.indexOf(i); if (k < 0 || !drums8 || !eight) return; const now = ctx.currentTime, half = 8 * S8, two = 32 * S8, n = Math.max(0, Math.ceil((now + .4 - eight.from) / half)), first = eight.from + n * half, end = first + two, s = ctx.createBufferSource(), g = gain(0, sfx), vol = GROOVE / (1 + .35 * layers.size);
+    g.gain.setValueAtTime(0, first - .01); g.gain.linearRampToValueAtTime(vol * .55, first + .003); g.gain.linearRampToValueAtTime(vol, first + half); g.gain.setValueAtTime(vol, end - half); g.gain.linearRampToValueAtTime(vol * .5, end - .02); g.gain.linearRampToValueAtTime(0, end + .15);
+    s.buffer = drums8.buffer; s.loop = true; s.loopStart = drums8.start + .154 + .2 + k * (two + .4); s.loopEnd = s.loopStart + two; s.connect(g); s.start(first, s.loopStart + (n % 4) * half); s.stop(end + .2);
+    const layer = { s, g, i, into: n % 4 * 4, first, beat: n * 2 }; layers.add(layer); s.onended = () => layers.delete(layer); begin?.(n * 2);
   }
   /** The sounds have come: the rhythms of the berries he took too early, unless that is long ago. */
   function repay() { if (!drums || !keys || !(begun || settled)) return; for (const { i, begin, until } of owed.splice(0)) if (ctx.currentTime < until) rhythm(i, begin); }
@@ -204,17 +231,19 @@ export function makeAudio() {
     },
     /** A berry: a long, soft chord at once, and from the next bar line or half bar on its rhythm runs along with the music for two bars. `begin` is told the beat on which it really
      *  begins; or null while the sounds are still on their way: then the rhythm is owed, and comes when they do. */
-    berry(i, begin) {
+    berry(i, begin, party = false) {
       const now = ctx.currentTime, c = begun || eight ? TRIAD[chord()] : TRIAD.Dm, up = [], owe = () => { if (eight || wanted || disco) return; owed.push({ i, begin, until: now + 8 }); begin?.(null); }; if (!drums || !keys) { shimmer(74, .6); return owe(); }
       // While the magic flies up to the hat: a long, soft chord
       for (let m = 60; up.length < 5; m++) if (c.includes(m % 12)) up.push(m); const two = 16 * E;
       [up[0], up[2], up[4]].forEach((m, k) => { const near = [62, 69, 76].reduce((a, q, j) => Math.abs(q - m) < Math.abs([62, 69, 76][a] - m) ? j : a, 0), s = ctx.createBufferSource(); s.buffer = drums.buffer; s.playbackRate.value = 2 ** ((m - [62, 69, 76][near]) / 12); s.connect(gain([.30, .24, .20][k], sfx)); s.start(now, drums.start + .154 + RHYTHMS.length * (two + .4) + near * 2.8, 2.78); });
-      if (eight) return; // the totem pole plays the drums now
+      if (eight) return party && groove(i, begin); // the totem pole plays the drums now: only the berries that came with it have a rhythm for that
       if (!begun && !settled) owe(); else rhythm(i, begin);
     },
     friend(name, i, v = 1) {
       if (!keys) return FX.silly(i, v); const chordal = begun || eight ? TRIAD[chord()] : TRIAD.Dm, notes = []; for (let m = 62; notes.length < 8; m++) if (chordal.includes(m % 12)) notes.push(m);
-      const t0 = onBeat(); FRIENDS[name][i]((n) => notes[n], (m, t, vol, bend, long) => sing(name, m, t0 + t, vol * v * 1.15, bend, long));
+      // While the pole plays: on the next sixteenth, and a note that slides comes to rest on one of its scale
+      const now = ctx.currentTime, grid = eight ? eight.from + Math.ceil((now - .03 - eight.from) / S8) * S8 : 0, t0 = eight ? Math.max(now, grid) : onBeat(), on = (t) => (eight && t > .1 && Math.abs(t / S8 - Math.round(t / S8)) < .13 ? Math.round(t / S8) * S8 : t);
+      FRIENDS[name][i]((n) => notes[n], (m, t, vol, bend, long) => { if (eight && bend) { const d = bend.at(-1)[1]; bend = [...bend.slice(0, -1), [bend.at(-1)[0], key(m + d) - m]]; } sing(name, m, t0 + on(t), vol * v * 1.15, bend, long); }); chimed = { name, i, t: t0 };
     },
     silly(i, v = 1) { SILLY[i % SILLY.length](ctx.currentTime + .005, v); },
     // Little pitter-patter: soft wooden taps, left and right foot differ
@@ -264,26 +293,28 @@ export function makeAudio() {
     /** For tests: the note of the last jump and the chord of the music. */
     get tune() { return { lead, chord: chord(), fits: TRIAD[chord()].includes(lead % 12) }; },
     /** Ends the rhythms of the berries. */
-    calm() { owed.length = 0; if (ctx) for (const { s, g } of layers) { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setTargetAtTime(0, ctx.currentTime, .08); s.stop(ctx.currentTime + .5); } layers.clear(); },
+    calm() { owed.length = 0; if (bye && ctx.currentTime < bye.on + .5) silence(ctx.currentTime); if (ctx) for (const { s, g } of layers) { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setTargetAtTime(0, ctx.currentTime, .08); s.stop(ctx.currentTime + .5); } layers.clear(); },
     /** For tests: the rhythms running now. */
-    get layers() { return [...layers].map(({ i, into, first }) => ({ i, into, beat: (first - begun) / E / 2, off: Math.abs(((first - begun) / E) - Math.round((first - begun) / E)) })); },
+    get layers() { return [...layers].map(({ i, into, first, beat }) => beat !== undefined ? { i, into, beat, off: 0 } : ({ i, into, beat: (first - begun) / E / 2, off: Math.abs(((first - begun) / E) - Math.round((first - begun) / E)) })); },
     /** Seconds until something should land to be in time: a hair before the first eighth that is at least `min` away. */
     hop(min) { if (!(begun || eight) || muted || ctx.state !== 'running') return E; const t = ctx.currentTime, T = time(), k = Math.ceil(stride(t + min + .03)); return T.from + (k + (k % 2 ? T.late : 0)) * T.e - .03 - t; },
     /** For tests: the last note of a slime ball. */
     get hopped() { return hopped; },
+    /** For tests: the last song of a jelly friend, and the last crazy goodbye of the pole's friend. */
+    get chimed() { return chimed; }, get bye() { return bye; },
     /** For tests: the note of the last step on a musical floor. */
     get sung() { return sung; },
     /** The music counted in steps, a moment ahead, for his feet to follow; null while it is silent. */
     get stride() { return (begun || eight) && !muted && ctx.state === 'running' ? stride(clock() + .02) : null; },
     /** Beats since the music began, as heard right now; null while it is silent. */
     get beats() { if (!(begun || eight) || muted || ctx.state !== 'running') return null; const T = time(); return (clock() - (ctx.outputLatency || 0) - T.from) / T.e / 2; },
-    /** Beat 1 or 2 of the totem pole instead of the music, or with 0 the music again. From one beat to the other it changes on the next quarter note, without a gap. Without sound it is remembered and begins with the sound. */
-    beat808(beat) {
+    /** Beat 1 or 2 of the totem pole instead of the music, or with 0 the music again: `cry` lets the friend lead over to it. From one beat to the other it changes on the next quarter note, without a gap. Without sound it is remembered and begins with the sound. */
+    beat808(beat, cry = false) {
       beat = +beat; wanted = beat; owed.length = 0; if (!ctx) return; if (eight && beat) return turn(beat); if (!eight === !beat) return;
-      if (beat) { this.calm(); strike(beat); } else { const t = ctx.currentTime; hush(t); if (!disco) band(t + .25, .7); }
+      if (beat) { this.calm(); strike(beat); } else { this.calm(); if (cry && !muted) return farewell(); const t = ctx.currentTime; hush(t); if (!disco) band(t + .25, .7); }
     },
     /** All sounds are here and decoded. */
-    get ready() { return !!(theme && tune && flourish && keys && drums && slime && pole); },
+    get ready() { return !!(theme && tune && flourish && keys && drums && slime && pole && drums8); },
     /** Which of the two beats is heard right now: 1 or 2, or 0 while there is none. After `beat808(2)` it is still 1 until the change is heard. */
     get beat808now() { return eight && !muted && ctx.state === 'running' ? heard(clock() - (ctx.outputLatency || 0)) : 0; },
     /** Where that beat is, in sixteenths since it began, as heard right now; negative for a moment before the first. null while it is silent. */

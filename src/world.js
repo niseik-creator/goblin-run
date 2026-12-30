@@ -6,6 +6,8 @@ import { FLOORS, floor, levels } from './floors.js';
 import { makeBerries } from './berries.js';
 import { makeBalls } from './balls.js';
 import { makePole } from './pole.js';
+import { makeParty } from './party.js';
+import { poleAura } from './aura.js';
 import { islands } from './islands.js';
 
 /** Colour of the haze at the horizon. */
@@ -62,7 +64,9 @@ export function makeStudio() {
   for (const q of solids) q.tune ||= 'grey';
   const bound = [-11.6, 12 + 2 * W - .4, -11.6, 11.6], middle = (name) => { const i = FLOORS.findIndex((f) => f.tune === name); return [12 + W * (i % 2 + .5), D * (Math.floor(i / 2) - .5)]; };
   let berries, balls; K.aside(() => { berries = makeBerries(g, middle); balls = makeBalls(g, solids, bound, middle); });
-  return { group: g, slab: s.material, pole, solids, jellies, berries, balls, bound, spawn: new THREE.Vector3(0, 0, 0), prepare(camera, share) { pole.thin(share); }, update(dt, t) { K.U.time.value = t; wobble(jellies, dt, t); } };
+  let party; K.aside(() => { party = makeParty(g, solids, jellies, friend, pole, berries.film); }); // comes out round the pole with its second beat
+  const aura = poleAura(pole); // its magic while it plays
+  return { group: g, slab: s.material, pole, party, aura, solids, jellies, berries, balls, bound, spawn: new THREE.Vector3(0, 0, 0), prepare(camera, share) { pole.thin(share); party.thin(share); aura.thin(share); }, update(dt, t) { K.U.time.value = t; wobble(jellies, dt, t); } };
 }
 
 /** Obstacle course through a candy valley. All islands double as colliders.

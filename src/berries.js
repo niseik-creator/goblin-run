@@ -7,12 +7,12 @@ import { makeFilm } from './film.js';
 import RHYTHMS from './berries.json';
 
 const BEAT = 60 / 104, PLAY = 8, MOST = (PLAY + 2) * BEAT + 1.1, AGAIN = MOST + 6, ARMS = 3, TAIL = 26, FREE = 34, COUNT = ARMS * TAIL + FREE;
-/** Sixteenths to beats, with the swing of the music. */
-const swung = (s) => { const at = (e) => e + (e % 2 ? .12 : 0), e = s >> 1; return (at(e) + (at(e + 1) - at(e)) / 2 * (s & 1)) / 2; };
+/** Sixteenths to beats, with the swing of the music (or without, for the totem pole). */
+const swung = (s, swing) => { const at = (e) => e + (e % 2 ? swing : 0), e = s >> 1; return (at(e) + (at(e + 1) - at(e)) / 2 * (s & 1)) / 2; };
 // What can be heard, as things: [the thing, size, what flies off it (0 a ring, 1 grains, 2 drops, 3 bubbles), colour of that]
 const LOOKS = { woodblock: ['log', 1, 1, '#ffd9a0'], melodic_tom: ['tom', .95, 0, null], taiko_drum: ['drum', 1.15, 0, null], seeds: ['rattle', 1, 1, '#ffe7a6'], beans: ['sack', 1.05, 1, '#c98a5a'], drop: ['drop', 1, 2, '#9fd8ff'], pop: ['bubble', 1, 3, '#ffe3f4'] };
 /** Per berry: its instruments, the deep ones larger, each with its own hits in beats. */
-const BANDS = RHYTHMS.map((b) => { const by = new Map(); for (const [s, sound, note, v] of b.hits) { const k = `${sound}${note}`; if (!by.has(k)) by.set(k, { sound, note, hits: [] }); by.get(k).hits.push([swung(s), v]); } const list = [...by.values()].sort((p, q) => p.note - q.note); return list.map((q, i) => ({ ...q, scale: 1.12 - .13 * i, top: Math.max(...q.hits.map((h) => h[1])) })); });
+const bands = (swing) => RHYTHMS.map((b) => { const by = new Map(); for (const [s, sound, note, v] of b.hits) { const k = `${sound}${note}`; if (!by.has(k)) by.set(k, { sound, note, hits: [] }); by.get(k).hits.push([swung(s, swing), v]); } const list = [...by.values()].sort((p, q) => p.note - q.note); return list.map((q, i) => ({ ...q, scale: 1.12 - .13 * i, top: Math.max(...q.hits.map((h) => h[1])) })); });
 
 function thing(kind, colour) {
   const c = new THREE.Color(colour), pale = c.clone().lerp(new THREE.Color(0xffffff), .45), out = [], add = (g, col, o) => out.push(K.part(g, col, { rough: .75, glow: .10, ...o })), C = (a, b, h, n = 20) => new THREE.CylinderGeometry(a, b, h, n), B = (r, n = 14) => new THREE.SphereGeometry(r, n, 10);
@@ -97,8 +97,9 @@ function charm(colour, uniforms) {
 /** With the film running the fruit itself only throws the shadow: a plain egg of the same size does. */
 const shade = (g) => { g.computeBoundingBox(); const s = g.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(.48), c = g.boundingBox.getCenter(new THREE.Vector3()); return new THREE.SphereGeometry(1, 14, 9).scale(s.x, s.y, s.z).translate(c.x, c.y, c.z); };
 const once = new Map(), kept = (key, f) => { if (!once.has(key)) once.set(key, f()); return once.get(key); }; // geometries that both worlds use
-/** `middle(floor)`: where the floor lies. `places`: other spots, [which berry, x, ground, z], in a world so large that only those near him live; they share the `film`. */
-export function makeBerries(parent, middle, places = null, film = makeFilm()) {
+/** `middle(floor)`: where the floor lies. `places`: other spots, [which berry, x, ground, z], in a world so large that only those near him live; they share the `film`. `BEAT`: another tempo than that of the music, and then straight. */
+export function makeBerries(parent, middle, places = null, film = makeFilm(), BEAT = 60 / 104) {
+  const BANDS = bands(BEAT === 60 / 104 ? .12 : 0);
   const common = { t: { value: 0 }, px: { value: 800 } }, list = (places || RHYTHMS.map((b, i) => { const [cx, cz] = middle(b.floor), [x, z, y] = b.spot; return [i, cx + x, y, cz + z]; })).map(([i, x, y, z]) => {
     const b = RHYTHMS[i], g = new THREE.Group(), fruit = kept(`b${i}`, () => berry(b)).clone(), glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: b.colour, transparent: true, opacity: .5, depthWrite: false })), h = halo(b.magic || b.colour);
     const band = BANDS[i].map((q) => { const [kind, size, mode, tint] = LOOKS[q.sound], m = new THREE.Mesh(kept(`${kind}${b.colour}`, () => thing(kind, b.colour)), K.candy), s = spray(mode, tint || b.magic || b.colour); const ring = wave(kind, b.magic || b.colour); m.frustumCulled = false; m.visible = s.visible = ring.visible = false; parent.add(m, s, ring); return { ...q, kind, size: size * q.scale, m, s, ring }; });

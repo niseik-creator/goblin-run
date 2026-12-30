@@ -1,7 +1,7 @@
 // Magic footprints: each step leaves a soft boot print of flowing pink light, from which sparks rise until it has melted away.
 import * as THREE from 'three';
 
-const N = 64, LIFE = 7, DUST = 18, SOFT = 18;
+const N = 64, LIFE = 7, DUST = 18, SOFT = 23;
 
 export function makeTrail(scene) {
   const uniforms = { t: { value: 0 }, px: { value: 800 }, soft: { value: Array.from({ length: SOFT }, () => new THREE.Vector4(999, 0, 0, 1)) } }, put = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4), born = new THREE.InstancedBufferAttribute(new Float32Array(N * 3).fill(-99), 3), edge = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4), fall = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2), tilt = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2);

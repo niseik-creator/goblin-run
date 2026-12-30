@@ -1,7 +1,7 @@
 // The beats of the totem pole: one bar of sixteen straight steps, shared among its faces. A link stands still with its face
 // at the front while its sound is heard; then it turns once, quickly, and is back exactly on its next step. tools/beat808.py reads the tempo, the steps and the bass from here.
 export const BPM = 96;
-/** Which face plays what in each beat. Steps from 1 to 16. The closed hat is shared by two, or that face would spin too fast to be seen. The bass on 4, 9 and 15 is only heard, for the same reason. Bear, fox, dinosaur and rabbit are one group and never turn. */
+/** Which face plays what in each beat. Steps from 1 to 16. The closed hat is shared by two, or that face would spin too fast to be seen. Of the bass the ape has 1, 7 and 12 in every bar, the rest is only heard, for the same reason. Bear, fox, dinosaur and rabbit are one group and never turn. */
 export const BEATS = {
   1: {
     gorilla: { sound: 'kick', steps: [1, 7, 11, 14] },
@@ -23,8 +23,31 @@ export const BEATS = {
     ape: { sound: 'bass', steps: [1, 7, 12] },
   },
 };
-/** The bass of beat 2, in F minor: [step, note, length in steps]. F2 F2 F3 C3 Ab2 Eb2 */
-export const BASS = [[1, 41, 2], [4, 41, 1], [7, 53, 1], [9, 48, 2], [12, 44, 1], [15, 39, 1]];
+/** The bass of beat 2, in F minor: eight bars of [step, note, length in steps]. Bar 1 is the sheet's (F2 F2 F3 C3 Ab2 Eb2) and comes back as 3 and 5; the others change a little of it, like a
+ *  sequencer that is being reprogrammed while it runs: an octave moved, a sixteenth more or less, and a short run at the end of 4 and 8. Every bar has 1, 7 and 12, the steps of the ape. */
+export const BASS = [
+  [[1, 41, 2], [4, 41, 1], [7, 53, 1], [9, 48, 2], [12, 44, 1], [15, 39, 1]],
+  [[1, 41, 2], [4, 41, 1], [7, 53, 1], [8, 41, 1], [10, 53, 1], [12, 44, 1], [15, 39, 1]],
+  [[1, 41, 2], [4, 41, 1], [7, 53, 1], [9, 48, 2], [12, 44, 1], [15, 39, 1]],
+  [[1, 41, 2], [4, 41, 1], [7, 53, 1], [9, 48, 2], [12, 44, 1], [14, 46, 1], [15, 48, 1], [16, 49, 1]],
+  [[1, 41, 2], [4, 41, 1], [7, 53, 1], [9, 48, 2], [12, 44, 1], [15, 39, 1]],
+  [[1, 41, 1], [3, 41, 1], [4, 41, 1], [7, 53, 1], [9, 48, 2], [12, 44, 1], [15, 39, 1]],
+  [[1, 41, 2], [4, 41, 1], [7, 53, 1], [9, 48, 2], [12, 44, 1], [16, 42, 1]],
+  [[1, 41, 1], [3, 41, 1], [4, 53, 1], [6, 41, 1], [7, 53, 1], [9, 48, 2], [12, 44, 1], [13, 51, 1], [14, 49, 1], [15, 48, 1], [16, 39, 1]],
+];
+/** src/assets/beat808.mp3 has two bars of beat 1, two bars of the drums of beat 2, and one of each of these notes; `mix` puts the bass together from them. DRY: how loud the last two are in the file. */
+export const NOTES = [...new Set(BASS.flat().map((n) => n[1]))].sort((a, b) => a - b), DRY = .55, PAD = .2, NOTE = .45;
+/** The eight bars of beat 2 from the file: `d` its samples, `rate`, `at`: where its first beat begins, in seconds. In small bites (`rest` in between), so that the game does not stand still meanwhile. */
+export async function mix(d, rate, at, rest) {
+  const S = 60 / BPM / 4, bar = Math.round(16 * S * rate), n = bar * BASS.length, low = new Float32Array(n), two = 32 * S + 2 * PAD, drums = Math.round((at + two) * rate), first = at - PAD + 2 * two, gain = 1.15 / DRY, top = Math.tanh(1.15);
+  BASS.forEach((notes, b) => { for (const [step, m, long] of notes) { // a note ends with its last step, and dies away as quickly as the synth lets go
+    const from = Math.round((b * 16 + step - 1) * S * rate), src = Math.round((first + NOTES.indexOf(m) * (NOTE + .05)) * rate), gate = Math.round(long * S * rate), end = Math.min(gate + Math.round(.10 * rate), Math.round(NOTE * rate)), fall = Math.exp(-1 / .013 / rate); let v = 1;
+    for (let i = 0; i < end; i++) { if (i > gate) v *= fall; low[(from + i) % n] += d[src + i] * v * Math.min(1, (end - i) / 200); } } });
+  // Over the last four bars somebody turns up the knob of the filter a little, and at the start it is back
+  const out = new Float32Array(n), k = 1 - Math.exp(-2 * Math.PI * 800 / rate); let slow = 0;
+  for (let b = 0; b < BASS.length; b++) { for (let i = b * bar; i < (b + 1) * bar; i++) { const x = low[i], open = Math.max(0, i / bar - 4) / 4; slow += (x - slow) * k; out[i] = Math.tanh(gain * (d[drums + i % (2 * bar)] + x + .9 * open * (x - slow))) / top * .84; } await rest?.(); }
+  return out;
+}
 /** The faces of beat 1. */
 export const PARTS = BEATS[1];
 
