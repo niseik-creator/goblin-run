@@ -8,7 +8,7 @@ const { sin, cos, PI, exp, min, max, hypot, abs, floor } = Math, TAU = PI * 2, S
 const FOOT = .075, HIGH = .37, FLAT = .11, PAD = .195; // the height of the foot, of the bellows at rest and squashed, and of the cushion
 /** The horns, the lowest first: where round it, how large, how far it leans out. The large ones stand at the back. */
 const HORNS = [[PI + .36, 1.0, .40], [PI - .66, .87, .46], [PI + 1.56, .76, .54], [.98, .67, .60], [-.62, .59, .66]].map(([at, size, lean]) => ({ at, size, lean, wait: 0, loud: 0, e: 0, m: new THREE.Matrix4() }));
-const HOLD = .12, GAP = .034, FLY = [.88, 1.16], LEAST = [.76, 1.0]; // seconds: pressed flat, from horn to horn, in the air by itself and when one presses, and the shortest of those when he comes down in time with the pole
+const HOLD = .12, GAP = .034, FLY = 1.84, LEAST = 1.70; // seconds: pressed flat, from horn to horn, in the air (up to the island and over it), and the shortest of those when he comes down in time with the pole
 
 /** What it is made of. `sort`: 0 plain, 1 gold, 2 pleated paper, 3 velvet, 4 the dark inside of a horn; then how far round it in turns, and how far along the folds. */
 const LOOK = {
@@ -86,7 +86,7 @@ function gust() {
 
 /** How long he flies from height `a` until he comes down to `b`, when he leaves with `v`; the pull is that of the game. */
 const flight = (v, a, b) => { let y = a, t = 0; do { v -= (abs(v) < 2.2 ? 12 : v > 0 ? 19 : 23) * STEP; y += v * STEP; t += STEP; } while ((v > 0 || y > b) && t < 3); return t; };
-const speed = (T, a, b) => { let lo = 4, hi = 12; for (let i = 0; i < 16; i++) { const v = (lo + hi) / 2; if (flight(v, a, b) < T) lo = v; else hi = v; } return hi; };
+const speed = (T, a, b) => { let lo = 4, hi = 24; for (let i = 0; i < 16; i++) { const v = (lo + hi) / 2; if (flight(v, a, b) < T) lo = v; else hi = v; } return hi; };
 
 /** Stands at (x, z). `pole`: it breathes along while that plays. */
 export function makeOrgan(parent, solids, x, z, pole) {
@@ -121,12 +121,12 @@ export function makeOrgan(parent, solids, x, z, pole) {
     /** How much of it is there, 0 to 1 (a little more while it bounces); `up`: is it to stay? */
     show(k, up) { group.visible = k > 0 || warm; if (!up && there === 1) { held = on = false; due = -1; } there = k; if (!warm) group.scale.setScalar(SIZE * max(.001, k)); if (k === 0) organ.clear(); },
     clear() { held = on = still = false; since = blown = 9; due = -1; for (const h of HORNS) h.e = 0; air.clear(); solid.top = height(0); },
-    /** One step of the game. `here`: he is on it. `press`: jump was pressed. `stab()`: plays the sound and tells in how many seconds it is heard, and which note it is. `next(least)`: how long until he should come down again to be in time, or null. Gives the speed with which he is thrown up, or 0. */
-    step(dt, here, press, stab, next) {
+    /** One step of the game. `here`: he is on it. `stab()`: plays the sound and tells in how many seconds it is heard, and which note it is. `next(least)`: how long until he should come down again to be in time, or null. Gives the speed with which he is thrown up, or 0. */
+    step(dt, here, stab, next) {
       if (there !== 1) { since += dt; solid.top = height(clamp(squash())) * min(1, there); return 0; }
       since += dt; let v = 0; if (here && !on) { note = stab() || {}; since = 0; held = true; due = note.wait ?? HOLD; push = clamp(due, .10, .17); } on = here;
       if (due >= 0 && (due -= dt) < 0) { lead = note.m === undefined ? (note.i ?? count) % 5 : clamp(floor((note.m - 74) / 2.4), 0, 4); sound(); }
-      if (held && since >= push) { const k = press ? 1 : 0; held = false; since = 0; if (here) { v = speed(next(LEAST[k]) ?? FLY[k], solid.top, height(0)); on = false; } }
+      if (held && since >= push) { held = false; since = 0; if (here) { v = speed(next(LEAST) ?? FLY, solid.top, height(0)); on = false; } }
       solid.top = height(clamp(squash())); return v;
     },
     update(dt, view) {

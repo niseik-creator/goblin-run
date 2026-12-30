@@ -233,7 +233,7 @@ export function makeAudio() {
   }
   /** One hop on the orchestra: the next stab of the tune, after a rest from the beginning. With the pole on the next sixteenth, or at once if one has just gone by; else at once, in the chord of the music. */
   function orchestra() {
-    const now = ctx.currentTime, step = eight ? Math.max(0, Math.ceil((now - .04 - eight.from) / S8)) : 0, t = eight ? Math.max(now, eight.from + step * S8) : now, i = stabbed && t - stabbed.t < 4 && stabbed.pole === !!eight ? (stabbed.i + 1) % HOOK.length : 0;
+    const now = ctx.currentTime, step = eight ? Math.max(0, Math.ceil((now - .04 - eight.from) / S8)) : 0, t = eight ? Math.max(now, eight.from + step * S8) : now, i = stabbed && t - stabbed.t < 8 && stabbed.pole === !!eight ? (stabbed.i + 1) % HOOK.length : 0;
     const [chordal, top] = HOOK[i], low = under(t), soon = under(t + .3); // it still sounds when the bass has moved on
     const notes = voicing(eight ? TONES[(low % 12 === 5 || soon % 12 === 5) && OVER_F[chordal] || chordal] : begun ? TRIAD[chord()] : TRIAD.Dm, top, low); blow(notes, t); stabbed = { i, t, m: notes.at(-1), wait: t - now, notes, step, pole: !!eight, low };
   }

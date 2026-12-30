@@ -9,7 +9,7 @@ export function overview() {
   return {
     /** 0: the ordinary picture, 1: all of it. */ get k() { return k; },
     clear() { k = v = 0; },
-    /** Glides towards `goal`, 0 or 1; it may change its mind at any time without a jerk. */
+    /** Glides towards `goal`, 0 to 1; it may change its mind at any time without a jerk. */
     step(dt, goal) { const w = goal ? OUT : BACK, d = k - goal, c = v + w * d, e = Math.exp(-w * dt); k = goal + (d + c * dt) * e; v = (v - w * c * dt) * e; if (!goal && k < .0004) k = v = 0; return k; },
     /** Moves `camera` (already placed as usual) by `k` towards the nearest place from which all `points` are in the picture, seen from `yaw` and `pitch` (radians downwards).
      *  `rim`: how much of the picture is left free at the sides, the top and the bottom, as a share of half its size. */
