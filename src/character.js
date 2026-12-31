@@ -573,6 +573,13 @@ export class Goblin extends THREE.Group {
   /** How far his hat reaches to the side. */
   get wide() { return this.figure.wide || (this.figure.cap === 'cone' ? .46 : this.shape.brimR); }
   still() { if (this.mane) this.mane.fresh = true; this.since = 9; this.fast = this.bound = 0; this.aloft = this.flip = false; this.clip = this.wind = this.knee = this.leapt = 0; this.landed = 9; this.gather = false; this.weight = this.soft = null; this.back = this.goal = this.kick = this.pace = 0; this.thrown = this.flew = false; if (this.pom) { this.puff = null; this.pom.position.set(...this.pom.home); this.pom.scale.setScalar(1); } this.party = -1; this.fore = this.swing = null; this.edge = this.tip = this.lean = this.over = this.slide = 0; this.whoa = false; this.hands = null; this.turn = this.hop = this.ease = 0; this.happy(false); this.air = this.arms01 = this.duck = this.dip = this.dipTo = 0; }
+  /** Flying, stretched out with the arms like wings: `u` goes from 0 to 1 and round again. Only for the pictures of the journey between the worlds (portrait.js); the next update() puts everything back. */
+  soar(u, dt, front = false) {
+    const w = (k, at = 0) => sin((u * k + at) * TAU), own = this.figure.arm.upper > .3 ? .8 : 1; this.time = u * 2; this.dt = dt; this.air = this.run = this.duck = 0; this.vy = 0; this.gale = { x: 3 * w(1, .1) + 2 * w(2, .4), y: .5 + 1.5 * w(2), z: -6 + 3.5 * w(2, .3) };
+    this.apply({ ...idlePose(0), breath: w(1), bob: .02 * w(1), hipPitch: 4, hipYaw: 5 * w(1), pitch: -7 + 2 * w(1, .2), yaw: 5 * w(1, .1), roll: 3 * w(1, .3), headPitch: (front ? -58 : -30) + 3 * w(1, .4), headYaw: 7 * w(1, .55), headRoll: 5 * w(1, .3), hat: -6 + 6 * w(2), hatSide: 5 * w(1),
+      earUp: -8 + 8 * w(2, .2), earTip: -10 + 9 * w(2, .05), earFwd: -14, aRs: -14 + 8 * w(1), aRo: (92 + 9 * w(1, .25)) * own, aRe: 14, aRi: 6, aLs: -14 - 8 * w(1), aLo: (92 - 9 * w(1, .25)) * own, aLe: 14, aLi: 6, fist: 0, wrist: 8 * w(2),
+      rx: .12, rz: -.20 + .10 * w(2), rp: -62 + 10 * w(2), rl: .07 + .05 * w(2), lx: .12, lz: -.20 - .10 * w(2), lp: -62 - 10 * w(2), ll: .07 - .05 * w(2), toe: 4 }); this.gale = null;
+  }
   /** speed: ratio of full running speed (0..1) */
   update(dt, speed, airborne = false, vy = 0) {
     this.time += dt; this.dt = dt; this.vy = vy;

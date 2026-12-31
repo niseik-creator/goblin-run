@@ -116,7 +116,7 @@ export function makeCastle() {
     // Its gate: dark blocks round the opening, a golden line inside, a star on the keystone
     const gate = (w, h, x, y, a, n) => S.push(block(w, h, .86, dark(n), { at: [x, GROUND + y, FRONT + .17 + .03 * hash(n, 9)], rot: [0, 0, a], soft: .16, seg: 2 })), r = WIDE / 2 + .27, up = HIGH - WIDE / 2;
     for (const q of [-1, 1]) for (let i = 0; i < 4; i++) gate(.60 + .08 * (i % 2), .53, q * (r + .02 * (i % 2)), .24 + i * .525, 0, i + q * 10); for (let i = 0; i < 11; i++) { if (i === 5) continue; const a = (i + .5) / 11 * PI; gate(.60 + .07 * (i % 2), .435, cos(a) * r, up + sin(a) * r, a, i + 30); }
-    S.push(block(.54, .72, 1.0, 0x7d4f8c, { at: [0, GROUND + HIGH + .20, FRONT + .20], soft: .2, seg: 2 })); C.push(K.part(star(.19, .09, .08), GOLD, { rough: .2, glow: .35, at: [0, GROUND + HIGH + .24, FRONT + .74] }));
+    S.push(block(.54, .72, 1.0, 0x7d4f8c, { at: [0, GROUND + HIGH + .20, FRONT + .20], soft: .2, seg: 2 })); /* the sign of the world behind it hangs before the keystone: emblem.js */
     C.push(K.part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(around(WIDE, HIGH, 0), false, 'centripetal'), 48, .055, 7), GOLD, { rough: .2, glow: .28, at: [0, GROUND, FRONT + .61] })); for (const q of [-1, 1]) for (let i = 0; i < 4; i++) C.push(K.part(new THREE.SphereGeometry(.075, 8, 5), GOLD, { rough: .25, glow: .2, at: [q * (r + .02), GROUND + .24 + i * .525, FRONT + .62] }));
     for (const [w, y, z] of [[3.7, .055, .52], [3.2, .14, .16]]) S.push(block(w, .16, .8, 0xd9c2d6, { at: [0, GROUND + y - .06, FRONT + z], soft: .4, seg: 2 })); // threshold
     // The name of the game, as on the start screen, close above the arch

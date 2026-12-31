@@ -77,6 +77,18 @@ const STUFF = [
 ];
 const picture = (done) => Object.assign(new THREE.TextureLoader().load(pictureUrl, done, undefined, done), { colorSpace: THREE.SRGBColorSpace, anisotropy: 4 });
 const AT = new THREE.Vector3(), size = new THREE.Vector2(), ERRORS = [.0013, .0035, .008, .018];
+const tilesOf = (data) => { const t = new THREE.DataArrayTexture(data, 256, 256, 6); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; };
+/** Gives a link its shape from what the worker has sent. `scale`: how large it stands in the world, for the choice of the simpler shapes. */
+function link(l, d, uTiles, uPic, scale) {
+  const g = new THREE.BufferGeometry(); for (const [k, s] of [['position', 3], ['normal', 3], ['color', 3], ['tk', 4], ['td', 3]]) g.setAttribute(k, new THREE.BufferAttribute(d[k], s)); g.setIndex(new THREE.BufferAttribute(d.index, 1)); g.setDrawRange(...d.ranges[0]); g.computeBoundingSphere();
+      const o = l.mesh = new THREE.Mesh(g, material(uTiles, l.glow, uPic, l.id)); o.receiveShadow = true; l.height = d.top; l.radius = d.radius; l.ranges = d.ranges; l.full = d.full;
+      o.onBeforeRender = (r, s, camera) => { AT.setFromMatrixPosition(o.matrixWorld).applyMatrix4(camera.matrixWorldInverse); r.getDrawingBufferSize(size); const px = camera.projectionMatrix.elements[5] * size.y / 2 / max(.5, -AT.z) * scale.x; let k = ERRORS.length - 1; while (k > 0 && ERRORS[k] * px > spare.slack) k--; g.setDrawRange(...d.ranges[k]); };
+}
+/** One face alone, as a sign somewhere else. `ready` resolves when it is there (true) or cannot be. */
+export function makeHead(id) {
+  const l = { id, glow: { value: 0 }, scale: { value: 1 } }, uTiles = { value: null }, uPic = { value: null }, w = new Worker(new URL('./totemshape.js', import.meta.url), { type: 'module' }), seen = new Promise((ok) => { uPic.value = picture(ok); });
+  l.ready = new Promise((ok) => { w.onerror = (e) => { console.warn('totem', e.message); ok(false); }; w.onmessage = ({ data: d }) => { if (d.tiles) { uTiles.value = tilesOf(d.tiles); return; } link(l, d, uTiles, uPic, { get x() { return l.scale.value; } }); seen.then(() => ok(true)); }; }); w.postMessage(id); return l;
+}
 /** `ready` resolves when all of it stands there. Until then the links are empty. */
 export function makeTotem() {
   const group = new THREE.Group(), links = [], uTiles = { value: null }, uPic = { value: null };
@@ -84,10 +96,8 @@ export function makeTotem() {
   const seen = new Promise((ok) => { uPic.value = picture(ok); }), ready = new Promise((ok) => {
     let n = 0; for (const half of [0, 1]) { const w = new Worker(new URL('./totemshape.js', import.meta.url), { type: 'module' }); w.onerror = (e) => { console.warn('totem', e.message); ok(false); };
     w.onmessage = ({ data: d }) => {
-      if (d.tiles) { const t = uTiles.value = new THREE.DataArrayTexture(d.tiles, 256, 256, 6); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return; }
-      const l = links.find((q) => q.id === d.id), g = new THREE.BufferGeometry(); for (const [k, s] of [['position', 3], ['normal', 3], ['color', 3], ['tk', 4], ['td', 3]]) g.setAttribute(k, new THREE.BufferAttribute(d[k], s)); g.setIndex(new THREE.BufferAttribute(d.index, 1)); g.setDrawRange(...d.ranges[0]); g.computeBoundingSphere();
-      const o = l.mesh = new THREE.Mesh(g, material(uTiles, l.glow, uPic, l.id)); o.receiveShadow = true; l.height = d.top; l.radius = d.radius; l.ranges = d.ranges; l.full = d.full; l.body.add(o);
-      o.onBeforeRender = (r, s, camera) => { AT.setFromMatrixPosition(o.matrixWorld).applyMatrix4(camera.matrixWorldInverse); r.getDrawingBufferSize(size); const px = camera.projectionMatrix.elements[5] * size.y / 2 / max(.5, -AT.z) * group.scale.x; let k = ERRORS.length - 1; while (k > 0 && ERRORS[k] * px > spare.slack) k--; g.setDrawRange(...d.ranges[k]); };
+      if (d.tiles) { uTiles.value = tilesOf(d.tiles); return; }
+      const l = links.find((q) => q.id === d.id); link(l, d, uTiles, uPic, group.scale); l.body.add(l.mesh);
       if (++n === links.length) seen.then(() => ok(true));
     };
     w.postMessage(half); }

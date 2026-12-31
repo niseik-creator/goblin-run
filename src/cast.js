@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { FIGURES } from './character.js';
 
-const STRIPS = import.meta.glob('./assets/who/*_sway.webp', { eager: true, query: '?url', import: 'default' });
 const KEY = 'goblin-figure', store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 const COLOUR = { stilk: 0x8fe860, bolle: 0xffa050, flora: 0xff7fc4 }, TALL = { stilk: 3.62, bolle: 2.76, flora: 2.52 };
 // Side by side in the far right corner, turned towards the camera: nearer to it they would stand in the way of the player
@@ -14,10 +13,8 @@ export const WAVE = { seconds: 1.7, cues: [], frame: (t, idle) => ({ pose: { ...
 /** The choice from last time. When the game gets another first figure, everyone meets that one once; a choice made after that counts again. */
 export const remembered = () => { const first = FIGURES[0].id, seen = store.get('goblin-first') === first; store.set('goblin-first', first); return (seen && chosen()) || FIGURES[0]; };
 const chosen = () => FIGURES.find((f) => f.id === store.get(KEY));
-/** Notes the choice and fetches the pictures of him for the loading screen before it needs them. */
-export function remember(f) {
-  store.set(KEY, f.id); const i = new Image(); i.src = STRIPS[`./assets/who/${f.id}_sway.webp`]; document.getElementById('load').style.setProperty('--hero', `url("${i.src}")`);
-}
+/** Notes the choice. */
+export function remember(f) { store.set(KEY, f.id); }
 
 function circle(uniforms) {
   const g = new THREE.Group(), n = 26, seed = new Float32Array(n * 3).map(() => Math.random());

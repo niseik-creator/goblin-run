@@ -246,10 +246,10 @@ function seen({ P, T, S, I }, n) {
 }
 /** How far, in metres, each version may be from the full shape. */
 const ERRORS = [.0013, .0035, .008, .018];
-/** Two of these share the links, every other one each; the first also makes the tiles. */
+/** Two of these share the links, every other one each; the first also makes the tiles. Given a name instead, it makes that one link and the tiles. */
 onmessage = async ({ data: half }) => {
-  await M.ready; if (!half) { const D = tiles(); postMessage({ tiles: D }, [D.buffer]); }
-  for (const { id, at: foot, make } of LINKS.filter((l, i) => i % 2 === half)) {
+  const one = typeof half === 'string'; await M.ready; if (one || !half) { const D = tiles(); postMessage({ tiles: D }, [D.buffer]); }
+  for (const { id, at: foot, make } of LINKS.filter((l, i) => (one ? l.id === half : i % 2 === half))) {
     const w = new Work(1, foot); make(w); const position = new Float32Array(w.P), n = position.length / 3, look = new Float32Array(n * 7), scale = M.getScale(position, 3); let index = new Uint32Array(w.I), top = 0, radius = 0;
     for (let i = 0; i < n; i++) { for (let q = 0; q < 3; q++) { look[i * 7 + q] = w.N[i * 3 + q]; look[i * 7 + 3 + q] = sqrt(max(0, w.C[i * 3 + q])); } top = max(top, w.P[i * 3 + 1]); radius = max(radius, hypot(w.P[i * 3], w.P[i * 3 + 2])); }
     const paint = seen(w, n), k = .035 / scale; for (let i = 0; i < n; i++) look[i * 7 + 6] = paint[i * 3 + 2] > 0 ? 1 : 0; const c = .05 / scale, full = index.length / 3, lists = []; for (const e of ERRORS) lists.push(M.simplifyWithAttributes(index, position, 3, look, 7, [k, k, k, c, c, c, .03 / scale], null, 3, e / scale, [])[0]);

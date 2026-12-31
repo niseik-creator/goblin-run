@@ -8,6 +8,8 @@ import { makeCastle } from './castle.js';
 import { stone, finish, block } from './stone.js';
 import { makeReels } from './reels.js';
 import { makeButton, makeWell, makeScroll } from './yard.js';
+import { makeEmblem } from './emblem.js';
+import { makeWind, makeBrew } from './airs.js';
 
 /** Colour of the haze at the horizon, the same as on the course. */
 export const DUSK = 0x9593d8;
@@ -97,23 +99,24 @@ export function makeArena() {
 
   const castle = makeCastle(), reels = makeReels() /* their signs stand in the order of LANDS */, buttons = [-1, 1].map((dir) => { const b = makeButton(dir); b.dir = dir; b.x = dir * 2.12; b.z = 1.38; b.group.position.set(b.x, 0, b.z); b.solid = { x: b.x, z: b.z, r: .62, top: b.top, h: .2, snd: 'wood' }; group.add(b.group); solids.push(b.solid); return b; });
   const LIFT = TOP - 1.1; castle.group.position.y = LIFT; castle.portal.y += LIFT; castle.display.y += LIFT; group.add(castle.group); blocks.push(...castle.blocks.map((b) => ({ ...b, y0: b.y0 + LIFT, y1: b.y1 + LIFT }))); { const D = castle.display; reels.group.position.set(D.x, D.y, D.z); reels.group.rotation.y = D.yaw; group.add(reels.group); }
-  const well = makeWell().group, scroll = makeScroll().group; well.position.set(WELL[0], rise(WELL[1]) - .02, WELL[1]); well.rotation.y = .5; scroll.position.set(SCROLL[0], rise(SCROLL[1]) - .02, SCROLL[1]); scroll.rotation.y = -.6; group.add(well, scroll);
+  const well = makeWell().group, scroll = makeScroll().group; well.position.set(WELL[0], rise(WELL[1]) - .02, WELL[1]); well.rotation.y = .5; scroll.position.set(SCROLL[0], rise(SCROLL[1]) - .02, SCROLL[1]); scroll.rotation.y = -.6; group.add(well, scroll); { const brew = makeBrew(well.rotation.y); well.add(brew); group.add(makeWind()); }
+  let emblem; K.aside(() => { emblem = makeEmblem(castle.portal.x, castle.portal.y + castle.portal.height + .26, castle.portal.z + 1.4); }); emblem.show(reels.index, true); emblem.update(0, 0); group.add(emblem.group);
   blocks.push({ x: WELL[0], z: WELL[1], r: 1.05, y0: -1, y1: 4 }, { x: SCROLL[0], z: SCROLL[1], hx: 1.05, hz: .12, yaw: -.6, r: .15, y0: -1, y1: 5 });
   const nobody = () => {}, V = (x, y, z) => new THREE.Vector3(x, y, z), P = castle.portal, end = P.z + .15; let on = null, held = null;
   // Points the camera keeps in the picture while he is by the podium: the reels, the portal and the name above it. The first two follow him
   const D = castle.display, w = 1.8, frame = [V(), V(), V(2.85, 0, 1.4), V(-2.85, 0, 1.4), V(2.1, -.1, 2.05), ...[-1, 1].flatMap((s) => [-.7, .9].map((y) => V(D.x + s * w * cos(D.yaw), D.y + y, D.z - s * w * sin(D.yaw)))), V(P.x + 1.75, TOP, P.z), V(P.x + 1.75, LIFT + (castle.name?.y1 || 8.6) + .25, P.z)];
   world = {
-    group, solids, blocks, jellies: [], gems: [], castle, reels, buttons, portal: { x: P.x, y: P.y, z: P.z }, focus: K.U.focus.value, U: K.U, px: K.U.px, spawn: V(0, .33, 0), frame, /** Room for more: the scroll too. */ broad: [...frame, V(8.4, 3.3, -1.7)],
+    group, solids, blocks, jellies: [], gems: [], castle, reels, buttons, emblem, portal: { x: P.x, y: P.y, z: P.z }, focus: K.U.focus.value, U: K.U, px: K.U.px, spawn: V(0, .33, 0), frame, /** Room for more: the scroll too. */ broad: [...frame, V(8.4, 3.3, -1.7)],
     // Nothing here to pick or to kick
     berries: { touch: nobody, update: nobody, clear: nobody, hush: nobody, warm: nobody, plain: nobody }, balls: { list: [], guests: [], step: nobody, show: nobody, home: nobody, warm: nobody },
     keep: (x, z, x0, z0, y) => within(x, z, end, x0, z0, y), /** Which world the portal leads to. */ get land() { return LANDS[reels.index]; },
     /** At once, for a new visit. */
-    choose(m) { const i = max(0, LANDS.indexOf(m)); reels.set(i); castle.portal.show(i, true); on = held = null; },
+    choose(m) { const i = max(0, LANDS.indexOf(m)); reels.set(i); castle.portal.show(i, true); emblem.show(i, true); on = held = null; },
     /** He stands on `solid`, having come down on it (`fell`) or walked. Gives the button he sets off. */
     tread(solid, fell) { const b = buttons.find((q) => q.solid === solid) || null, hit = b && (b !== held || fell); held = b; if (!hit) return null; b.press(); const n = LANDS.length; reels.turn((reels.index + b.dir + n) % n, b.dir); on = null; return b; },
     /** Is he in the portal? Only after he has been away from it, and not while the reels are rolling. */
     enters(pos) { return !reels.rolling && pos.z < P.z + .62 && abs(pos.x - P.x) < P.width / 2 && pos.y < P.y + 2; },
-    update(dt, t) { K.U.time.value = t; K.U.lamps.value = t * 1.7 % 4; reels.update(dt); if (!reels.rolling && on !== reels.index) castle.portal.show(on = reels.index); castle.portal.update(dt, t); for (const b of buttons) { b.update(dt); b.solid.top = b.group.position.y + b.top; } },
+    update(dt, t) { K.U.time.value = t; K.U.lamps.value = t * 1.7 % 4; reels.update(dt); if (!reels.rolling && on !== reels.index) { castle.portal.show(on = reels.index); emblem.show(on); } castle.portal.update(dt, t); emblem.update(dt, t); for (const b of buttons) { b.update(dt); b.solid.top = b.group.position.y + b.top; } },
   };
   return world;
 }

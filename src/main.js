@@ -15,7 +15,8 @@ import { makeTrail } from './trail.js';
 import { FIRST, randomOutfit } from './textures.js';
 import { makeGlow } from './glow.js';
 import { makeCast, remembered, remember } from './cast.js';
-import { makeLoader, warm } from './loader.js';
+import { makeVortex, LIGHT } from './vortex.js';
+import { portrait } from './portrait.js';
 import { smooth } from './geo.js';
 import { slim, spare, spared } from './spare.js';
 import { logoReady } from './logo3d.js';
@@ -80,7 +81,7 @@ const spot = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
 }));
 spot.renderOrder = 1; spot.visible = false; scene.add(spot); let warming = false; let under = -Infinity, below = null; const UP = new THREE.Vector3(0, 1, 0);
 const safe = new THREE.Vector3();
-let loading = null; const loader = makeLoader(), pictures = warm(), frame1 = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r, 0); }); }), within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
+let loading = null; const vortex = makeVortex(), frame1 = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r, 0); }); }), within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
 /** Things that only show now and then are drawn once in advance, so that the first jump does not wait for them. */
 const prime = (on) => { warming = on; for (const q of [world.berries, world.balls, world.floaters, world.party, world.aura, world.organ, world.isle, world.current, comet, halo, magic, trail]) q?.warm(on); };
 /** The berries share one film, whichever world comes first. */
@@ -89,12 +90,12 @@ const film = () => (worlds.studio || worlds.course)?.berries.film;
 async function raise(m) {
   if (m === 'course') {
     const steps = makeCourse(film()); let q, t = performance.now();
-    while (!(q = steps.next()).done) if (performance.now() - t > 24) { loader.tell(); await frame1(); t = performance.now(); }
+    while (!(q = steps.next()).done) if (performance.now() - t > 24) { await frame1(); t = performance.now(); }
     worlds.course = q.value; await frame1(); enter(m);
   } else {
-    worlds[m] = m === 'arena' ? makeArena() : makeStudio(film()); await frame1(); if (m === 'arena') { const R = worlds.arena.reels; R.onTick = (k, v) => audio.play('tick', k, v); R.onStop = (k, end) => { audio.play('clunk', end); if (end) navigator.vibrate?.(12); }; } if (m === 'studio') { gather(); while (cast.next()) { loader.tell(); await frame1(); } } enter(m);
+    worlds[m] = m === 'arena' ? makeArena() : makeStudio(film()); await frame1(); if (m === 'arena') { const R = worlds.arena.reels; R.onTick = (k, v) => audio.play('tick', k, v); worlds.arena.emblem.onShow = (p) => { for (let k = 0; k < 9; k++) { const a = k * .698; magic.star(p.x + Math.sin(a) * .95, p.y + Math.cos(a) * .85, p.z + .35, .55, .8, k * .03); } }; R.onStop = (k, end) => { audio.play('clunk', end); if (end) navigator.vibrate?.(12); }; } if (m === 'studio') { gather(); while (cast.next()) await frame1(); } enter(m);
     slim(world.group, { whole: () => true }); /* flat things show every change of the light: simpler in the shadow only */
-    await within(Promise.all([trimmed, spared(), logoReady, world.pole?.ready, world.berries.film?.ready]), 2500); loader.tell();
+    await within(Promise.all([trimmed, spared(), logoReady, world.pole?.ready, world.berries.film?.ready]), 2500);
   }
   // Everything into view once: shaders are compiled and geometry and textures sent to the graphics chip
   const seen = []; scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; seen.push(o); } }); prime(true);
@@ -105,30 +106,41 @@ async function raise(m) {
   if (m !== 'course') { const shy = []; for (const f of [goblin, ...(m === 'studio' ? cast.spots.map((q) => q.g) : [])]) f?.traverse((o) => { if (!o.visible) { o.visible = true; shy.push(o); } }); for (const q of [world.berries, world.party?.berries]) q?.plain(); renderer.shadowMap.needsUpdate = true; glow(scene, camera, false); /* the hands they wave with and their happy eyes are hidden again by every step: a picture of their own */ for (const o of shy) o.visible = false; }
   prime(false); for (const o of seen) o.frustumCulled = true; await frame1(); choose(); await frame1();
 }
-/** Raises a world behind the loading screen: he is inside the portal meanwhile. */
-async function load(m) {
-  const was = mode; await within(pictures, 250); await loader.open(); await frame1();
-  try { await raise(m); await frame1(); await loader.finish(); } catch (e) { console.error(e); worlds[m] = null; enter(worlds[was] ? was : 'arena'); toast('Verdenen kunne ikke åbnes. Prøv igen.', 4000); loader.fail(); last = performance.now(); return; }
-  last = performance.now(); acc = 0; loader.close(); begin(m);
+/** The journey to another world, through the vortex. A world that is not there yet is raised meanwhile. `whole`: through a portal, where the trip always has its full length and ends with an arrival; otherwise it is over as soon as the world is ready. */
+async function load(m, whole) {
+  const was = mode, home = m === 'arena', key = [goblin.figure.id, home, JSON.stringify(goblin.outfit)].join(); await frame1();
+  try { vortex.prepare(m); if (pictured !== key) { portrait(renderer, scene, hemi, sun, goblin, vortex.strip, LIGHT[m], home); pictured = key; stale = true; await frame1(); } } catch (e) { console.warn('vortex', e); } // without its pictures the journey still goes on
+  await vortex.open(m); await frame1();
+  try { if (worlds[m]) { enter(m); show(0, true); await frame1(); } else await raise(m); await frame1(); if (whole) await vortex.rest(); } catch (e) { console.error(e); worlds[m] = null; enter(worlds[was] ? was : 'arena'); toast('Verdenen kunne ikke åbnes. Prøv igen.', 4000); vortex.done(); last = performance.now(); return; }
+  if (whole) arrive(); last = performance.now(); acc = 0; vortex.leave(); begin(m);
+}
+let pictured = null;
+/** He comes out in the new world: in a shower of magic, floating down while he turns round once. `came`: seconds since then, first a moment of nothing while the light still opens. */
+let came = 9; const WAIT = .42, LAND = .95, arrive = () => { came = -WAIT; goblin.scale.setScalar(.001); };
+function appear(dt) {
+  const t0 = came, t = came += dt, { x, y, z } = pos, starts = (s) => t0 < s && t >= s;
+  if (starts(0)) { audio.play('swirl'); navigator.vibrate?.([14, 50, 14]); magic.fire('spark', x, y, z, 1); magic.wind(x, y, z, { turns: 2.6, high: 2.6, wide: .95, life: 1.35, power: 1, yaw: heading }); magic.wind(x, y, z, { turns: 1.8, high: 2.2, wide: 1.15, life: 1.6, power: .8, yaw: heading + 3 }); for (let k = 0; k < 12; k++) { const a = k * 2.4, r = .75 + .035 * k; magic.star(x + Math.sin(a) * r, y + .25 + .19 * k, z + Math.cos(a) * r, .45 + .25 * (k % 3), .85, k * .06); } }
+  if (starts(LAND)) { audio.play('glint'); goblin.land(.55); magic.fire('spark', x, y, z, .8, 1); magic.fire('smoke', x, y, z, .6); for (let k = 0; k < 6; k++) { const a = k * 1.047 + .4; magic.star(x + Math.sin(a) * .95, y + .3 + .25 * (k % 3), z + Math.cos(a) * .95, .5, .8, k * .04); } }
+  if (t >= LAND + .7) { came = 9; goblin.scale.setScalar(1); }
 }
 /** What follows once he is there. */
 function begin(m) { if (m !== 'course') return; if (!worlds.course.lean) { worlds.course.lean = true; setTimeout(worlds.course.slim, 1500); const g = worlds.course.group; setTimeout(() => slim(g, { whole: () => true }), 800); } intro(); }
-function setMode(m) {
+function setMode(m, whole = false) {
   sum = count = late = probe = held = 0; from = -1; calm = .5; trip = null; if (loading) return loading; audio.calm(); if (worlds.studio?.pole.on) { audio.beat808(false); worlds.studio.pole.stop(); }
-  if (!worlds[m]) return loading = load(m).finally(() => { loading = null; });
+  if (whole || !worlds[m]) return loading = load(m, whole).finally(() => { loading = null; });
   enter(m); begin(m);
 }
 /** He runs into a portal: it draws him in, the picture is filled with its light, and he comes out in the world behind it. */
 let trip = null, fresh1 = false; const veil = $('veil');
 function travel(m, x, z) { if (trip || loading) return; trip = { m, x, z, t: 0 }; veil.classList.add('on'); audio.play('swirl'); audio.play('glint'); navigator.vibrate?.(20); magic.wind(pos.x, pos.y, pos.z, { turns: 2.6, high: 2.4, wide: .8, life: .8, power: 1, yaw: heading }); }
-function pass(dt) { vel.x = (trip.x - pos.x) * 6; vel.z = (trip.z - pos.z) * 6; if ((trip.t += dt) < .36) return; const { m } = trip; trip = null; setMode(m); setTimeout(() => veil.classList.remove('on'), 60); }
+function pass(dt) { vel.x = (trip.x - pos.x) * 6; vel.z = (trip.z - pos.z) * 6; if ((trip.t += dt) < .36) return; const { m } = trip; trip = null; setMode(m, true); setTimeout(() => veil.classList.remove('on'), 900); /* the vortex lies over it by then */ }
 /** Through the portal that stands in every world but the castle square, once he has been away from it. */
 function leaves() {
   const e = world.exit, dx = pos.x - e.x, dz = pos.z - e.z, c = Math.cos(e.yaw), n = Math.sin(e.yaw); if (Math.hypot(dx, dz) > 1.9) fresh1 = true;
   if (fresh1 && !won && disco < 0 && Math.abs(dx * c - dz * n) < e.wide / 2 && Math.abs(dx * n + dz * c) < .34 && Math.abs(pos.y - e.y) < 2) travel('arena', e.x, e.z);
 }
 function enter(m) {
-  const came = world && mode !== m ? mode : null; if (worlds.studio?.pole.on) audio.beat808(false); worlds.studio?.pole.stop(); pan = 0; groove = 0; if (worlds.course) worlds.course.U.party.value = 0;
+  const from1 = world && mode !== m ? mode : null; if (worlds.studio?.pole.on) audio.beat808(false); worlds.studio?.pole.stop(); pan = 0; groove = 0; if (worlds.course) worlds.course.U.party.value = 0;
   for (const k in worlds) document.body.classList.toggle(k, m === k); mode = m; world = worlds[m]; if (quality !== fit[m]) level(fit[m]); const L = LOOK[m];
   for (const k in worlds) { if (worlds[k]?.group.parent) scene.remove(worlds[k].group); }
   scene.add(world.group); scene.background = L.bg; scene.fog = m === 'studio' ? null : m === 'arena' ? new THREE.Fog(FOG, 44, 190) : new THREE.Fog(FOG, 36, 165);
@@ -136,7 +148,7 @@ function enter(m) {
   if (L.slab) world.slab.color.set(L.slab);
   const c = sun.shadow.camera; c.left = c.bottom = -L.shadow; c.right = c.top = L.shadow; c.near = 1; c.far = m === 'arena' ? 60 : 40; c.updateProjectionMatrix();
   $('hud').hidden = m !== 'course';
-  magic.clear(); trail.clear(); comet.clear(); halo.clear(); shot = glide = false; high = 0; audio.calm(); for (const w of Object.values(worlds)) { w?.party?.clear(); w?.aura?.clear(); w?.current?.clear(); w?.berries.clear(); w?.balls.home(); w?.floaters?.home(); } pair.at = -99; heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; fresh1 = false; if (m === 'arena' && came) world.choose(came); respawn(world.spawn); restart(); yard.clear(); camAt.copy(pos);
+  magic.clear(); trail.clear(); comet.clear(); halo.clear(); shot = glide = false; high = 0; audio.calm(); for (const w of Object.values(worlds)) { w?.party?.clear(); w?.aura?.clear(); w?.current?.clear(); w?.berries.clear(); w?.balls.home(); w?.floaters?.home(); } pair.at = -99; came = 9; goblin.scale.setScalar(1); heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; fresh1 = false; if (m === 'arena' && from1) world.choose(from1); respawn(world.spawn); restart(); yard.clear(); camAt.copy(pos);
 }
 const showSound = () => $('snd').setAttribute('aria-pressed', !audio.muted); showSound();
 // Silent until the first touch, which phones ask for anyway, unless that is the button that turns it off. #bane and #playground lead straight there, and in the playground one tries things out in silence first
@@ -216,7 +228,7 @@ function step(dt) {
   before.copy(pos); turned = heading; sunk0 = sunk; sunk *= Math.exp(-dt * 15);
   world.update(dt, time);
   if (mode === 'arena') controls.yaw = Math.max(-1, Math.min(1, controls.yaw)); // the castle is only seen from the front
-  const inp = controls.read(), yaw = controls.yaw; if (trip) { inp.x = inp.y = 0; inp.jump = false; buffer = 0; } stun = Math.max(0, stun - dt);
+  const inp = controls.read(), yaw = controls.yaw; if (trip || came < LAND - .1) { inp.x = inp.y = 0; inp.jump = false; buffer = 0; } stun = Math.max(0, stun - dt);
   if (inp.jump) { buffer = .2; inp.jump = false; }
   if (disco >= 0) { disco += dt; if (disco >= DANCE.seconds || (disco > 1 && (buffer > 0 || Math.hypot(inp.x, inp.y) > .35))) stopDisco(); else { buffer = 0; face(dt, world.disco.x, world.disco.z); } }
   const busy = won || disco >= 0;
@@ -396,11 +408,13 @@ function show(dt, snap, part = 1) {
   if (before.distanceToSquared(pos) > 1) at.copy(pos); else { at.lerpVectors(before, pos, part); at.y += sunk0 + (sunk - sunk0) * part; }
   const turn = Math.atan2(Math.sin(heading - turned), Math.cos(heading - turned)); facing = heading - turn * (1 - part);
   goblin.position.copy(at); goblin.rotation.y = facing + goblin.turn;
+  const falls = came < LAND; if (came < 9 && !snap) appear(dt);
   if (!frozen) {
-    const speed = Math.hypot(vel.x, vel.z) / RUN_SPEED / goblin.figure.pace, a = goblin.phase; goblin.beat = audio.stride; goblin.update(dt, won || disco >= 0 ? 0 : speed, !grounded, vel.y);
+    const speed = Math.hypot(vel.x, vel.z) / RUN_SPEED / goblin.figure.pace, a = goblin.phase; goblin.beat = audio.stride; goblin.update(dt, won || disco >= 0 ? 0 : speed, !grounded || falls, falls ? -1.5 : vel.y);
     // Toppling sideways: the whole body turns about the boot at the edge
     goblin.rotation.z = goblin.over; if (goblin.over || goblin.slide) { const s = Math.sign(goblin.side), a = goblin.over, X = s * (.2 + goblin.figure.stance), x = goblin.slide * Math.max(0, goblin.gap - .24) + X - X * Math.cos(a), f = facing + goblin.turn; goblin.position.x += x * Math.cos(f); goblin.position.z -= x * Math.sin(f); goblin.position.y -= X * Math.sin(a); }
     if (goblin.whoa) { goblin.whoa = false; audio.play('wobble'); }
+    if (came < 9) { const u = Math.min(1, Math.max(0, came / LAND)), q = 1 - (1 - u) ** 3; goblin.position.y += 1.15 * (1 - smooth(0, 1, u)); goblin.rotation.y -= 6.2832 * (1 - q); const s = Math.max(.001, smooth(0, .38, u)) * (1 + .10 * Math.sin(Math.min(1, u * 2.4) * Math.PI)); goblin.scale.setScalar(s); }
     goblin.position.y += goblin.hop; for (const c of goblin.cues) cue(c);
     // The boots touch down at these two points of the run cycle
     const b = goblin.phase + (goblin.phase < a ? 1 : 0);
@@ -454,7 +468,7 @@ async function boot() {
   if (START === 'course') { setMode('course'); away(); renderer.setAnimationLoop(loop); return; }
   await frame1(); try { await raise(START); } catch (e) { console.error(e); if (!world) throw e; }
   const seen = performance.now() - window.logoAt; if (seen < 1800) await new Promise((r) => setTimeout(r, 1800 - seen)); // the logo is there long enough to be read
-  last = performance.now(); acc = 0; renderer.setAnimationLoop(loop); away(); // no words of help anywhere: one finds out by oneself
+  last = performance.now(); acc = 0; renderer.setAnimationLoop(loop); away(); setTimeout(() => worlds.arena?.emblem.fetch((o) => renderer.compileAsync(o, camera, scene)), 1200); // no words of help anywhere: one finds out by oneself
 }
 const ready = boot();
 
