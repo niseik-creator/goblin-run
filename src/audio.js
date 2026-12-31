@@ -12,6 +12,7 @@ import { STRIKE, brassing, halling, voicing, whole } from './stab.js';
 import { AWAY, HANDS as HOPPING, HOPS, TOP, above, every, zapping } from './jump.js';
 import { CLAPS, clapping } from './claps.js';
 import { bonk, squeak, said } from './bonks.js';
+import { voyage } from './voyage.js';
 import { ECHOES, MODE, TUNE as AIR, lead as reed } from './lead.js';
 
 /** Music (a recording of sampled instruments, see tools/music.py), soft birdsong and classic platform-game effects. */
@@ -23,7 +24,7 @@ const E = 60 / BPM / 2, LOOP = 40 * 8 * E, SWING = .12, S8 = 60 / BPM8 / 4;   //
 
 /** One life of the sound: iOS can take it away for good (see makeAudio). `kept`: what has been decoded, for the next one; `since`: how far the music had come. */
 function makeSound(kept, since = 0) {
-  let ctx = null, master, sfx, music, nature, nextBird = 0, foot = 0, streak = 0, lastGem = 0; const VOICE = .40, GROOVE = .62, STAB = .4, REED = .067, HANDS = .8, HALL = .42, ZAP = .36, LASER = .19; // the strings: as loud as the snare at most
+  let ctx = null, master, sfx, music, nature, aside, flight = null, nextBird = 0, foot = 0, streak = 0, lastGem = 0; const VOICE = .40, GROOVE = .62, STAB = .4, REED = .067, HANDS = .8, HALL = .42, ZAP = .36, LASER = .19; // the strings: as loud as the snare at most
   let muted = true; // every visit begins in silence
   const get = (url) => (kept.has(url) ? null : fetch(url, { priority: 'low' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => null)), file = get(themeUrl), URLS = [discoUrl, magicUrl, stepsUrl, berriesUrl, ballsUrl, beatUrl, berries8Url], extra = URLS.map(get), gone = new AbortController(); let singing = 0;
   const decode = (url, data) => { if (!kept.has(url)) kept.set(url, data.then((d) => d && new Promise((ok, no) => ctx.decodeAudioData(d, ok, no))).catch((e) => { kept.delete(url); throw e; })); return kept.get(url); }, open = (k) => decode(URLS[k], extra[k]).then(ready);
@@ -42,12 +43,19 @@ function makeSound(kept, since = 0) {
     const pad = theme.duration > LOOP + .62 ? .025 : 0; // some decoders leave the encoder's delay in front
     s.loopStart = .15 + pad; s.loopEnd = .15 + pad + LOOP; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + rise); s.connect(g).connect(music); s.start(t, .15 + pad + (((t - begun + .15) % LOOP) + LOOP) % LOOP); playing = { s, g, t, rise };
   }
+  /** The journey between two worlds has a sound of its own (see voyage.js); the music and the birds are silent meanwhile. `flight`: { home, sound } as long as it lasts, also while there is no sound yet. */
+  function lift() { const t = ctx.currentTime; aside.gain.cancelScheduledValues(t); aside.gain.setTargetAtTime(0, t, .1); flight.sound = voyage(ctx, master, { home: flight.home }); }
+  /** The music comes back on the next of its bars in F, the chord the journey ends on. */
+  function back() {
+    const t = ctx.currentTime; if (begun && !eight && !disco) { const bar = 8 * E, now = Math.floor((t - begun) / bar); let k = 1; while (BARS[((now + k) % 40 + 40) % 40] !== 'F') k++; rest(t); begun = t - (now + k) * bar; band(t + .08, .1); }
+    aside.gain.cancelScheduledValues(t); aside.gain.setValueAtTime(0, t); aside.gain.setValueAtTime(0, t + .5); aside.gain.linearRampToValueAtTime(1, t + 2.6);
+  }
   function rest(t) { if (!playing) return; const { s, g, t: from, rise } = playing, v = Math.min(1, Math.max(0, (t - from) / rise)); playing = null; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(v, t); g.gain.linearRampToValueAtTime(0, t + .06); s.stop(t + .08); }
   function build() {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -8; limit.ratio.value = 6; { // What still gets past it (it needs a moment to react) is rounded off between .8 and .89, never cut off square; anything softer passes untouched
       const half = ctx.createGain(), round = ctx.createWaveShaper(); half.gain.value = .5; round.curve = Float32Array.from({ length: 4097 }, (_, i) => { const x = i / 1024 - 2, a = Math.abs(x); return a <= .8 ? x : Math.sign(x) * (.8 + .09 * Math.tanh((a - .8) / .09)); }); limit.connect(half).connect(round).connect(ctx.destination); }
-    master = gain(muted ? 0 : .9, limit); sfx = gain(.75, master); music = gain(.42, master); nature = gain(.8, master);
+    master = gain(muted ? 0 : .9, limit); sfx = gain(.75, master); aside = gain(1, master); music = gain(.42, aside); nature = gain(.8, aside); if (flight) lift();
     nextBird = ctx.currentTime + 5; singing = setInterval(birds, 300);
     const work = ahead(), bite = () => { if (gone.signal.aborted) return; const end = performance.now() + 3; while (performance.now() < end) if (work.next().done) { warm = 2; return; } setTimeout(bite, 20); }; setTimeout(bite, 300);
     decode(themeUrl, file).then((buffer) => {
@@ -376,9 +384,14 @@ function makeSound(kept, since = 0) {
 
   return {
     /** For makeAudio: is there anything yet, does its clock run, how far has the music come, what does the pole play; and the end of it. */
-    get life() { return ctx && { state: ctx.state, clock: ctx.currentTime, since: begun ? (((ctx.currentTime - begun) % LOOP) + LOOP) % LOOP : since, beat: wanted, disco: !!disco }; },
+    get life() { return ctx && { state: ctx.state, clock: ctx.currentTime, since: begun ? (((ctx.currentTime - begun) % LOOP) + LOOP) % LOOP : since, beat: wanted, disco: !!disco, flight: flight && { home: flight.home, heard: !!flight.sound }, aside: aside.gain.value }; },
     nudge() { ctx.suspend().catch(() => {}); ctx.resume().catch(() => {}); },
     end() { gone.abort(); clearInterval(singing); ctx?.close().catch(() => {}); },
+
+    /** The journey begins; the new world opens; or it was broken off. */
+    depart(home) { flight?.sound?.cut(); flight = { home, sound: null }; if (ctx) lift(); },
+    arrive() { const f = flight; flight = null; if (!f?.sound) return; f.sound.land(); back(); },
+    turnBack() { const f = flight; flight = null; if (!f?.sound) return; f.sound.cut(); aside.gain.cancelScheduledValues(ctx.currentTime); aside.gain.setTargetAtTime(1, ctx.currentTime, .4); },
 
     /** Disco for the dance floor; the usual music waits meanwhile. */
     party(on) {
@@ -451,7 +464,7 @@ function makeSound(kept, since = 0) {
  *  and only while the screen is being touched. So this looks after it: on an iPhone the first touch after one comes back makes a new one, elsewhere only when its clock stands still. The music goes on where it was. */
 export function makeAudio() {
   const kept = new Map(), picky = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1); let it = makeSound(kept), away = false, clock = -1, still = 0, tried = false;
-  const anew = () => { const { since, beat, disco } = it.life, { muted } = it; it.end(); it = makeSound(kept, since); away = tried = false; still = 0; clock = -1; if (muted) return; it.setMuted(false); if (disco) it.party(true); else if (beat) it.beat808(beat); };
+  const anew = () => { const { since, beat, disco, flight } = it.life, { muted } = it; it.end(); it = makeSound(kept, since); away = tried = false; still = 0; clock = -1; if (flight) it.depart(flight.home); if (muted) return; it.setMuted(false); if (disco) it.party(true); else if (beat) it.beat808(beat); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) away = true; still = 0; clock = -1; }); addEventListener('pageshow', (e) => { if (e.persisted) away = true; });
   setInterval(() => { const l = it.life; if (!l || it.muted || document.hidden) return; if (l.state === 'running' && l.clock > clock) { still = 0; tried = false; } else still++; clock = l.clock; }, 500);
   // Not on the way down: that does not count as a touch that may start a sound everywhere

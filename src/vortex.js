@@ -20,9 +20,10 @@ export function makeVortex() {
     /** How much of the pictures is the one who flies (0-1). */ solid: 0,
     get shown() { return !L.hidden; },
     async sheet({ px, solid }) { await ready; me.solid = solid; send('sheet', px); },
-    async open(land) {
+    /** `begun`: called when its first picture is there. */
+    async open(land, begun) {
       await ready; L.className = land; L.hidden = false; const first = new Promise((r) => { opened = r; }); send('open', { land, still: calm(), w: innerWidth, h: innerHeight, k: Math.min(devicePixelRatio, SHARP) });
-      await Promise.race([first, wait(600)]); t0 = performance.now(); await wait(calm() ? 0 : 360); // it covers the screen before the world is changed behind it
+      await Promise.race([first, wait(600)]); begun?.(); t0 = performance.now(); await wait(calm() ? 0 : 360); // it covers the screen before the world is changed behind it
     },
     /** The trip has its length, also when the world is ready at once. */
     async rest(ms = LAST) { const left = ms - (performance.now() - t0); if (left > 0) await wait(left); },

@@ -116,9 +116,9 @@ function again() {
 async function load(m, whole) {
   const was = mode, home = m === 'arena', key = [goblin.figure.id, home, JSON.stringify(goblin.outfit)].join(); await frame1();
   try { if (pictured !== key) { await vortex.sheet(portrait(renderer, scene, hemi, sun, goblin, LIGHT[m], home)); pictured = key; stale = true; await frame1(); } } catch (e) { console.warn('vortex', e); } // without its pictures the journey still goes on
-  watch.at(m, 'journey'); await vortex.open(m); await frame1(); if (whole && world) { scene.remove(world.group); release(world.group); }
-  try { if (worlds[m]) { enter(m); if (whole) again(); else show(0, true); await frame1(); } else await raise(m); await frame1(); if (whole) await vortex.rest(); } catch (e) { console.error(e); worlds[m] = null; enter(worlds[was] ? was : 'arena'); toast('Verdenen kunne ikke åbnes. Prøv igen.', 4000); vortex.done(); last = performance.now(); return; }
-  if (whole) arrive(); last = performance.now(); acc = 0; vortex.leave(); begin(m); watch.at(m, 'play');
+  watch.at(m, 'journey'); await vortex.open(m, whole ? () => audio.depart(home) : null); await frame1(); if (whole && world) { scene.remove(world.group); release(world.group); }
+  try { if (worlds[m]) { enter(m); if (whole) again(); else show(0, true); await frame1(); } else await raise(m); await frame1(); if (whole) await vortex.rest(); } catch (e) { console.error(e); worlds[m] = null; enter(worlds[was] ? was : 'arena'); toast('Verdenen kunne ikke åbnes. Prøv igen.', 4000); vortex.done(); audio.turnBack(); last = performance.now(); return; }
+  if (whole) arrive(); last = performance.now(); acc = 0; vortex.leave(); audio.arrive(); begin(m); watch.at(m, 'play');
 }
 let pictured = null;
 /** He comes out in the new world: in a shower of magic, floating down while he turns round once. `came`: seconds since then, first a moment of nothing while the light still opens. */
