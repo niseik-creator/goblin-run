@@ -326,16 +326,21 @@ function frameCamera(dt, snap) {
   const yaw = controls.yaw;
   camera.position.set(camAt.x + Math.sin(yaw) * C.d * far, camAt.y + C.h * far, camAt.z + Math.cos(yaw) * C.d * far);
   if (mode === 'course') camera.position.y += sight.rise(world, camera.position.x, camera.position.y, camera.position.z, at, dt, snap);
-  camera.lookAt(camAt.x, camAt.y + C.look, camAt.z);
+  camera.lookAt(camAt.x - (mode === 'arena' ? (portrait ? 1 : 1.6) * Math.tanh(camAt.x * .3) : 0) /* on the way up a little towards the portal */, camAt.y + C.look, camAt.z);
   // The second jump on the friend: at once so far back that all that comes up is in the picture, until it is there. Whoever runs off or looks around has seen enough
   if (survey && (world.pole?.state !== 2 || world.party.whole || Math.hypot(at.x - world.pole.button.x, at.z - world.pole.button.z) > 2.2 || Math.abs(controls.yaw - survey.yaw) > .2)) survey = null;
   if (snap || !world.party) wide.clear(); else wide.step(dt, survey ? 1 : 0); if (wide.k) wide.place(camera, world.party.outline, yaw, portrait ? .70 : .50, portrait ? [.03, .17, .30] : [.10, .10, .06]);
   // Shot up in the air: he, the island and its diamond are in the picture, until he is down again
   if (snap || !world.isle) sky.clear(); else sky.step(dt, !world.isle?.ready ? 0 : high > 0 || (world.organ.held && grounded) ? 1 : world.isle.full && !survey ? .8 * smooth(3.1, 1.7, Math.hypot(at.x - world.organ.x, at.z - world.organ.z)) : 0); /* beside the orchestra one already sees what waits up there */ if (sky.k) { const { x, y, z } = world.isle.gem, r = world.isle.r; eye[0].copy(at).y -= .1; eye[1].copy(at).y += 2.25; eye[2].set(x - r - .15, y - 1, z + .3); eye[3].set(x + r + .15, y - 1, z + .3); eye[4].set(x, y - 1.4, z + r); eye[5].set(x, y + .6, z); const s = Math.sin(yaw), c = Math.cos(yaw); eye[6].copy(at); eye[6].x -= 1.25 * c; eye[6].z += 1.25 * s; eye[7].copy(at); eye[7].x += 1.25 * c; eye[7].z -= 1.25 * s; sky.place(camera, eye, yaw, .24, portrait ? [.08, .18, .30] : [.10, .10, .08]); }
   // By the podium the reels, the portal and the name above it are in the picture with him
-  if (world.frame) { const near = Math.hypot(at.x, at.z), goal = near < (yard.k > .5 ? 4.6 : 3.7) && !trip ? 1 : 0; yard.step(snap ? 9 : dt * .45, goal); if (yard.k) { world.frame[0].copy(at).y -= .15; world.frame[1].copy(at).y += 2.2; yard.place(camera, portrait ? world.frame : world.broad, yaw, .075, portrait ? [.05, .30, .20] : [.10, .06, .10]); } }
+  if (world.frame) { const near = Math.hypot(at.x, at.z), goal = near < (yard.k > .5 ? 4.6 : 3.7) && !trip ? 1 : 0; yard.step(snap ? 9 : dt * .45, goal); if (yard.k) { world.frame[0].copy(at).y = Math.min(at.y, camAt.y) - .15; world.frame[1].copy(at).y = camAt.y + 2.2; /* a step up or down does not jolt the picture */ world.frame[0].x = world.frame[1].x = 2 * Math.tanh(at.x / 2); /* further out hold() takes care of him */ yard.place(camera, portrait ? world.frame : world.broad, yaw, .075, portrait ? [.05, .30, .20] : [.10, .06, .10]); } hold(); }
   if (mode === 'arena') { sun.target.position.set(0, 1.5, -5); sun.position.set(12, 20.5, 5.5); } else { // the light goes along with him in whole steps of the shadow's own points: in between, all shadows would crawl
     const e = sun.shadow.camera.right * 2 / sun.shadow.mapSize.x, a = Math.round(at.dot(SX) / e) * e, b = Math.round(at.dot(SY) / e) * e; sun.target.position.copy(SZ).multiplyScalar(at.dot(SZ)).addScaledVector(SX, a).addScaledVector(SY, b); sun.position.copy(sun.target.position).add(RAY); }
+}
+/** Moves the camera sideways as much as it takes to keep all of him in the picture, softly: the nearer to the edge, the more it goes along. */
+function hold() {
+  camera.updateMatrixWorld(); const v = eye[0].set(at.x, at.y + 1.1, at.z).applyMatrix4(camera.matrixWorldInverse), side = -v.z * Math.tan(camera.fov * Math.PI / 360) * camera.aspect, most = Math.max(.1, side * .94 - .85), free = most * .45, x = Math.abs(v.x); if (x <= free) return;
+  camera.translateX(Math.sign(v.x) * (x - free - (most - free) * (1 - Math.exp((free - x) / (most - free)))));
 }
 /** Where the sun stands from him, and the shadow's picture: its right, its up, and towards the sun. */
 const RAY = new THREE.Vector3(8, 9.6, 5.6), SZ = RAY.clone().normalize(), SX = new THREE.Vector3(0, 1, 0).cross(SZ).normalize(), SY = SZ.clone().cross(SX);

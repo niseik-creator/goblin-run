@@ -37,8 +37,8 @@ function wobble(list, dt, t) {
 
 /** The portal back to the castle square: where one goes through, and what stands beside the opening. */
 function wayHome(parent, x, y, z, yaw, k) {
-  let gate2; K.aside(() => { gate2 = makeReturnGate(); }); gate2.group.position.set(x, y, z); gate2.group.rotation.y = yaw; gate2.group.scale.setScalar(k); parent.add(gate2.group); const c = Math.cos(yaw), n = Math.sin(yaw), wall = (u, v, o) => ({ x: x + (u * c + v * n) * k, z: z + (v * c - u * n) * k, y0: y - 1, y1: y + 4 * k, ...o });
-  return { gate2, exit: { x, y, z, yaw, wide: gate2.width * k }, posts: [wall(-1.42, -.3, { r: .58 * k }), wall(1.42, -.3, { r: .58 * k }), wall(0, -.72 * k, { hx: 1.4 * k, hz: .05, yaw, r: .06 })] };
+  let gate2; K.aside(() => { gate2 = makeReturnGate(); }); gate2.group.position.set(x, y, z); gate2.group.rotation.y = yaw; gate2.group.scale.setScalar(k); parent.add(gate2.group); const c = Math.cos(yaw), n = Math.sin(yaw), wall = (u, v, o) => ({ x: x + (u * c + v * n) * k, z: z + (v * c - u * n) * k, y0: y - 1, y1: y + 5 * k, ...o });
+  return { gate2, exit: { x, y, z, yaw, wide: gate2.width * k }, posts: [wall(-1.62, -.3, { r: .58 * k }), wall(1.62, -.3, { r: .58 * k }), wall(0, -.72 * k, { hx: 1.6 * k, hz: .05, yaw, r: .06 })] };
 }
 
 /** The bare grey slab from the recording. */
@@ -272,7 +272,7 @@ export function* makeCourse(film) {
     }; next();
   };
   let balls, berries; K.aside(() => { balls = makeBalls(group, solids, [-90, 90, -110, 50], null, places.balls); berries = makeBerries(group, null, places.berries, film); });
-  const { gate2, exit, posts } = wayHome(group, -2.2, -.02, 13.6, .75, .72); blocks.push(...posts);
+  const { gate2, exit, posts } = wayHome(group, -2.2, -.02, 13.6, .75, .88); blocks.push(...posts);
   const world = {
     balls, berries, gate2, exit,
     /** Before each picture: which things may dissolve in front of him, and what can be left out. */
