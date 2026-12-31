@@ -21,10 +21,14 @@ const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 export const BPM = 104;
 const E = 60 / BPM / 2, LOOP = 40 * 8 * E, SWING = .12, S8 = 60 / BPM8 / 4;   // 40 bars; every other eighth comes a little late
 
-export function makeAudio() {
+/** One life of the sound: iOS can take it away for good (see makeAudio). `kept`: what has been decoded, for the next one; `since`: how far the music had come. */
+function makeSound(kept, since = 0) {
   let ctx = null, master, sfx, music, nature, nextBird = 0, foot = 0, streak = 0, lastGem = 0; const VOICE = .40, GROOVE = .62, STAB = .4, REED = .067, HANDS = .8, HALL = .42, ZAP = .36, LASER = .19; // the strings: as loud as the snare at most
   let muted = true; // every visit begins in silence
-  const get = (url) => fetch(url, { priority: 'low' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => null), file = get(themeUrl), extra = [get(discoUrl), get(magicUrl), get(stepsUrl), get(berriesUrl), get(ballsUrl), get(beatUrl), get(berries8Url)];
+  const get = (url) => (kept.has(url) ? null : fetch(url, { priority: 'low' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => null)), file = get(themeUrl), URLS = [discoUrl, magicUrl, stepsUrl, berriesUrl, ballsUrl, beatUrl, berries8Url], extra = URLS.map(get), gone = new AbortController(); let singing = 0;
+  const decode = (url, data) => { if (!kept.has(url)) kept.set(url, data.then((d) => d && new Promise((ok, no) => ctx.decodeAudioData(d, ok, no))).catch((e) => { kept.delete(url); throw e; })); return kept.get(url); }, open = (k) => decode(URLS[k], extra[k]).then(ready);
+  // Where the sound really begins: decoders differ in how much silence they leave in front
+  const ready = (buffer) => { if (!buffer) return buffer; const d = buffer.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < .02) i++; return { buffer, start: Math.max(0, i / buffer.sampleRate - .004) }; };
   let tune = null, flourish = null, keys = null, drums = null, slime = null, disco = null, pole = null, wanted = 0, eight = null, drums8 = null, bye = null, settled = false, begun = 0, at = -1, lastJump = 0, wish = 0, lead = 74;
 
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
@@ -44,17 +48,15 @@ export function makeAudio() {
     const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -8; limit.ratio.value = 6; { // What still gets past it (it needs a moment to react) is rounded off between .8 and .89, never cut off square; anything softer passes untouched
       const half = ctx.createGain(), round = ctx.createWaveShaper(); half.gain.value = .5; round.curve = Float32Array.from({ length: 4097 }, (_, i) => { const x = i / 1024 - 2, a = Math.abs(x); return a <= .8 ? x : Math.sign(x) * (.8 + .09 * Math.tanh((a - .8) / .09)); }); limit.connect(half).connect(round).connect(ctx.destination); }
     master = gain(muted ? 0 : .9, limit); sfx = gain(.75, master); music = gain(.42, master); nature = gain(.8, master);
-    nextBird = ctx.currentTime + 5; setInterval(birds, 300);
-    const work = ahead(), bite = () => { const end = performance.now() + 3; while (performance.now() < end) if (work.next().done) { warm = 2; return; } setTimeout(bite, 20); }; setTimeout(bite, 300);
-    file.then((data) => data && new Promise((ok, no) => ctx.decodeAudioData(data, ok, no))).then((buffer) => {
+    nextBird = ctx.currentTime + 5; singing = setInterval(birds, 300);
+    const work = ahead(), bite = () => { if (gone.signal.aborted) return; const end = performance.now() + 3; while (performance.now() < end) if (work.next().done) { warm = 2; return; } setTimeout(bite, 20); }; setTimeout(bite, 300);
+    decode(themeUrl, file).then((buffer) => {
       if (!buffer) return;
-      theme = buffer; begun = ctx.currentTime - .02; if (!disco && !eight && !wanted) band(ctx.currentTime + .02, .02);
+      theme = buffer; begun = ctx.currentTime - .02 - since; if (!disco && !eight && !wanted) band(ctx.currentTime + .02, .02);
     }).catch((e) => console.warn('music', e)).then(() => { settled = true; repay(); });
-    // Where the sound really begins: decoders differ in how much silence they leave in front
-    const ready = (data) => data && new Promise((ok, no) => ctx.decodeAudioData(data, ok, no)).then((buffer) => { const d = buffer.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < .02) i++; return { buffer, start: Math.max(0, i / buffer.sampleRate - .004) }; });
-    extra[0].then(ready).then((q) => { tune = q; }).catch((e) => console.warn('disco', e)); extra[1].then(ready).then((q) => { flourish = q; }).catch((e) => console.warn('magic', e)); extra[2].then(ready).then((q) => { keys = q; repay(); }).catch((e) => console.warn('steps', e)); extra[3].then(ready).then((q) => { drums = q; repay(); }).catch((e) => console.warn('berries', e)); extra[4].then(ready).then((q) => { slime = q; }).catch((e) => console.warn('balls', e));
-    extra[6].then(ready).then((q) => { drums8 = q; }).catch((e) => console.warn('berries808', e));
-    extra[5].then(ready).then(async (q) => { if (q) { const { buffer: { sampleRate: R } } = q, x = await mix(q.buffer.getChannelData(0), R, q.start + .154 + PAD, () => new Promise((ok) => setTimeout(ok, 4))); q.two = ctx.createBuffer(1, x.length, R); q.two.copyToChannel(x, 0); } pole = q; if (!wanted) return; if (q) strike(wanted); else band(ctx.currentTime + .02, .02); }).catch((e) => console.warn('beat808', e));
+    open(0).then((q) => { tune = q; }).catch((e) => console.warn('disco', e)); open(1).then((q) => { flourish = q; }).catch((e) => console.warn('magic', e)); open(2).then((q) => { keys = q; repay(); }).catch((e) => console.warn('steps', e)); open(3).then((q) => { drums = q; repay(); }).catch((e) => console.warn('berries', e)); open(4).then((q) => { slime = q; }).catch((e) => console.warn('balls', e));
+    open(6).then((q) => { drums8 = q; }).catch((e) => console.warn('berries808', e));
+    open(5).then(async (q) => { if (q) { const { buffer: { sampleRate: R } } = q, x = await mix(q.buffer.getChannelData(0), R, q.start + .154 + PAD, () => new Promise((ok) => setTimeout(ok, 4))); q.two = ctx.createBuffer(1, x.length, R); q.two.copyToChannel(x, 0); } pole = q; if (!wanted) return; if (q) strike(wanted); else band(ctx.currentTime + .02, .02); }).catch((e) => console.warn('beat808', e));
   }
 
   /** Starts beat 1 or 2 of the totem pole. The usual music really stops; `hush` ends it again. Both beats run side by side from the same moment, and only one is let through:
@@ -369,10 +371,15 @@ export function makeAudio() {
 
   // Phones only allow sound after a touch, and iOS may interrupt it again (calls, tab switches)
   const wake = () => { if (document.hidden) return; if (!ctx) { if (muted) return; build(); } if (ctx.state !== 'running') ctx.resume().catch(() => {}); };
-  for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, wake, { capture: true, passive: true });
-  document.addEventListener('visibilitychange', () => { if (!ctx) return; document.hidden ? ctx.suspend() : ctx.resume().catch(() => {}); });
+  for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, wake, { capture: true, passive: true, signal: gone.signal });
+  document.addEventListener('visibilitychange', () => { if (!ctx) return; document.hidden ? ctx.suspend() : ctx.resume().catch(() => {}); }, { signal: gone.signal });
 
   return {
+    /** For makeAudio: is there anything yet, does its clock run, how far has the music come, what does the pole play; and the end of it. */
+    get life() { return ctx && { state: ctx.state, clock: ctx.currentTime, since: begun ? (((ctx.currentTime - begun) % LOOP) + LOOP) % LOOP : since, beat: wanted, disco: !!disco }; },
+    nudge() { ctx.suspend().catch(() => {}); ctx.resume().catch(() => {}); },
+    end() { gone.abort(); clearInterval(singing); ctx?.close().catch(() => {}); },
+
     /** Disco for the dance floor; the usual music waits meanwhile. */
     party(on) {
       if (on) wanted = 0; owed.length = 0; if (!ctx) return; const t = ctx.currentTime; if (on) hush(t);
@@ -438,4 +445,16 @@ export function makeAudio() {
       return { peak: +p.toFixed(3), silent: +(quiet / n).toFixed(2) };
     },
   };
+}
+
+/** The sound of the game. When one has been in another app, iOS may give the sound back dead: it says it is running, and is not, or runs without being heard. It cannot be mended then, only made anew,
+ *  and only while the screen is being touched. So this looks after it: on an iPhone the first touch after one comes back makes a new one, elsewhere only when its clock stands still. The music goes on where it was. */
+export function makeAudio() {
+  const kept = new Map(), picky = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1); let it = makeSound(kept), away = false, clock = -1, still = 0, tried = false;
+  const anew = () => { const { since, beat, disco } = it.life, { muted } = it; it.end(); it = makeSound(kept, since); away = tried = false; still = 0; clock = -1; if (muted) return; it.setMuted(false); if (disco) it.party(true); else if (beat) it.beat808(beat); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) away = true; still = 0; clock = -1; }); addEventListener('pageshow', (e) => { if (e.persisted) away = true; });
+  setInterval(() => { const l = it.life; if (!l || it.muted || document.hidden) return; if (l.state === 'running' && l.clock > clock) { still = 0; tried = false; } else still++; clock = l.clock; }, 500);
+  // Not on the way down: that does not count as a touch that may start a sound everywhere
+  for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => { if (!it.life || document.hidden) return; if (away && picky) return anew(); away = false; if (still < 2) return; if (tried) return anew(); tried = true; still = 0; it.nudge(); }, { capture: true, passive: true });
+  return new Proxy({}, { get: (_, k) => it[k], set: (_, k, v) => { Object.defineProperty(it, k, { value: v, writable: true, configurable: true }); return true; }, has: (_, k) => k in it, ownKeys: () => Reflect.ownKeys(it), getOwnPropertyDescriptor: (_, k) => { const d = Reflect.getOwnPropertyDescriptor(it, k); return d && { ...d, configurable: true }; } });
 }
