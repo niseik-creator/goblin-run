@@ -1,10 +1,36 @@
-// The logo of the start screen as a thing: the same letters of jelly and sugar but without its cloud, for they sit right on the wall, traced in the picture (892 x 1028 points) and blown up into soft bodies.
+// The logo of the start screen as a thing: the same letters of jelly and sugar but without its cloud and the arrow below, for they sit right on the wall. The bodies are blown up from outlines traced in the picture (892 x 1028 points), and seen from the front every point of them has the colour the picture has there.
 import * as THREE from 'three';
 import * as K from './candy.js';
 import { sculpt, smooth } from './geo.js';
+import jellyUrl from './assets/jelly.webp';
 
-const { min, max, sqrt, hypot, round, sin, cos, PI } = Math;
-/** Outlines in points of the picture, drawn as closed soft lines; the second one is the hole. */
+const { min, max, sqrt } = Math;
+/** Metres to a point of the picture, its middle, and the lowest point of the drips there. */
+export const POINT = 3.4 / 934; const MID = 447, LOW = 962;
+/** What each thing covers in the picture with all of its sides, in half points; the last ones are the small stars and drops. */
+const B = {
+  w: '178,508 179,519 183,528 207,552 223,575 266,654 328,775 341,797 354,811 365,815 378,818 404,815 418,810 428,803 455,791 466,782 473,771 478,758 484,729 485,726 489,724 495,727 519,758 532,769 541,772 555,774 567,773 578,771 586,765 608,754 618,745 636,725 641,706 645,685 647,653 646,575 656,425 663,353 662,334 658,313 653,306 643,301 635,300 616,302 590,310 568,319 551,332 541,346 523,389 520,410 517,463 515,477 513,479 510,478 488,452 470,442 459,444 433,459 407,463 403,466 400,472 391,522 388,527 383,527 381,524 372,501 369,488 359,466 345,428 338,414 328,402 318,394 308,390 294,390 273,395 240,409 213,422 197,434 189,447 184,460 180,484',
+  o: '669,362 660,382 653,408 646,450 643,489 644,521 653,582 657,637 662,648 672,665 693,687 721,706 746,717 764,721 790,719 811,714 843,700 865,685 884,660 894,650 906,618 915,580 920,528 919,478 915,451 910,426 903,405 895,387 885,370 876,362 854,340 830,324 802,316 779,315 759,316 719,324 707,329 694,338',
+  r: '891,361 888,395 890,427 893,442 904,482 907,507 907,535 900,637 901,656 908,669 928,690 947,696 971,696 982,691 1002,686 1018,680 1030,672 1037,664 1041,649 1041,639 1045,626 1047,607 1044,551 1039,493 1040,478 1043,473 1050,467 1059,463 1066,463 1083,469 1094,467 1109,459 1122,448 1126,439 1129,430 1135,381 1136,365 1133,350 1128,333 1120,320 1106,309 1090,303 1073,301 1053,307 1039,315 1021,333 1013,337 1007,333 998,316 987,307 963,300 942,298 930,300 922,304 914,311 902,324 895,338',
+  l: '1137,248 1132,272 1126,321 1117,453 1105,550 1099,616 1099,651 1103,664 1111,678 1122,691 1137,701 1154,710 1175,716 1192,719 1210,718 1215,716 1231,707 1255,698 1277,686 1282,681 1284,672 1284,644 1278,620 1273,612 1258,598 1237,571 1233,561 1236,533 1243,518 1253,467 1258,407 1275,283 1276,265 1280,251 1280,234 1273,213 1268,206 1262,202 1253,200 1233,200 1221,198 1193,186 1184,184 1171,190 1159,200 1145,226',
+  d: '1410,283 1403,368 1398,372 1353,380 1341,386 1326,396 1310,411 1294,429 1282,447 1272,467 1261,505 1259,524 1259,546 1261,572 1273,616 1278,670 1283,695 1290,705 1303,717 1319,727 1335,734 1360,741 1382,743 1392,742 1412,734 1419,733 1424,735 1432,741 1450,762 1461,767 1485,768 1522,763 1549,752 1558,745 1564,739 1569,729 1575,714 1582,678 1581,653 1573,636 1565,629 1549,627 1543,625 1538,619 1536,610 1539,582 1542,482 1559,327 1561,286 1564,273 1564,250 1562,243 1558,237 1549,229 1533,220 1485,202 1474,199 1464,199 1457,201 1451,205 1434,224 1418,248 1415,255',
+  p: '675,921 682,949 696,978 712,1000 735,1018 766,1033 795,1039 816,1038 837,1034 854,1029 881,1014 911,989 920,974 928,954 936,924 938,892 935,855 925,822 916,803 904,785 891,770 877,760 864,756 850,749 826,743 795,746 765,754 747,763 723,779 705,797 691,817 682,839 676,865 673,893',
+  f: '965,746 958,791 955,795 932,801 922,807 919,813 920,827 923,840 926,846 940,861 943,867 944,875 941,893 918,982 915,1004 916,1016 920,1021 929,1025 958,1029 993,1027 1030,1020 1055,1010 1061,998 1063,984 1059,926 1062,916 1068,911 1098,912 1114,905 1127,893 1133,881 1135,873 1136,843 1130,824 1124,815 1112,802 1105,799 1087,799 1068,801 1064,800 1060,793 1062,783 1070,777 1081,775 1128,786 1144,785 1153,782 1167,769 1172,758 1174,741 1172,724 1165,710 1154,696 1141,685 1125,677 1109,670 1086,665 1070,663 1046,667 1028,673 1011,683 995,695 982,710 973,722 969,733',
+  S: '299,1161 301,1177 308,1200 316,1218 335,1250 372,1295 398,1322 426,1348 430,1353 431,1358 429,1363 424,1367 406,1374 386,1376 360,1370 334,1358 323,1350 320,1345 314,1323 300,1306 290,1302 273,1305 264,1309 237,1328 229,1340 223,1356 218,1375 217,1392 222,1413 230,1429 244,1443 274,1457 340,1512 358,1523 374,1529 386,1531 397,1528 424,1529 456,1525 492,1514 525,1498 544,1484 568,1460 587,1435 594,1415 602,1384 602,1355 598,1325 591,1299 579,1276 568,1267 547,1244 538,1228 462,1163 457,1156 456,1149 458,1145 462,1142 479,1137 491,1136 514,1139 525,1144 533,1163 543,1177 562,1188 573,1192 581,1191 591,1187 602,1179 610,1168 616,1158 620,1143 622,1125 617,1074 619,1056 613,1017 608,1004 599,999 582,997 569,1001 557,1008 552,1008 543,1004 524,990 506,982 487,976 469,974 440,979 401,993 362,1010 346,1024 334,1037 322,1054 313,1071 307,1090 302,1113 299,1139',
+  q: '579,1217 576,1253 584,1267 588,1279 612,1396 618,1407 627,1419 657,1448 671,1457 692,1467 712,1472 735,1471 757,1468 775,1471 789,1466 807,1456 821,1446 832,1435 839,1423 846,1407 860,1347 868,1296 868,1254 862,1211 847,1168 831,1140 808,1116 793,1106 777,1099 761,1094 741,1090 723,1090 704,1092 685,1097 668,1103 628,1132 614,1146 602,1161 592,1178 585,1194',
+  F: '872,1155 858,1168 854,1177 851,1188 851,1201 855,1221 866,1251 867,1277 858,1351 840,1441 837,1467 840,1481 847,1490 852,1493 873,1498 888,1496 934,1482 979,1473 991,1468 997,1461 1004,1433 1006,1412 1003,1332 1004,1290 1009,1283 1014,1280 1044,1277 1061,1270 1069,1264 1078,1255 1081,1248 1085,1236 1086,1222 1086,1205 1082,1190 1062,1163 1057,1159 1051,1157 1024,1166 1015,1165 1011,1162 1009,1153 1008,1143 1010,1133 1014,1125 1021,1121 1030,1119 1073,1115 1078,1113 1083,1110 1095,1092 1100,1077 1101,1050 1098,1038 1089,1026 1078,1018 1059,1009 1038,1004 1012,1002 986,1003 959,1007 939,1014 923,1026 885,1083 876,1111 875,1137',
+  i: '1068,1433 1074,1440 1086,1446 1101,1450 1121,1452 1179,1451 1196,1449 1210,1444 1218,1433 1220,1424 1229,1404 1231,1395 1226,1341 1227,1221 1224,1195 1217,1181 1211,1155 1208,1151 1201,1148 1184,1142 1157,1137 1132,1136 1119,1139 1109,1144 1100,1160 1090,1191 1091,1249 1093,1261 1091,1280 1084,1295 1079,1316 1070,1331 1067,1346 1064,1411 1066,1426',
+  star: '1188,981 1179,983 1170,990 1146,1017 1140,1019 1120,1022 1111,1025 1108,1029 1106,1036 1107,1040 1126,1055 1129,1060 1130,1066 1120,1099 1114,1110 1113,1127 1116,1131 1125,1134 1172,1139 1213,1152 1225,1153 1230,1151 1235,1146 1243,1130 1243,1121 1240,1085 1252,1055 1252,1044 1249,1037 1245,1031 1221,1024 1213,1019 1209,1012 1203,993 1195,985',
+  e: '1224,1261 1232,1368 1241,1410 1258,1431 1276,1446 1289,1453 1300,1456 1330,1471 1360,1479 1388,1481 1415,1477 1440,1470 1472,1455 1482,1444 1528,1412 1550,1390 1561,1374 1572,1352 1576,1340 1577,1328 1581,1317 1580,1304 1575,1291 1569,1283 1559,1276 1546,1269 1538,1268 1531,1269 1512,1277 1507,1276 1505,1274 1505,1253 1516,1208 1517,1174 1511,1148 1496,1119 1481,1102 1459,1083 1442,1074 1405,1061 1369,1061 1348,1065 1309,1081 1298,1093 1279,1110 1251,1145 1235,1179 1227,1225',
+  s1: '401,235 389,252 377,260 386,268 407,274 418,283 423,284 424,267 437,252 424,254 415,252',
+  s2: '885,183 892,188 895,192 893,205 905,200 921,206 915,194 925,187 910,182 902,169 897,181 893,183',
+  s3: '207,852 225,856 234,865 236,872 231,887 232,895 249,882 257,879 267,881 283,889 273,868 272,859 278,852 292,840 274,841 258,839 253,835 244,814 238,836 234,843 228,846',
+  s4: '1517,878 1510,897 1505,902 1499,904 1477,904 1498,924 1499,930 1491,955 1509,945 1518,942 1526,945 1548,955 1540,931 1540,924 1544,917 1560,903 1537,904 1528,902 1524,898',
+  b1: '268,969 265,959 260,952 253,947 244,946 236,947 229,952 223,959 221,969 223,979 229,986 236,991 244,992 253,991 260,986 265,979',
+  b2: '1362,898 1360,887 1354,878 1345,872 1334,869 1323,871 1313,877 1307,886 1304,898 1306,909 1312,919 1321,925 1332,928 1343,926 1353,920 1359,911',
+  b3: '414,1566 412,1557 408,1551 401,1546 393,1545 385,1546 378,1551 374,1557 372,1566 374,1576 378,1582 385,1586 393,1588 401,1586 408,1582 412,1576',
+};
+/** The upper edges of the letters in points, drawn as closed soft lines; the second one is the hole. */
 const T = {
   w: ['95,227 103,212 127,201 148,195 162,201 177,233 192,256 196,240 202,228 218,227 233,220 245,227 254,244 262,261 267,240 270,203 273,169 290,157 317,148 329,160 329,190 325,267 319,337 307,360 273,368 257,357 247,335 240,314 237,333 234,367 220,380 193,385 177,373 140,307 105,247'],
   r: ['452,163 463,148 480,151 498,155 507,167 522,156 543,149 562,158 568,180 564,206 553,215 538,208 525,217 519,240 522,277 524,310 513,325 483,329 462,322 457,280 453,220'],
@@ -16,78 +42,61 @@ const T = {
   i: ['554,575 563,567 580,570 604,581 608,603 609,657 613,698 603,711 573,714 547,708 543,692 548,637'],
   star: ['593,490 604,511 625,519 612,535 612,558 590,549 565,553 572,533 558,513 582,511'],
   e: ['613,620 617,580 637,547 667,531 700,530 733,545 752,577 750,610 728,631 700,643 674,650 680,664 700,672 727,668 750,650 770,638 783,643 787,660 777,683 753,707 727,722 693,727 660,713 630,687 615,653', '673,605 677,588 693,578 705,585 703,595 690,602'],
-  arrow: ['260,792 285,772 308,753 313,774 373,772 400,765 467,747 533,729 583,725 633,728 683,742 703,752 707,737 730,756 752,773 727,791 701,807 698,791 650,774 587,769 533,775 467,792 400,805 377,808 323,804 315,821 287,807'],
-  drip: ['241,810 252,785 303,749 317,753 320,767 373,763 467,738 533,721 587,717 640,721 697,737 713,733 758,770 759,798 721,830 718,863 725,893 728,915 712,925 696,903 702,870 699,835 680,818 653,817 648,857 655,900 654,923 640,932 628,913 631,887 629,827 617,807 580,805 557,817 554,870 563,927 560,952 543,958 528,930 533,887 529,823 513,811 453,825 444,843 446,880 436,891 427,877 430,843 419,831 360,842 324,851 318,877 323,917 320,944 303,951 289,927 294,897 295,863 286,845 253,827'],
   o: ['459,245 454,285 436,318 409,337 378,338 350,322 329,290 321,251 326,211 344,178 371,159 402,158 430,174 451,206', '407,247 403,269 394,280 383,276 376,259 376,235 383,218 394,214 403,225'],
   p: ['462,436 456,464 440,487 416,499 390,499 366,487 350,464 344,436 350,408 366,385 390,373 416,373 440,385 456,408', '417,437 414,452 406,461 397,458 392,445 392,429 398,416 406,413 414,422'],
   q: ['433,629 428,667 410,698 384,716 353,717 324,702 304,673 295,635 300,597 318,566 344,548 375,547 404,562 424,591', '379,632 376,654 368,665 359,661 354,644 354,620 360,603 368,599 376,610'],
 };
-/** Metres to a point of the picture, its middle, and the lowest point of the drips. */
-export const POINT = 3.4 / 934; const MID = 447, LOW = 962;
 
-const jelly = K.patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5 }), {
-  head: 'attribute vec3 under;attribute vec4 kind;varying vec3 vU,vN;varying vec4 vK;float hh(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));} float grain(vec3 q){vec3 p=mat3(.80,.36,-.48,-.60,.48,-.64,0.,.80,.60)*q,c=floor(p),f=fract(p)-.5;return smoothstep(.60,.12,length(f+.34*(vec3(hh(c+1.),hh(c+2.),hh(c+3.))-.5)))*(.40+.60*hh(c));}', vertex: 'vU=under;vK=kind;vN=normal;',
-  // kind: how far in from the edge in points, gloss, sugar, wool
-  color: `vec3 n0=normalize(vN),face=diffuseColor.rgb;float lid=smoothstep(.5,3.,vK.x),sg=vK.z,gl=vK.y,e0=vK.x,px=max(fwidth(vW.x),fwidth(vW.y));vec2 dir=normalize(n0.xy+vec2(1e-4));float slope=smoothstep(.02,.12,length(n0.xy));
-    float ul=slope*dot(dir,vec2(-.80,.60)),lr=slope*dot(dir,vec2(.62,-.78));
-    face*=mix(1.,.80+.10*sin(vW.x*4.+vW.y*2.)+.55*smoothstep(26.,9.,e0)*smoothstep(-.2,.9,lr),gl); // clear in the middle, full of light where it leaves the jelly
-    face=mix(face,vU*.7+face*.3,gl*smoothstep(1.5,3.,e0)*smoothstep(8.,6.5,e0)*.75); // the thin dark line inside the rim
-    float g1=grain(vW*95.),g2=grain(vW*48.+7.),fine=smoothstep(.02,.008,px);
-    face=mix(face,face*mix(1.,.72+.75*g1,fine),sg);face=mix(face,mix(face*1.25,vec3(1.,.90,1.),.42),sg*(.75*smoothstep(15.,3.,e0)+.95*smoothstep(.42,.75,g2)*fine));
-    vec3 low=vU*(.80+1.1*smoothstep(.1,-.9,n0.y)*gl);diffuseColor.rgb=mix(low,face,lid);
-    float wool=vK.w,w1=mix(.5,h3(floor(vW*140.)),smoothstep(.012,.005,px)),w2=sin(vW.x*9.+3.*sin(vW.y*7.))*sin(vW.y*11.+2.*sin(vW.x*8.));diffuseColor.rgb*=1.+wool*(.16*(w1-.5)+.06*w2);`,
-  rough: 'roughnessFactor=mix(mix(1.,.25,gl),.75,sg);',
-  emissive: `vec3 body=diffuseColor.rgb;normal=normalize(normal+sg*fine*.35*(vec3(g1,g2,.5)-.5));
-    totalEmissiveRadiance+=body*(gl*(.22+.60*lid*smoothstep(26.,8.,e0)*smoothstep(.2,.9,lr))+sg*.34+wool*.24);
-    float streak=smoothstep(8.5,10.5,e0)*smoothstep(17.5,15.,e0)*smoothstep(.62,.86,ul)+.55*smoothstep(8.5,10.,e0)*smoothstep(13.5,12.,e0)*smoothstep(.93,.985,lr);
-    float rim=smoothstep(.8,2.,e0)*smoothstep(5.2,3.6,e0);
-    totalEmissiveRadiance+=gl*lid*(vec3(1.,.98,1.)*.85*streak+(body+.12)*rim*(.35+.75*max(0.,ul)+.35*max(0.,lr)));
-    totalEmissiveRadiance+=gl*lid*smoothstep(9.,18.,e0)*(.5*smoothstep(.80,.93,grain(vW*58.)))*smoothstep(.02,.009,px); // glitter in the jelly
-    totalEmissiveRadiance+=sg*lid*smoothstep(.62,.85,g2)*fine*(.12+.5*pow(.5+.5*sin(uTime*1.8+vW.x*41.+vW.y*67.),5.))*vec3(1.,.9,1.);
-    totalEmissiveRadiance+=wool*body*.6*pow(1.-max(0.,dot(normalize(vNormal),normalize(vViewPosition))),2.);`,
-});
+// The picture without its cloud: the colours run on past every edge, so that none of it can show there, however small the sign is seen
+const [X0, Y0, WIDE, HIGH] = [56, 72, 768, 912], jelly = new THREE.Texture(); jelly.colorSpace = THREE.SRGBColorSpace; jelly.anisotropy = 8; const signs = [];
+/** The picture is here and decoded; before that the sign is not shown. */
+export const logoReady = new THREE.ImageLoader().loadAsync(jellyUrl).then(async (i) => { await i.decode?.().catch(() => {}); jelly.image = i; jelly.needsUpdate = true; for (const m of signs) m.visible = true; }).catch(() => {});
+// Neither light nor mist (and sides seen edge on stay as sharp as the rest, or they would become a thin dark line of all colours mixed): the light is in the picture. Only the steep sides, which one cannot see from the front, are shaded. The glow over the whole screen makes colours a tenth stronger and a touch lighter, which is taken away beforehand
+const skin = new THREE.MeshBasicMaterial({ map: jelly, fog: false, toneMapped: false });
+skin.onBeforeCompile = (s) => {
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvN=normal;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vN;').replace('#include <map_fragment>', '{vec2 a=dFdx(vMapUv),b=dFdy(vMapUv);float la=length(a),lb=length(b),most=1.8*min(la,lb);diffuseColor=textureGrad(map,vMapUv,a*.8*min(1.,most/max(la,1e-7)),b*.8*min(1.,most/max(lb,1e-7)));vec3 n=normalize(vN);diffuseColor.rgb*=mix(clamp(.90+.12*n.y+.06*n.x,.78,1.),1.,smoothstep(.0,.14,n.z));}')
+    .replace('#include <colorspace_fragment>', '#include <colorspace_fragment>\n{float l=dot(gl_FragColor.rgb,vec3(.3,.59,.11));gl_FragColor.rgb=max(vec3(0.),(l+(gl_FragColor.rgb-l)/1.1-.04)/.96);}');
+};
 
-/** Distance to the edge of a traced shape, positive inside, from a grid with `h` points between its lines. */
-function field(lines, h, pad) {
-  const P = lines.map((s) => { const q = s.split(' ').map((e) => { const [x, y] = e.split(',').map(Number); return new THREE.Vector3(x - MID, LOW - y, 0); }); return new THREE.CatmullRomCurve3(q, true, 'centripetal').getPoints(q.length * 2).slice(0, -1); });
-  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of P[0]) { x0 = min(x0, p.x); x1 = max(x1, p.x); y0 = min(y0, p.y); y1 = max(y1, p.y); } x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+const read = (s, k = 1) => s.split(' ').map((e) => { const [x, y] = e.split(',').map(Number); return new THREE.Vector3(x / k - MID, LOW - y / k, 0); });
+/** Distance to the edge of a shape, positive inside, from a grid with `h` points between its lines. */
+function field(P, h, [x0, x1, y0, y1]) {
   const w = Math.ceil((x1 - x0) / h) + 2, m = Math.ceil((y1 - y0) / h) + 2, F = new Float32Array(w * m);
   for (let j = 0; j < m; j++) for (let i = 0; i < w; i++) {
     const x = x0 + i * h, y = y0 + j * h; let d = 1e9, inside = false;
     for (const L of P) for (let a = 0, b = L.length - 1; a < L.length; b = a++) { const p = L[a], q = L[b], ux = q.x - p.x, uy = q.y - p.y, X = x - p.x, Y = y - p.y, t = max(0, min(1, (X * ux + Y * uy) / (ux * ux + uy * uy || 1))), e = (X - ux * t) ** 2 + (Y - uy * t) ** 2; if (e < d) d = e; if ((p.y > y) !== (q.y > y) && X < ux * Y / uy) inside = !inside; }
     F[j * w + i] = inside ? sqrt(d) : -sqrt(d);
   }
-  const at = (x, y) => { const u = max(0, min(w - 1.001, (x - x0) / h)), v = max(0, min(m - 1.001, (y - y0) / h)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * w + i; return (F[k] * (1 - a) + F[k + 1] * a) * (1 - b) + (F[k + w] * (1 - a) + F[k + w + 1] * a) * b; };
-  return { at, box: [x0, x1, y0, y1] };
+  return (x, y) => { const u = max(0, min(w - 1.001, (x - x0) / h)), v = max(0, min(m - 1.001, (y - y0) / h)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * w + i; return (F[k] * (1 - a) + F[k + 1] * a) * (1 - b) + (F[k + w] * (1 - a) + F[k + w + 1] * a) * b; };
 }
-const rgb = (c) => new THREE.Color(c).toArray(), smax = (a, b, k) => { const h = max(0, min(1, .5 + .5 * (a - b) / k)); return b + (a - b) * h + k * h * (1 - h); };
-/** Puts the colours on a body; `edge(x, y, z)`: how far in from its edge a point is. */
-function paint(g, face, under, edge, [gloss, sugar, wool], tips) {
-  const p = g.attributes.position, n = p.count, C = new Float32Array(n * 3), U = new Float32Array(n * 3), Q = new Float32Array(n * 4), a = rgb(face), b = rgb(under); for (let i = 0; i < n; i++) { C.set(a, i * 3); U.set(b, i * 3); Q.set([edge(p.getX(i), p.getY(i), p.getZ(i)), gloss, sugar, wool], i * 4); }
-  if (tips) for (let i = 0; i < n; i++) { const k = smooth(tips[1], tips[2], p.getY(i)), c = rgb(tips[0]); for (let q = 0; q < 3; q++) { C[i * 3 + q] += (c[q] - C[i * 3 + q]) * k; U[i * 3 + q] += (c[q] * .7 - U[i * 3 + q]) * k; } }
-  g.deleteAttribute('uv'); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('under', new THREE.BufferAttribute(U, 3)); g.setAttribute('kind', new THREE.BufferAttribute(Q, 4)); if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i)); return g;
+const smax = (a, b, k) => { const h = max(0, min(1, .5 + .5 * (a - b) / k)); return b + (a - b) * h + k * h * (1 - h); };
+/** Every point gets its own place in the picture; steep sides take the colours a little further in, where the rim is, and the deeper down the further in (`deep`), so that sugar stays grains there. */
+function lay(g, lid = 0, rim = 2.5, deep = 0) {
+  const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) { const k = (rim + deep * max(0, lid - p.getZ(i))) * smooth(.14, .03, n.getZ(i)); uv[i * 2] = (p.getX(i) - n.getX(i) * k + MID - X0) / WIDE; uv[i * 2 + 1] = 1 - (LOW - p.getY(i) + n.getY(i) * k - Y0) / HIGH; }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
 }
-const BASE = 32, LID = 76; // where the letters begin, at the wall, and the height of their upper edge
-/** A letter: a body that leans a little down to the left behind its face, as in the picture. `puff`: how much the face bulges, over how many points. */
-function body(name, face, under, { puff = 11, over = 26, sugar = 0, lid = LID, base = BASE, lean = 1, step = 7.7, inner = 0, tips } = {}) {
-  const { at, box: [x0, x1, y0, y1] } = field(T[name], 5, 30), shift = (z) => max(0, lid - z) / (LID - BASE) * lean, d = (x, y, z) => { const s = shift(z); return at(x + 10 * s, y + 27 * s); };
-  const top = (e) => { const q = 1 - max(0, min(1, (e - (sugar ? 0 : 5)) / over)); return lid + (sugar ? -7 : 0) + puff * sqrt(max(0, 1 - q * q)); };
-  let g = sculpt((x, y, z) => { const e = d(x, y, z), w = sugar && z < lid - 12 ? e + 6 : e; return smax(-w, (z - top(e)) * .9, 5); }, [x0, y0 - 6, base], [x1, y1, lid + puff + 9], step);
-  return paint(g, face, under, (x, y, z) => (sugar ? (z > lid - 7 ? max(3.2, d(x, y, z)) : 0) : z > lid - 8 - inner ? max(0, d(x, y, z)) + inner : 0), [sugar ? 0 : 1, sugar, 0], tips);
+const LID = 44; // how far the upper edge of the letters is from the wall
+/** A letter: at the wall as wide as all of it in the picture, from there it narrows to its upper edge, so that the sides which the picture shows face the viewer. `puff`: how much the face bulges, over how many points. */
+function body(name, { from = name, puff = 11, over = 26, lid = LID, low = -8, step = 8, rim = 2.5, deep = .15 } = {}) {
+  const foot = from && [read(B[from], 2)], edge = T[name]?.map((s) => { const q = read(s); return new THREE.CatmullRomCurve3(q, true, 'centripetal').getPoints(q.length * 2).slice(0, -1); }) || foot, box = [1e9, -1e9, 1e9, -1e9];
+  for (const p of [...(foot || edge)[0], ...edge[0]]) { box[0] = min(box[0], p.x); box[1] = max(box[1], p.x); box[2] = min(box[2], p.y); box[3] = max(box[3], p.y); } box[0] -= 13; box[1] += 13; box[2] -= 13; box[3] += 13;
+  const top = field(edge, 4, box), wall = !foot ? top : foot === edge ? top : field(foot, 4, box), at = (x, y, z) => { const u = max(0, min(1, z / (lid - 6))), a = wall(x, y); return u ? a + (min(a, top(x, y)) - a) * u : a; };
+  return lay(sculpt((x, y, z) => { const e = at(x, y, z), q = 1 - max(0, min(1, e / over)); return smax(-e, (z - lid - puff * sqrt(max(0, 1 - q * q))) * .9, 4); }, [box[0], box[2], low], [box[1], box[3], lid + puff + step * 1.5], step), lid, rim, deep);
 }
-const placed = (g, x, y, z, r, turn = 0) => g.rotateZ(turn).scale(r, r, r).translate(x - MID, LOW - y, z);
-function star(x, y, r, turn) {
-  const P = [], I = []; P.push(0, 0, .42, 0, 0, -.2); for (let i = 0; i < 10; i++) { const a = PI / 2 + i * PI / 5, q = i % 2 ? .47 : 1; P.push(cos(a) * q, sin(a) * q, 0); I.push(0, 2 + i, 2 + (i + 1) % 10, 1, 2 + (i + 1) % 10, 2 + i); }
-  let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g = g.toNonIndexed(); g.computeVertexNormals(); return paint(placed(g, x, y, BASE + 6, r, turn), 0xf3bd4a, 0x9a6a1c, () => 12, [.55, 0, 0]);
+/** A small star or drop: its outline, raised towards the middle in `rings`. */
+function small(name, high, rings) {
+  const P = read(B[name], 2).reverse(), n = P.length, V = [], I = [], c = P.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(n); if (THREE.ShapeUtils.area(P) < 0) P.reverse();
+  for (const [s, z] of rings) for (const p of P) V.push(c.x + (p.x - c.x) * s, c.y + (p.y - c.y) * s, z * high); V.push(c.x, c.y, high);
+  for (let r = 0; r < rings.length; r++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = r * n; if (r < rings.length - 1) I.push(a + i, a + j, a + n + j, a + i, a + n + j, a + n + i); else I.push(a + i, a + j, rings.length * n); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); g.setIndex(I); g.computeVertexNormals(); return lay(g);
 }
-const pearl = (x, y, r, c) => K.merge([paint(placed(new THREE.SphereGeometry(1, 14, 10), x, y, BASE + 8, r), c, c, () => 30, [1, 0, 0]), paint(placed(new THREE.SphereGeometry(.24, 7, 5), x - r * .32, y - r * .40, BASE + 8 + r * .78, r), 0xffffff, 0xffffff, () => 30, [1, 0, 0])]);
 
-/** The sign, 2.95 wide and 3.4 high: its lowest point is at y = 0, its middle at x = 0, its back at z = 0, and it looks towards +z. One mesh. */
+/** The sign, 2.75 wide: it goes from y = .61 to 3.2, the middle of the picture at x = 0, its back at z = 0, and it looks towards +z. One mesh. */
 export function makeLogo() {
-  const G = [];
-  G.push(body('w', 0x0f8f8c, 0x1d3a63), body('o', 0xff9ac4, 0x7a1450, { sugar: 1, puff: 26, over: 30 }), body('r', 0xe3bd2e, 0xb8780c), body('l', 0x1597cd, 0x1b4f9a), body('d', 0x5cab1c, 0x2f5a16),
-    body('p', 0xff8a2a, 0x651244, { sugar: 1, puff: 22, over: 26, step: 6 }), body('f', 0xb04fa6, 0x6a1a6a), body('S', 0xd873b4, 0x74247c), body('q', 0xe88a0c, 0x8a3a10), body('F', 0x1690bd, 0x24366e), body('i', 0x70bb1a, 0x2c4d12), body('star', 0xf4587f, 0x2f4a18, { step: 5, over: 18, puff: 8 }), body('e', 0x7c42c4, 0x35105e, { sugar: 1, puff: 26, over: 30 }));
-  G.push(body('drip', 0x4d1a68, 0x3c1150, { lid: 66, lean: .35, puff: 9, over: 16, step: 8, inner: 4, tips: [0xa56cc4, 130, 20] }), body('arrow', 0xf0668e, 0x4d1550, { sugar: .55, base: 58, lid: 82, lean: .2, puff: 11, over: 18, step: 8 }));
-  G.push(star(204, 129, 17, .1), star(452, 93, 12, -.1), star(124, 427, 23, .15), star(758, 458, 23, -.15), pearl(122, 484, 12, 0xf070b8), pearl(666, 449, 15, 0x86b8dc), pearl(196, 782, 11, 0xb04a90));
-  const g = K.merge(G).translate(0, 0, -BASE - 4).scale(POINT, POINT, POINT); const m = new THREE.Mesh(g, jelly); m.castShadow = m.receiveShadow = true; return m;
+  const SUGAR = { puff: 20, over: 30, lid: 38, deep: .8 }, STAR = [[1, -1], [1, .3], [.55, .72]], DROP = [[1, -.2], [1, .45], [.8, .77], [.45, .95]];
+  const G = [body('w'), body('o', SUGAR), body('r'), body('l'), body('d'), body('p', SUGAR), body('f'), body('S'), body('q'), body('F'), body('i'), body('star', { step: 7, over: 18, puff: 8, lid: 36, rim: 0, deep: 0 }), body('e', SUGAR),
+    ...['s1', 's2', 's3', 's4'].map((s) => small(s, 12, STAR)), ...['b1', 'b2', 'b3'].map((s) => small(s, 18, DROP))];
+  const g = K.merge(G).scale(POINT, POINT, POINT), m = new THREE.Mesh(g, skin); m.castShadow = true; m.visible = !!jelly.image; signs.push(m); return m;
 }

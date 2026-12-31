@@ -206,7 +206,7 @@ export function wool(m, { low = .5, hairs = .3, id = '', uniforms, vert = '', he
         diffuseColor.rgb*=mix(mix(${low.toFixed(2)},1.62,pow(knit.z,1.8)),mix(.88,1.06,knit.z),gFelt);
         ${fur ? `vec2 q=vW*vec2(${fur});float w=max(fwidth(q.x),fwidth(q.y));diffuseColor.a=mix(step(vFur*.8+.1,h21(floor(q)))*(1.-vFur*.45),(1.-vFur)*.30+.06,smoothstep(.7,1.8,w))*mix(.10,.85,pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),1.6));` : ''}}`)
       .replace('#include <normal_fragment_maps>', '#ifdef USE_BUMPMAP\nnormal=perturbNormalArb(-vViewPosition,normal,dHdxy_fwd()*(1.-.8*gFelt),faceDirection);\n#endif')
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n{float f=1.-max(0.,dot(normalize(vNormal),normalize(vViewPosition)));totalEmissiveRadiance+=diffuseColor.rgb*${own.toFixed(2)}+(diffuseColor.rgb*.8+.05)*pow(f,2.2)*${hairs.toFixed(2)};${id === 'scarf' ? 'totalEmissiveRadiance+=vec3(1.,.42,.12)*vGlow*.30;' : ''}}`);
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n{float f=1.-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.);totalEmissiveRadiance+=diffuseColor.rgb*${own.toFixed(2)}+(diffuseColor.rgb*.8+.05)*pow(f,2.2)*${hairs.toFixed(2)};${id === 'scarf' ? 'totalEmissiveRadiance+=vec3(1.,.42,.12)*vGlow*.30;' : ''}}`);
   }; return m;
 }
 /** `spot`: colour of the freckles. `many`: bigger and closer together. `own`: more to paint, with the place in `p` and the freckles in `a`; needs an `id`. */
@@ -218,7 +218,7 @@ export function skinOf(color, { id = '', spot = 'vec3(.40,.085,.045)', own = '',
       float speck(vec3 p,float s,float n,float r){vec3 q=p/s,c=floor(q),h=h33(c+7.),k=h33(c+91.);float w=max(fwidth(q.x),max(fwidth(q.y),fwidth(q.z)));r*=.5+k.x;return step(h.x,n)*(1.-smoothstep(r-.02-w,r+.02+w,length(q-c-.5-(k-.5)*.45)))*(1.-smoothstep(.25,.6,w));}\n` + s.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>\n{vec3 p=vRest.xyz;float a=${many ? `max(speck(p*vec3(1.,.8,1.),.046,.80,.15)*.9,max(speck(p*vec3(.8,1.,1.)+3.3,.030,.80,.15)*.8,speck(p+8.1,.019,.65,.15)*.6))` : 'max(speck(p,.050,.55,.105)*.92,max(speck(p+3.3,.032,.55,.11)*.75,speck(p+8.1,.022,.40,.12)*.5))'};
         diffuseColor.rgb*=1.+.07*sin(p.x*23.+2.*sin(p.y*17.))*sin(p.y*19.+p.z*21.);diffuseColor.rgb*=mix(vec3(1.),vec3(.84,.66,.60),max(0.,vRest.w));${own}diffuseColor.rgb=mix(diffuseColor.rgb,${spot},a);}`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float f=1.-max(0.,dot(normalize(vNormal),normalize(vViewPosition)));totalEmissiveRadiance+=vec3(.42,.13,.07)*pow(f,2.2)*.38+diffuseColor.rgb*.10+vec3(1.,.40,.10)*max(0.,-vRest.w)*.34;}'); // light that comes through the skin at the edges
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float f=1.-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.);totalEmissiveRadiance+=vec3(.42,.13,.07)*pow(f,2.2)*.38+diffuseColor.rgb*.10+vec3(1.,.40,.10)*max(0.,-vRest.w)*.34;}'); // light that comes through the skin at the edges
   }; return m;
 }
 /** The dark face, with the warm light of the eyes on it. */

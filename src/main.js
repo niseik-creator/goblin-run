@@ -18,6 +18,7 @@ import { makeCast, remembered, remember } from './cast.js';
 import { makeLoader, warm } from './loader.js';
 import { smooth } from './geo.js';
 import { slim, spare, spared } from './spare.js';
+import { logoReady } from './logo3d.js';
 
 const $ = (id) => document.getElementById(id), view = $('game');
 const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: false, powerPreference: 'high-performance' });
@@ -37,11 +38,11 @@ const gradient = (stops) => {
 renderer.shadowMap.autoUpdate = false;
 // Levels for slower devices: sharpness, share of the grass, shadows for every n-th picture and their sharpness, glow, the fuzz of the figures, how much the simpler shapes may show (in points)
 const LEVELS = [{ size: 2, grass: 1, shadow: 1, map: 2048, glow: true, fur: true, slack: .45 }, { size: 1.6, grass: .75, shadow: 1, map: 2048, glow: true, fur: true, slack: .6 }, { size: 1.3, grass: .5, shadow: 1, map: 1024, glow: true, fur: true, slack: .8 }, { size: 1.05, grass: .3, shadow: 2, map: 1024, glow: false, fur: false, slack: 1 }];
-const glow = makeGlow(renderer); let drawn = {}, quality = 0;
+const glow = makeGlow(renderer); let drawn = {}, quality = 0, stale = true; // stale: the canvas must be measured again. That wipes it, so it only happens right before a picture is drawn, or the screen would be empty for a moment
 const fit = { arena: 0, studio: 0, course: 0 }; // each world keeps the level it needs
 const level = (n) => {
   const L = LEVELS[quality = fit[mode] = n]; spare.slack = L.slack; spare.fur = L.fur; if (sun.shadow.mapSize.x !== L.map) { sun.shadow.mapSize.set(L.map, L.map); sun.shadow.map?.dispose(); sun.shadow.map = null; }
-  renderer.setPixelRatio(Math.min(devicePixelRatio, LEVELS[n].size)); resize(); };
+  stale = true; };
 let goblin = new Goblin(remembered()); scene.add(goblin); // the chosen figure
 const worlds = { arena: null, studio: null, course: null }; // each is built the first time one goes there: the castle square at the start, the playground and the course inside the portal
 const LOOK = {
@@ -93,12 +94,14 @@ async function raise(m) {
   } else {
     worlds[m] = m === 'arena' ? makeArena() : makeStudio(film()); await frame1(); if (m === 'arena') { const R = worlds.arena.reels; R.onTick = (k, v) => audio.play('tick', k, v); R.onStop = (k, end) => { audio.play('clunk', end); if (end) navigator.vibrate?.(12); }; } if (m === 'studio') { gather(); while (cast.next()) { loader.tell(); await frame1(); } } enter(m);
     slim(world.group, { whole: () => true }); /* flat things show every change of the light: simpler in the shadow only */
-    await within(Promise.all([trimmed, spared(), world.pole?.ready, world.berries.film?.ready]), 2500); loader.tell();
+    await within(Promise.all([trimmed, spared(), logoReady, world.pole?.ready, world.berries.film?.ready]), 2500); loader.tell();
   }
   // Everything into view once: shaders are compiled and geometry and textures sent to the graphics chip
   const seen = []; scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; seen.push(o); } }); prime(true);
   if (m !== 'course') await within(renderer.compileAsync(scene, camera), 2500); // the shaders are made beside the page
   show(0, true);
+  if (world.near) { for (const q of world.near) q.material = q.userData.fade; glow(scene, camera, true); } // whatever may dissolve in front of him later is ready for it
+  if (m === 'studio') { scene.fog = new THREE.Fog(FOG, 36, 165); await within(Promise.all(cast.spots.map((q) => renderer.compileAsync(q.g, camera, scene))), 1500); scene.fog = null; } // the others too, for the worlds with haze
   if (m !== 'course') { const shy = []; for (const f of [goblin, ...(m === 'studio' ? cast.spots.map((q) => q.g) : [])]) f?.traverse((o) => { if (!o.visible) { o.visible = true; shy.push(o); } }); for (const q of [world.berries, world.party?.berries]) q?.plain(); renderer.shadowMap.needsUpdate = true; glow(scene, camera, false); /* the hands they wave with and their happy eyes are hidden again by every step: a picture of their own */ for (const o of shy) o.visible = false; }
   prime(false); for (const o of seen) o.frustumCulled = true; await frame1(); choose(); await frame1();
 }
@@ -133,7 +136,7 @@ function enter(m) {
   if (L.slab) world.slab.color.set(L.slab);
   const c = sun.shadow.camera; c.left = c.bottom = -L.shadow; c.right = c.top = L.shadow; c.near = 1; c.far = m === 'arena' ? 60 : 40; c.updateProjectionMatrix();
   $('hud').hidden = m !== 'course';
-  magic.clear(); trail.clear(); comet.clear(); halo.clear(); shot = glide = false; high = 0; audio.calm(); for (const w of Object.values(worlds)) { w?.party?.clear(); w?.aura?.clear(); w?.current?.clear(); w?.berries.clear(); w?.balls.home(); w?.floaters?.home(); } pair.at = -99; heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; fresh1 = false; if (m === 'arena' && came) world.choose(came); respawn(m === 'arena' && came ? world.gate : world.spawn); restart(); yard.clear(); camAt.copy(pos);
+  magic.clear(); trail.clear(); comet.clear(); halo.clear(); shot = glide = false; high = 0; audio.calm(); for (const w of Object.values(worlds)) { w?.party?.clear(); w?.aura?.clear(); w?.current?.clear(); w?.berries.clear(); w?.balls.home(); w?.floaters?.home(); } pair.at = -99; heading = m === 'course' ? Math.PI : 0; controls.yaw = 0; fresh1 = false; if (m === 'arena' && came) world.choose(came); respawn(world.spawn); restart(); yard.clear(); camAt.copy(pos);
 }
 const showSound = () => $('snd').setAttribute('aria-pressed', !audio.muted); showSound();
 // Silent until the first touch, which phones ask for anyway, unless that is the button that turns it off. #bane and #playground lead straight there, and in the playground one tries things out in silence first
@@ -331,9 +334,16 @@ function frameCamera(dt, snap) {
   if (snap || !world.isle) sky.clear(); else sky.step(dt, !world.isle?.ready ? 0 : high > 0 || (world.organ.held && grounded) ? 1 : world.isle.full && !survey ? .8 * smooth(3.1, 1.7, Math.hypot(at.x - world.organ.x, at.z - world.organ.z)) : 0); /* beside the orchestra one already sees what waits up there */ if (sky.k) { const { x, y, z } = world.isle.gem, r = world.isle.r; eye[0].copy(at).y -= .1; eye[1].copy(at).y += 2.25; eye[2].set(x - r - .15, y - 1, z + .3); eye[3].set(x + r + .15, y - 1, z + .3); eye[4].set(x, y - 1.4, z + r); eye[5].set(x, y + .6, z); const s = Math.sin(yaw), c = Math.cos(yaw); eye[6].copy(at); eye[6].x -= 1.25 * c; eye[6].z += 1.25 * s; eye[7].copy(at); eye[7].x += 1.25 * c; eye[7].z -= 1.25 * s; sky.place(camera, eye, yaw, .24, portrait ? [.08, .18, .30] : [.10, .10, .08]); }
   // By the podium the reels, the portal and the name above it are in the picture with him
   if (world.frame) { const near = Math.hypot(at.x, at.z), goal = near < (yard.k > .5 ? 4.6 : 3.7) && !trip ? 1 : 0; yard.step(snap ? 9 : dt * .45, goal); if (yard.k) { world.frame[0].copy(at).y -= .15; world.frame[1].copy(at).y += 2.2; yard.place(camera, portrait ? world.frame : world.broad, yaw, .075, portrait ? [.05, .30, .20] : [.10, .06, .10]); } }
-  if (mode === 'arena') { sun.target.position.set(0, 1.5, -5); sun.position.set(12, 20.5, 5.5); } else { sun.target.position.copy(at); sun.position.set(at.x + 8, at.y + 9.6, at.z + 5.6); }
+  if (mode === 'arena') { sun.target.position.set(0, 1.5, -5); sun.position.set(12, 20.5, 5.5); } else { // the light goes along with him in whole steps of the shadow's own points: in between, all shadows would crawl
+    const e = sun.shadow.camera.right * 2 / sun.shadow.mapSize.x, a = Math.round(at.dot(SX) / e) * e, b = Math.round(at.dot(SY) / e) * e; sun.target.position.copy(SZ).multiplyScalar(at.dot(SZ)).addScaledVector(SX, a).addScaledVector(SY, b); sun.position.copy(sun.target.position).add(RAY); }
 }
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 44 : 39; camera.updateProjectionMatrix(); }
+/** Where the sun stands from him, and the shadow's picture: its right, its up, and towards the sun. */
+const RAY = new THREE.Vector3(8, 9.6, 5.6), SZ = RAY.clone().normalize(), SX = new THREE.Vector3(0, 1, 0).cross(SZ).normalize(), SY = SZ.clone().cross(SX);
+function measure() {
+  stale = false; const w = innerWidth, h = innerHeight, k = Math.min(devicePixelRatio, LEVELS[quality].size); if (renderer.getPixelRatio() !== k) renderer.setPixelRatio(k);
+  if (view.width !== Math.floor(w * k) || view.height !== Math.floor(h * k)) renderer.setSize(w, h, false);
+}
+function resize() { const w = innerWidth, h = innerHeight; stale = true; camera.aspect = w / h; camera.fov = w < h ? 44 : 39; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 
 /** The boot that touches down is the one furthest ahead. The moving wafer gets no prints: they would hang in the air. */
@@ -376,6 +386,7 @@ let flown = 0, touched = -9; // seconds in the air, and when a jump last came do
 const taken = (x, z, room) => Math.hypot(pos.x - x, pos.z - z) < room || world.balls.list.some((b) => Math.hypot(b.x - x, b.z - z) < room - .1) || world.balls.guests.some((b) => b.here && Math.hypot(b.x - x, b.z - z) < room - .1) || cast.spots.some((s) => Math.hypot(s.x - x, s.z - z) < room + .1);
 /** `part`: how far the picture is between the last two steps of the physics; makes the motion even at any frame rate. */
 function show(dt, snap, part = 1) {
+  const redo = stale; if (redo) measure();
   if (!frozen) setOff(dt);
   if (before.distanceToSquared(pos) > 1) at.copy(pos); else { at.lerpVectors(before, pos, part); at.y += sunk0 + (sunk - sunk0) * part; }
   const turn = Math.atan2(Math.sin(heading - turned), Math.cos(heading - turned)); facing = heading - turn * (1 - part);
@@ -398,7 +409,7 @@ function show(dt, snap, part = 1) {
   world.gate2?.update(dt, time); if (world.focus) { world.focus.set(at.x, at.y + 1, at.z); world.U.tall.value = .35 + goblin.figure.rise * 2; world.px.value = view.height; } magic.update(dt, view.height); trail.mould(world.jellies); trail.update(dt, view.height); world.isle?.update(dt, magic.star); frameCamera(dt, snap); halo.update(dt, at, view.height); comet.update(dt, shot && !spent && !grounded && !frozen ? smooth(1.5, 9, vel.y) : 0, at, camera, view.height);
   if (mode === 'course') { const L = LOOK.course, g = groove; sun.intensity = L.power * (1 - .18 * g); hemi.color.set(L.sky); if (g > .002) hemi.color.lerp(PINK, g * .5); }
   const q = LEVELS[quality]; world.prepare?.(camera, q.grass);
-  renderer.shadowMap.needsUpdate = snap || frame++ % q.shadow === 0; drawn = glow(scene, camera, mode !== 'studio' && q.glow);
+  renderer.shadowMap.needsUpdate = snap || redo || frame++ % q.shadow === 0; drawn = glow(scene, camera, mode !== 'studio' && q.glow);
 }
 let last = performance.now(), acc = 0; const H = 1 / 120;
 /** What one picture really takes, graphics chip included: drawn at once and waited for. */
@@ -410,13 +421,13 @@ function choose() {
 }
 // Too slow while playing? After half a second two pictures are timed for real. If they are slow, down to a level that should hold.
 // If they are quick, the browser itself holds the pace back (battery saver): then nothing is gained, and what was taken is given back
-let sum = 0, count = 0, late = 0, probe = 0, real = 99, work = 0, from = -1, calm = 0, held = 0, pace = 0, steady = false, first = 0;
+let sum = 0, count = 0, late = 0, probe = 0, real = 99, work = 0, from = -1, calm = 0, held = 0, good = 0, pace = 0, steady = false, first = 0;
 function adapt(dt) {
   if (document.hidden || dt > .25) { sum = count = late = probe = 0; return; }
   if ((calm -= dt) > 0) return;
   sum += dt; if (dt > .0185) late += dt; if (++count < 20 || sum < .5) return;
   pace = sum / count; steady = late > sum * .95; const slow = pace > .0185 && late > sum * .5; sum = count = late = 0; // now and then a long picture is not a slow device
-  if (!slow) held = 0; if (!slow || pace < held * 1.25) return; if (quality === LEVELS.length - 1 && from < 0) { calm = 5; return; }
+  if (slow) good = 0; else if (++good > 8) held = 0; /* one good moment says little: the quality must not swing up and down */ if (!slow || pace < held * 1.25) return; if (quality === LEVELS.length - 1 && from < 0) { calm = 5; return; }
   probe = 2; real = 99;
 }
 /** After a picture that was timed. */

@@ -313,7 +313,7 @@ export function paintLawn() { // painted once, always the same, by the first wor
   greens.needsUpdate = true; mown = seed;
 }
 /** Large soft light and dark patches, and the pale bloom of a lawn seen along the blades. */
-const SOFT = { head: '', vertex: '', color: 'diffuseColor.rgb*=1.+.13*sin(vW.x*1.7+1.6*sin(vW.z*1.3))*sin(vW.z*2.1+1.2*sin(vW.x*.9));', emissive: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,1.,.8)*pow(1.-max(0.,dot(normalize(vNormal),normalize(vViewPosition))),3.)*.16;' };
+const SOFT = { head: '', vertex: '', color: 'diffuseColor.rgb*=1.+.13*sin(vW.x*1.7+1.6*sin(vW.z*1.3))*sin(vW.z*2.1+1.2*sin(vW.x*.9));', emissive: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,1.,.8)*pow(1.-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.),3.)*.16;' };
 export const turf = patch(new THREE.MeshStandardMaterial({ map: greens, bumpMap: greens, bumpScale: 1.2, color: new THREE.Color(1.22, 1.42, 1.1), roughness: 1 }), SOFT), turfFade = patch(turf.clone(), SOFT, true);
 /** Turf that runs out into bare ground of the colour `c`: the attribute `fade` is 1 in the lawn and 0 where it has ended. The light tips of the painted blades reach furthest. */
 export function fringe(c) {
@@ -360,11 +360,11 @@ const tuft = (() => {
 const lawns = [], herds = [];
 /** Blades stand in random order, so drawing only the first part of them thins the lawn evenly. */
 const thin = (m, x, z, r) => { lawns.push({ m, n: m.count, x, z, r }); return m; };
-const V = new THREE.Matrix4(), frustum = new THREE.Frustum(), ball = new THREE.Sphere(); let tick = 0;
+const V = new THREE.Matrix4(), frustum = new THREE.Frustum(), ball = new THREE.Sphere(), looked = new THREE.Quaternion(), stood = new THREE.Vector3(); let tick = 0;
 /** Called for every frame: thins grass by distance and leaves out valley props that are behind the camera. */
 export function economise(camera, share = 1) {
   const c = camera.position; for (const L of lawns) L.m.count = Math.ceil(L.n * share * lerp(1, .12, smooth(7, 38, hypot(c.x - L.x, c.z - L.z) - L.r)));
-  if (tick++ % 4) return; camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(V.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  if (tick++ % 4 && Math.abs(looked.dot(camera.quaternion)) > .99999 && stood.distanceToSquared(c) < .09) return; looked.copy(camera.quaternion); stood.copy(c); /* at once when he looks round, or they would come late into the picture */ camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(V.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   for (const h of herds) {
     let n = 0, same = true; for (let i = 0; i < h.n; i++) { ball.center.fromArray(h.at, i * 4); ball.radius = h.at[i * 4 + 3] + 1.5; if (!frustum.intersectsSphere(ball)) continue; if (h.shown[n] !== i) { h.shown[n] = i; same = false; } n++; }
     if (same && n === h.m.count) continue; h.m.count = n; h.m.visible = n > 0; const M = h.m.instanceMatrix, C = h.m.instanceColor;
@@ -507,7 +507,7 @@ export function festive() {
   // Bubbles: each a card facing the player with a ball drawn on it
   cloud(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: U.time },
     vertexShader: 'uniform float t;varying vec2 u;varying vec3 e;void main(){vec3 c=instanceMatrix[3].xyz;float s=length(instanceMatrix[0].xyz);c.y+=mod(t*.35+c.x*3.,9.)-4.5;c.x+=sin(t*.5+c.z)*.5;vec4 p=modelViewMatrix*vec4(c,1.);u=position.xy*1.04;p.xy+=u*s;e=-p.xyz;gl_Position=projectionMatrix*p;}',
-    fragmentShader: 'varying vec2 u;varying vec3 e;void main(){float d=dot(u,u);if(d>1.)discard;vec3 n=vec3(u,sqrt(1.-d));float f=1.-max(0.,dot(normalize(n),normalize(e)));vec3 r=.5+.5*cos(6.28*(f*1.3+n.y*.4+vec3(0.,.33,.67)));float h=smoothstep(.93,.98,dot(normalize(n),normalize(vec3(-.5,.6,.65))));gl_FragColor=vec4(mix(vec3(.85,.92,1.),r,.5)+h,pow(f,2.6)*.75+.05+h);}' }), 90, 1.2, 8, .07, .34);
+    fragmentShader: 'varying vec2 u;varying vec3 e;void main(){float d=dot(u,u);if(d>1.)discard;vec3 n=vec3(u,sqrt(1.-d));float f=1.-clamp(dot(normalize(n),normalize(e)),0.,1.);vec3 r=.5+.5*cos(6.28*(f*1.3+n.y*.4+vec3(0.,.33,.67)));float h=smoothstep(.93,.98,dot(normalize(n),normalize(vec3(-.5,.6,.65))));gl_FragColor=vec4(mix(vec3(.85,.92,1.),r,.5)+h,pow(f,2.6)*.75+.05+h);}' }), 90, 1.2, 8, .07, .34);
   const star = (() => { const P = []; for (let i = 0; i < 5; i++) { const a = i * TAU / 5, b = a + TAU / 10, c = a - TAU / 10, tip = [cos(a), sin(a), 0], l = [cos(c) * .36, sin(c) * .36, 0], r = [cos(b) * .36, sin(b) * .36, 0]; for (const s of [.22, -.22]) P.push(0, 0, s, ...l, ...tip, 0, 0, s, ...tip, ...r); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return g; })();
   cloud(star, patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .7, emissive: 0x555066, emissiveIntensity: .6 }), { vertex: '{float a=uTime*.7+instanceMatrix[3].x;float c=cos(a),s=sin(a);transformed.xz=mat2(c,s,-s,c)*transformed.xz;transformed.y+=sin(uTime*.9+instanceMatrix[3].z)*1.2;}' }), 110, 2.5, 8.5, .11, .28);
   return group;

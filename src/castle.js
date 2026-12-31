@@ -120,7 +120,7 @@ export function makeCastle() {
     C.push(K.part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(around(WIDE, HIGH, 0), false, 'centripetal'), 48, .055, 7), GOLD, { rough: .2, glow: .28, at: [0, GROUND, FRONT + .61] })); for (const q of [-1, 1]) for (let i = 0; i < 4; i++) C.push(K.part(new THREE.SphereGeometry(.075, 8, 5), GOLD, { rough: .25, glow: .2, at: [q * (r + .02), GROUND + .24 + i * .525, FRONT + .62] }));
     for (const [w, y, z] of [[3.7, .055, .52], [3.2, .14, .16]]) S.push(block(w, .16, .8, 0xd9c2d6, { at: [0, GROUND + y - .06, FRONT + z], soft: .4, seg: 2 })); // threshold
     // The name of the game, as on the start screen, close above the arch
-    const sign = makeLogo(), foot = 5.02; sign.position.set(0, foot, face(foot) + .02); sign.rotation.x = -Math.atan2(face(5) - face(8), 3); group.add(sign); name.y0 = foot; name.y1 = foot + 3.4;
+    const sign = makeLogo(), foot = 4.80; sign.position.set(0, foot, face(foot) + .02); sign.rotation.x = -Math.atan2(face(5) - face(8), 3); group.add(sign); name.y0 = foot + .6; name.y1 = foot + 3.2;
 
     // The left tower with its battlements, turned to the podium
     const L = { x: -5.2, z: -10.6, yaw: .25, h: 1.95, top: 5.75 }, ls = into(S, L.x, 0, L.z, L.yaw), lc = into(C, L.x, 0, L.z, L.yaw), lq = outline(L.h, .5);

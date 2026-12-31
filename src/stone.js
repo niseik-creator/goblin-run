@@ -20,7 +20,7 @@ export const stone = K.patch(new THREE.MeshStandardMaterial({ vertexColors: true
     sb=mix(sb,sb*vec3(.42,.34,.50),(1.-smoothstep(.02,.55,sl.x))*sf);}sb*=1.+.10*(h3(floor(vW*70.))-.5)+.07*sin(vW.x*3.1+2.*sin(vW.y*2.3))*sin(vW.y*2.7+vW.z*2.);diffuseColor.rgb=sb;`,
   emissive: `if(sf>.02){float e=top?.03:.012,m=top?.16:.034;vec4 s1=top?tiled(vS.xy+vec2(e,0.)):laid(vS.xy+vec2(e,0.)),s2=top?tiled(vS.xy+vec2(0.,e)):laid(vS.xy+vec2(0.,e));vec3 su=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz),tt=normalize(cross(su,normal)),bb=cross(normal,tt);
       normal=normalize(normal-sf*m*((s1.x-sl.x)/e*tt+(s2.x-sl.x)/e*bb));}
-    float rim=pow(1.-max(0.,dot(normalize(vNormal),normalize(vViewPosition))),3.);totalEmissiveRadiance+=diffuseColor.rgb*(.05+.22*rim*vec3(1.05,.9,1.2));`,
+    float rim=pow(1.-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.),3.);totalEmissiveRadiance+=diffuseColor.rgb*(.05+.22*rim*vec3(1.05,.9,1.2));`,
 });
 
 const tint = new THREE.Color();

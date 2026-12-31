@@ -278,7 +278,7 @@ export function* makeCourse(film) {
     /** Before each picture: which things may dissolve in front of him, and what can be left out. */
     prepare(camera, share) {
       const f = K.U.focus.value, reach = line.origin.copy(camera.position).distanceTo(f); line.direction.copy(f).sub(camera.position).normalize();
-      for (const m of near) { const u = m.userData, on = u.box.containsPoint(camera.position) || (line.intersectBox(u.box, hit) && hit.distanceTo(camera.position) < reach); m.material = on ? u.fade : u.solid; if (u.less) { const d = u.box.distanceToPoint(camera.position); m.geometry.setDrawRange(...(d > 26 ? u.tiny : d > 5 + 10 * share ? u.less : u.full)); } }
+      for (const m of near) { const u = m.userData, on = u.box.max.y > f.y - .55 + .8 /* only what reaches above his knees dissolves; the box is 1.1 too big, .3 is for dancing */ && (u.box.containsPoint(camera.position) || (line.intersectBox(u.box, hit) && hit.distanceTo(camera.position) < reach)); m.material = on ? u.fade : u.solid; if (u.less) { const d = u.box.distanceToPoint(camera.position); const k = u.k ?? 1; u.k = d > (k > 1 ? 24.8 : 26) ? 2 : d > 5 + 10 * share - (k > 0 ? 1.2 : 0) ? 1 : 0; m.geometry.setDrawRange(...[u.full, u.less, u.tiny][u.k]); } } // a step of room, so that nothing swaps to and fro
       K.economise(camera, share);
     },
     slim, near, U: K.U, disco, group, solids, blocks, gems, pads, jellies, focus: K.U.focus.value, px: K.U.px, floor: -4.4, spawn: new THREE.Vector3(0, 0, 15), portal: { x: -11.2, y: 4.9, z: -37.6 },

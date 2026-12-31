@@ -11,6 +11,7 @@ export function makeFilm() {
   let wanted = true, asked = false; const play = () => { if (!wanted || asked || !v.paused || document.hidden) return; asked = true; v.play().catch(() => {}).finally(() => { asked = false; }); };
   // A phone that saves power only starts films at a touch
   for (const e of ['pointerup', 'touchend', 'click']) addEventListener(e, play, { capture: true, passive: true }); document.addEventListener('visibilitychange', () => (document.hidden ? v.pause() : play())); play();
+  let had = false; const ready = () => had ||= v.readyState >= 2 && v.videoWidth > 0; // for good: while it starts over it has no new picture for a moment, but the last one stays
   const card = new THREE.PlaneGeometry(W, H).translate(0, UP, 0); card.boundingSphere = new THREE.Sphere(new THREE.Vector3(), .75); let next = 0;
   return {
     video: v,
@@ -26,9 +27,9 @@ export function makeFilm() {
       m.renderOrder = 2.5; m.visible = false; return m;
     },
     /** Every frame in the grey world: keeps it running. Is there a picture? */
-    run() { wanted = true; if (v.paused && performance.now() > next) { next = performance.now() + 1000; play(); } return v.readyState >= 2 && v.videoWidth > 0; },
+    run() { wanted = true; if (v.paused && performance.now() > next) { next = performance.now() + 1000; play(); } return ready(); },
     /** No berry near: it waits, and the last picture stays. */
-    still() { wanted = false; if (!v.paused) v.pause(); return v.readyState >= 2 && v.videoWidth > 0; },
+    still() { wanted = false; if (!v.paused) v.pause(); return ready(); },
     rest() { wanted = false; v.pause(); },
   };
 }

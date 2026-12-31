@@ -103,7 +103,7 @@ export function makeArena() {
   // Points the camera keeps in the picture while he is by the podium: the reels, the portal and the name above it. The first two follow him
   const D = castle.display, w = 1.8, frame = [V(), V(), V(2.85, 0, 1.4), V(-2.85, 0, 1.4), V(2.1, -.1, 2.05), ...[-1, 1].flatMap((s) => [-.7, .9].map((y) => V(D.x + s * w * cos(D.yaw), D.y + y, D.z - s * w * sin(D.yaw)))), V(P.x + 1.75, TOP, P.z), V(P.x + 1.75, LIFT + (castle.name?.y1 || 8.6) + .25, P.z)];
   world = {
-    group, solids, blocks, jellies: [], gems: [], castle, reels, buttons, portal: { x: P.x, y: P.y, z: P.z }, focus: K.U.focus.value, U: K.U, px: K.U.px, spawn: V(0, .33, 0), gate: V(P.x, lie(P.x, P.z + 1.7), P.z + 1.7), frame, /** Room for more: the scroll too. */ broad: [...frame, V(8.4, 3.3, -1.7)],
+    group, solids, blocks, jellies: [], gems: [], castle, reels, buttons, portal: { x: P.x, y: P.y, z: P.z }, focus: K.U.focus.value, U: K.U, px: K.U.px, spawn: V(0, .33, 0), frame, /** Room for more: the scroll too. */ broad: [...frame, V(8.4, 3.3, -1.7)],
     // Nothing here to pick or to kick
     berries: { touch: nobody, update: nobody, clear: nobody, hush: nobody, warm: nobody, plain: nobody }, balls: { list: [], guests: [], step: nobody, show: nobody, home: nobody, warm: nobody },
     keep: (x, z, x0, z0, y) => within(x, z, end, x0, z0, y), /** Which world the portal leads to. */ get land() { return LANDS[reels.index]; },
