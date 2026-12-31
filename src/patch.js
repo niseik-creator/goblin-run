@@ -16,17 +16,19 @@ const WOOL = [[[-3.95, 7.95, .75, .6], [-4.6, 8.75, 1.05, .7], [-5.55, 8.95, .55
 /** A little hill of grass, and the chocolate that swells where the slab has broken out of it. */
 const KNOLL = { x: -9.2, z: 2.9, r: 1.15, h: .27 };
 
-const near = (x, z, list) => { // distance inside, and when that place is reached
-  let d = -9, at = 1; const join = (e, t) => { const k = .22, h = clamp(.5 + .5 * (e - d) / k); if (e > d - .5) at = lerp(at, t, h); d = lerp(d, e, h) + k * h * (1 - h); };
-  for (const chain of list) { if (chain.length === 1) { const [a, b, r, t] = chain[0]; join(r - hypot(x - a, z - b), t); }
-    for (let i = 1; i < chain.length; i++) { const [a, b, r, t] = chain[i - 1], [c, e, s, u] = chain[i], p = c - a, q = e - b, k = clamp(((x - a) * p + (z - b) * q) / (p * p + q * q)), m = k * k * (3 - 2 * k); join(lerp(r, s, m) - hypot(x - a - p * k, z - b - q * k), lerp(t, u, k)); } }
-  return [d, at];
+let when = 1; // of the last place asked for: when it is reached. Beside the answer and not in it, for this is asked for hundreds of thousands of times
+let deep = -9; const join = (e, t) => { const k = .22, h = clamp(.5 + .5 * (e - deep) / k); if (e > deep - .5) when = lerp(when, t, h); deep = lerp(deep, e, h) + k * h * (1 - h); };
+const near = (x, z, list) => { // distance inside
+  deep = -9; when = 1;
+  for (let n = 0; n < list.length; n++) { const chain = list[n]; if (chain.length === 1) { const s = chain[0], p = x - s[0], q = z - s[1]; join(s[2] - sqrt(p * p + q * q), s[3]); }
+    for (let i = 1; i < chain.length; i++) { const s = chain[i - 1], o = chain[i], a = s[0], b = s[1], p = o[0] - a, q = o[1] - b, k = clamp(((x - a) * p + (z - b) * q) / (p * p + q * q)), m = k * k * (3 - 2 * k), u = x - a - p * k, v = z - b - q * k; join(lerp(s[2], o[2], m) - sqrt(u * u + v * v), lerp(s[3], o[3], k)); } }
+  return deep;
 };
 /** `x`, `z`: anywhere. How far inside each of the three it is, in metres. */
 export const inside = {
-  grass: (x, z) => near(x, z, GRASS)[0] + .16 * K.noise(x * 1.5, z * 1.5, 3) + .07 * K.noise(x * 4, z * 4, 5),
-  choc: (x, z) => near(x, z, CHOC)[0] + .07 * K.noise(x * 2.3, z * 2.3, 8) + .025 * K.noise(x * 6, z * 6, 2),
-  wool: (x, z) => near(x, z, WOOL)[0] + .12 * K.noise(x * 1.7, z * 1.7, 12),
+  grass: (x, z) => near(x, z, GRASS) + .16 * K.noise(x * 1.5, z * 1.5, 3) + .07 * K.noise(x * 4, z * 4, 5),
+  choc: (x, z) => near(x, z, CHOC) + .07 * K.noise(x * 2.3, z * 2.3, 8) + .025 * K.noise(x * 6, z * 6, 2),
+  wool: (x, z) => near(x, z, WOOL) + .12 * K.noise(x * 1.7, z * 1.7, 12),
 };
 export const hill = (x, z) => KNOLL.h * smooth(KNOLL.r, .32, hypot(x - KNOLL.x, z - KNOLL.z));
 export const TOP = .034;
@@ -35,11 +37,11 @@ const MID = [(X0 + X1) / 2, (Z0 + Z1) / 2];
 export function makePatch(parent) {
   // The picture: grass, chocolate, knitting, and how much is left of it towards the grey
   const F = [0, 1, 2].map(() => new Float32Array(N * N)), px = new Uint16Array(N * N * 4), half = THREE.DataUtils.toHalfFloat, w = X1 - X0, d = Z1 - Z0; const far = (x, z) => smooth(6.45, 5.35, hypot((x + 6.35) * 1.06, (z - 5.2) * 1.0) + .35 * K.noise(x * 1.2, z * 1.2, 21));
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = X0 + (i + .5) / N * w, z = Z0 + (j + .5) / N * d, rim = min(1, min(x - X0, X1 - x, z - Z0, Z1 - z) / .3); [inside.grass(x, z), inside.choc(x, z), inside.wool(x, z), rim * far(x, z)].forEach((v, k) => { if (k < 3) F[k][j * N + i] = v; px[(j * N + i) * 4 + k] = half(clamp(v, -1.5, 1.5)); }); }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = X0 + (i + .5) / N * w, z = Z0 + (j + .5) / N * d, rim = min(1, min(x - X0, X1 - x, z - Z0, Z1 - z) / .3); for (let k = 0; k < 4; k++) { const v = k === 0 ? inside.grass(x, z) : k === 1 ? inside.choc(x, z) : k === 2 ? inside.wool(x, z) : rim * far(x, z); if (k < 3) F[k][j * N + i] = v; px[(j * N + i) * 4 + k] = half(clamp(v, -1.5, 1.5)); } }
   const map = new THREE.DataTexture(px, N, N, THREE.RGBAFormat, THREE.HalfFloatType); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true;
   // The cloth: only where there is something, a little raised; every point knows when the ground gets there
   const cell = .30, nx = Math.round(w / cell), nz = Math.round(d / cell), P = [], B = [], I = [], id = new Map(), full = (x, z) => max(inside.grass(x, z), inside.choc(x, z), inside.wool(x, z));
-  const put = (i, j) => { const k = i * 999 + j; if (!id.has(k)) { const x = X0 + i / nx * w, z = Z0 + j / nz * d, all = [GRASS, CHOC, WOOL].map((l) => near(x, z, l)), c = all[1][0], best = c > -.12 ? all[1] : all[2][0] > all[0][0] ? all[2] : all[0]; id.set(k, P.length / 3); P.push(x, .006 + .028 * smooth(0, .35, full(x, z)) + hill(x, z), z); B.push(best[1]); } return id.get(k); };
+  const put = (i, j) => { const k = i * 999 + j; if (!id.has(k)) { const x = X0 + i / nx * w, z = Z0 + j / nz * d, all = [GRASS, CHOC, WOOL].map((l) => [near(x, z, l), when]), c = all[1][0], best = c > -.12 ? all[1] : all[2][0] > all[0][0] ? all[2] : all[0]; id.set(k, P.length / 3); P.push(x, .006 + .028 * smooth(0, .35, full(x, z)) + hill(x, z), z); B.push(best[1]); } return id.get(k); };
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { if (![0, 1].some((a) => [0, 1].some((b) => full(X0 + (i + a) / nx * w, Z0 + (j + b) / nz * d) > -.22))) continue; const a = put(i, j), b = put(i, j + 1), c = put(i + 1, j + 1), e = put(i + 1, j); I.push(a, b, c, a, c, e); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('born', new THREE.Float32BufferAttribute(B, 1)); g.setIndex(I); g.computeVertexNormals(); g.userData.far = null; // stays as it is in every distance
   const U = { uGrow: { value: 0 }, uMap: { value: map }, uChoc: { value: pattern(FLOORS[3]) }, uWool: { value: pattern(FLOORS[2]) }, uBox: { value: new THREE.Vector4(X0, Z0, w, d) } }, grey = new THREE.Color(GREY), f = (v) => v.toFixed(4);

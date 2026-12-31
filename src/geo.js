@@ -21,10 +21,10 @@ export function surface(nu, nv, fn, closedU = true) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   // Make sure that the winding faces outwards (signed volume).
-  let vol = 0; const P = (i) => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
+  let vol = 0;
   for (let k = 0; k < idx.length; k += 3) {
-    const [a, b, c] = [P(idx[k]), P(idx[k + 1]), P(idx[k + 2])];
-    vol += a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+    const a = idx[k] * 3, b = idx[k + 1] * 3, c = idx[k + 2] * 3;
+    vol += pos[a] * (pos[b + 1] * pos[c + 2] - pos[b + 2] * pos[c + 1]) - pos[a + 1] * (pos[b] * pos[c + 2] - pos[b + 2] * pos[c]) + pos[a + 2] * (pos[b] * pos[c + 1] - pos[b + 1] * pos[c]);
   }
   if (vol < 0) for (let k = 0; k < idx.length; k += 3) { const t = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = t; }
   g.setIndex(idx);
@@ -70,7 +70,8 @@ export function chainSkin(geo, coord) {
   return geo;
 }
 
-/** Naive surface nets: turns a signed distance function into one smooth, sculpted mesh. */
+/** Naive surface nets: turns a signed distance function into one smooth, sculpted mesh. It asks for hundreds of thousands of places, so neither this nor the functions
+ *  given to it may make arrays, objects or functions on the way: a phone runs out of memory before it has tidied them up. */
 export function sculpt(sdf, min, max, step, uvFn) {
   const n = [0, 1, 2].map((k) => Math.ceil((max[k] - min[k]) / step) + 1), [nx, ny, nz] = n;
   const f = new Float32Array(nx * ny * nz), id = (i, j, k) => i + nx * (j + ny * k);
@@ -79,10 +80,9 @@ export function sculpt(sdf, min, max, step, uvFn) {
   const vert = new Int32Array(f.length).fill(-1), pos = [], idx = [];
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
     let c = 0, x = 0, y = 0, z = 0;
-    const v = (a) => f[id(i + (a & 1), j + ((a >> 1) & 1), k + ((a >> 2) & 1))];
     for (let a = 0; a < 8; a++) for (let b = 1; b < 8; b <<= 1) {
       if (a & b) continue;
-      const p = v(a), q = v(a | b);
+      const o = a | b, p = f[i + (a & 1) + nx * (j + ((a >> 1) & 1) + ny * (k + ((a >> 2) & 1)))], q = f[i + (o & 1) + nx * (j + ((o >> 1) & 1) + ny * (k + ((o >> 2) & 1)))];
       if ((p < 0) === (q < 0)) continue;
       const t = p / (p - q); c++;
       x += (a & 1) + (b === 1 ? t : 0); y += ((a >> 1) & 1) + (b === 2 ? t : 0); z += ((a >> 2) & 1) + (b === 4 ? t : 0);
@@ -100,9 +100,9 @@ export function sculpt(sdf, min, max, step, uvFn) {
   }
   const g = new THREE.BufferGeometry(), nor = [], uv = [], e = step * 0.6;
   for (let i = 0; i < pos.length; i += 3) {
-    const [x, y, z] = [pos[i], pos[i + 1], pos[i + 2]];
+    const x = pos[i], y = pos[i + 1], z = pos[i + 2];
     const a = sdf(x + e, y, z) - sdf(x - e, y, z), b = sdf(x, y + e, z) - sdf(x, y - e, z), c = sdf(x, y, z + e) - sdf(x, y, z - e);
-    const l = Math.hypot(a, b, c) || 1; nor.push(a / l, b / l, c / l);
+    const l = Math.sqrt(a * a + b * b + c * c) || 1; nor.push(a / l, b / l, c / l);
     uv.push(...(uvFn ? uvFn(x, y, z) : [z * 1.6, y * 1.6]));
   }
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -114,13 +114,13 @@ export function sculpt(sdf, min, max, step, uvFn) {
 
 export const smin = (a, b, k) => { const h = clamp(0.5 + 0.5 * (b - a) / k); return lerp(b, a, h) - k * h * (1 - h); };
 export const ellipsoid = (x, y, z, rx, ry, rz) => {
-  const k0 = Math.hypot(x / rx, y / ry, z / rz), k1 = Math.hypot(x / rx / rx, y / ry / ry, z / rz / rz);
+  const a = x / rx, b = y / ry, c = z / rz, d = a / rx, e = b / ry, f = c / rz, k0 = Math.sqrt(a * a + b * b + c * c), k1 = Math.sqrt(d * d + e * e + f * f); // not hypot: it leaves rubbish behind
   return k1 < 1e-6 ? -Math.min(rx, ry, rz) : k0 * (k0 - 1) / k1;
 };
 export const capsule = (x, y, z, a, b, ra, rb = ra) => {
   const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], px = x - a[0], py = y - a[1], pz = z - a[2];
   const h = clamp((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz));
-  return Math.hypot(px - bx * h, py - by * h, pz - bz * h) - lerp(ra, rb, h);
+  const x1 = px - bx * h, y1 = py - by * h, z1 = pz - bz * h; return Math.sqrt(x1 * x1 + y1 * y1 + z1 * z1) - lerp(ra, rb, h);
 };
 
 /** Re-spaces v by arc length along the first column, so that textures are not stretched. */

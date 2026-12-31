@@ -17,6 +17,7 @@ import { makeGlow } from './glow.js';
 import { makeCast, remembered, remember } from './cast.js';
 import { makeVortex, LIGHT } from './vortex.js';
 import { portrait } from './portrait.js';
+import { watch } from './watch.js';
 import { smooth } from './geo.js';
 import { slim, spare, spared, release } from './spare.js';
 import { logoReady } from './logo3d.js';
@@ -40,7 +41,7 @@ renderer.shadowMap.autoUpdate = false;
 // Levels for slower devices: sharpness, share of the grass, shadows for every n-th picture and their sharpness, glow, the fuzz of the figures, how much the simpler shapes may show (in points)
 const LEVELS = [{ size: 2, grass: 1, shadow: 1, map: 2048, glow: true, fur: true, slack: .45 }, { size: 1.6, grass: .75, shadow: 1, map: 2048, glow: true, fur: true, slack: .6 }, { size: 1.3, grass: .5, shadow: 1, map: 1024, glow: true, fur: true, slack: .8 }, { size: 1.05, grass: .3, shadow: 2, map: 1024, glow: false, fur: false, slack: 1 }];
 const glow = makeGlow(renderer); let drawn = {}, quality = 0, stale = true; // stale: the canvas must be measured again. That wipes it, so it only happens right before a picture is drawn, or the screen would be empty for a moment
-const fit = { arena: 0, studio: 0, course: 0 }; // each world keeps the level it needs
+const LEAST = watch.light ? 2 : 0, fit = { arena: LEAST, studio: LEAST, course: LEAST }; // each world keeps the level it needs
 const level = (n) => {
   const L = LEVELS[quality = fit[mode] = n]; spare.slack = L.slack; spare.fur = L.fur; if (sun.shadow.mapSize.x !== L.map) { sun.shadow.mapSize.set(L.map, L.map); sun.shadow.map?.dispose(); sun.shadow.map = null; }
   stale = true; };
@@ -81,7 +82,7 @@ const spot = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
 }));
 spot.renderOrder = 1; spot.visible = false; scene.add(spot); let warming = false; let under = -Infinity, below = null; const UP = new THREE.Vector3(0, 1, 0);
 const safe = new THREE.Vector3();
-let loading = null; const vortex = makeVortex(renderer), frame1 = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r, 0); }); }), within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
+let loading = null; const vortex = makeVortex(), frame1 = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r, 0); }); }), within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
 /** Things that only show now and then are drawn once in advance, so that the first jump does not wait for them. */
 const prime = (on) => { warming = on; for (const q of [world.berries, world.balls, world.floaters, world.party, world.aura, world.organ, world.isle, world.current, comet, halo, magic, trail]) q?.warm(on); };
 /** The berries share one film, whichever world comes first. */
@@ -114,10 +115,10 @@ function again() {
 /** The journey to another world, through the vortex. A world that is not there yet is raised meanwhile. `whole`: through a portal, where the trip always has its full length and ends with an arrival; otherwise it is over as soon as the world is ready. */
 async function load(m, whole) {
   const was = mode, home = m === 'arena', key = [goblin.figure.id, home, JSON.stringify(goblin.outfit)].join(); await frame1();
-  try { vortex.prepare(m); if (pictured !== key) { portrait(renderer, scene, hemi, sun, goblin, vortex.strip, LIGHT[m], home); pictured = key; stale = true; await frame1(); } } catch (e) { console.warn('vortex', e); } // without its pictures the journey still goes on
-  await vortex.open(m); await frame1(); if (whole && world) { scene.remove(world.group); release(world.group); }
+  try { if (pictured !== key) { await vortex.sheet(portrait(renderer, scene, hemi, sun, goblin, LIGHT[m], home)); pictured = key; stale = true; await frame1(); } } catch (e) { console.warn('vortex', e); } // without its pictures the journey still goes on
+  watch.at(m, 'journey'); await vortex.open(m); await frame1(); if (whole && world) { scene.remove(world.group); release(world.group); }
   try { if (worlds[m]) { enter(m); if (whole) again(); else show(0, true); await frame1(); } else await raise(m); await frame1(); if (whole) await vortex.rest(); } catch (e) { console.error(e); worlds[m] = null; enter(worlds[was] ? was : 'arena'); toast('Verdenen kunne ikke åbnes. Prøv igen.', 4000); vortex.done(); last = performance.now(); return; }
-  if (whole) arrive(); last = performance.now(); acc = 0; vortex.leave(); begin(m);
+  if (whole) arrive(); last = performance.now(); acc = 0; vortex.leave(); begin(m); watch.at(m, 'play');
 }
 let pictured = null;
 /** He comes out in the new world: in a shower of magic, floating down while he turns round once. `came`: seconds since then, first a moment of nothing while the light still opens. */
@@ -129,7 +130,7 @@ function appear(dt) {
   if (t >= LAND + .7) { came = 9; goblin.scale.setScalar(1); }
 }
 /** What follows once he is there. */
-function begin(m) { if (m !== 'course') return; if (!worlds.course.lean) { worlds.course.lean = true; setTimeout(worlds.course.slim, 1500); const g = worlds.course.group; setTimeout(() => slim(g, { whole: () => true }), 800); } intro(); }
+function begin(m) { if (m === 'arena' && !worlds.arena.emblem.whole) setTimeout(() => worlds.arena.emblem.fetch((o) => renderer.compileAsync(o, camera, scene)), 1200); if (m !== 'course') return; if (!worlds.course.lean) { worlds.course.lean = true; setTimeout(worlds.course.slim, 1500); const g = worlds.course.group; setTimeout(() => slim(g, { whole: () => true }), 800); } intro(); }
 function setMode(m, whole = false) {
   sum = count = late = probe = held = 0; from = -1; calm = .5; trip = null; if (loading) return loading; audio.calm(); if (worlds.studio?.pole.on) { audio.beat808(false); worlds.studio.pole.stop(); }
   if (whole || !worlds[m]) return loading = load(m, whole).finally(() => { loading = null; });
@@ -157,8 +158,8 @@ function enter(m) {
 }
 const showSound = () => $('snd').setAttribute('aria-pressed', !audio.muted); showSound();
 // Silent until the first touch, which phones ask for anyway, unless that is the button that turns it off. #bane and #playground lead straight there, and in the playground one tries things out in silence first
-let hushed = false; const START = { '#bane': 'course', '#playground': 'studio' }[location.hash] || 'arena', loud = () => { if (!hushed && audio.muted) { audio.setMuted(false); showSound(); } };
-if (START !== 'studio') { const first = (e) => { removeEventListener('pointerdown', first, true); if (!e.target.closest?.('#snd')) loud(); }; addEventListener('pointerdown', first, true); }
+let hushed = false; const START = { '#bane': 'course', '#playground': 'studio' }[location.hash] || watch.resume || 'arena', loud = () => { if (!hushed && audio.muted) { audio.setMuted(false); showSound(); } };
+if (START !== 'studio' || watch.resume) { const first = (e) => { removeEventListener('pointerdown', first, true); if (!e.target.closest?.('#snd')) loud(); }; addEventListener('pointerdown', first, true); }
 $('snd').onclick = () => { audio.setMuted(!audio.muted); hushed = audio.muted; showSound(); audio.play('click'); };
 const wear = (o) => { goblin.wear(o); goblin.outfit = o; swatch(o); }, swatch = (o) => { $('tex').hidden = !!goblin.figure.keeps; $('tex').style.setProperty('--dress', `conic-gradient(${o.gold} 0 25%,${o.hat} 0 50%,${o.scarf} 0 75%,${o.cloth} 0)`); };
 wear(goblin.figure.outfit || FIRST);
@@ -470,15 +471,17 @@ function loop(now) {
 /** Behind the start screen with the logo: the other figures are built and everything is drawn once, so that the game runs from its first moment. */
 async function boot() {
   const cover = $('start'), away = () => { cover.classList.add('out'); setTimeout(() => cover.remove(), 500); };
+  watch.at(START, 'start');
   if (START === 'course') { setMode('course'); away(); renderer.setAnimationLoop(loop); return; }
   await frame1(); try { await raise(START); } catch (e) { console.error(e); if (!world) throw e; }
   const seen = performance.now() - window.logoAt; if (seen < 1800) await new Promise((r) => setTimeout(r, 1800 - seen)); // the logo is there long enough to be read
   last = performance.now(); acc = 0; renderer.setAnimationLoop(loop); away(); setTimeout(() => worlds.arena?.emblem.fetch((o) => renderer.compileAsync(o, camera, scene)), 1200); // no words of help anywhere: one finds out by oneself
+  watch.at(START, 'play');
 }
 const ready = boot();
 
 if (import.meta.env.DEV || location.search.includes('debug')) ready.then(() => { window.__g = {
-  THREE, trail, level, wide, sky, comet, halo, yard, go(m) { loud(); setMode(m); }, get cast() { return cast; }, get goblin() { return goblin; }, audio, camera, pos, vel, controls, renderer, scene, get drawn() { return { ...drawn, quality }; }, worlds, setMode, wear, spare, get loading() { return !!loading; }, brink, get heading() { return heading; }, set heading(v) { heading = v; }, state: () => ({ disco: disco >= 0, got, won, grounded, clock, mode, y: pos.y }),
+  THREE, vortex, trail, level, wide, sky, comet, halo, yard, go(m) { loud(); setMode(m); }, get cast() { return cast; }, get goblin() { return goblin; }, audio, camera, pos, vel, controls, renderer, scene, get drawn() { return { ...drawn, quality }; }, worlds, setMode, wear, spare, get loading() { return !!loading; }, brink, get heading() { return heading; }, set heading(v) { heading = v; }, state: () => ({ disco: disco >= 0, got, won, grounded, clock, mode, y: pos.y }),
   stop() { renderer.setAnimationLoop(null); }, tick(n) { for (let i = 0; i < n; i++) { time += H; step(H); } show(n * H); },
   shot(phase, h) { renderer.setAnimationLoop(null); frozen = true; heading = h; goblin.freeze(phase); show(0, true); },
 }; });

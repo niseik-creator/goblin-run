@@ -159,8 +159,8 @@ const outline = (th, grow) => { // superellipse-ish foot outline
 };
 const memo = {}, once = (k, f) => (memo[k] ||= f()); // sculpted parts are shared between instances
 function bootGeometry() {
-  const sdf = (x, y, z) => {
-    const shaft = Math.max(capsule(x, y, z, [0, .2, -.045], [0, -.2, -.045], .108, .150), y - .002 + (z + .045) * .42);
+  const A = [0, .2, -.045], B = [0, -.2, -.045], sdf = (x, y, z) => {
+    const shaft = Math.max(capsule(x, y, z, A, B, .108, .150), y - .002 + (z + .045) * .42);
     const foot = ellipsoid(x, y + .20, z - .12, .153, .200, .238);
     const heel = ellipsoid(x, y + .24, z + .07, .138, .15, .152);
     let d = smin(shaft, foot, .15); d = smin(d, heel, .06);
@@ -184,25 +184,20 @@ const chain = (x, y, z, pts) => { let d = 9; for (let i = 1; i < pts.length; i++
 /** kind: 0 open hand, 1 fist, 2 fist with the index finger stretched */
 function armGeometry(kind) {
   const w = UP() + FORE(), k = F.arm.thick, A = [[0, .02, 0, .060 * k], [0, -.10, 0, .073 * k], [0, -UP(), 0, .083 * k], [0, -w + .03, 0, .086 * lerp(1, k, .7)]];
+  const S = F.own ? .86 : 1, t = F.own ? .010 : 0, melt = F.own ? .022 : .012; // Bolle: short, thick fingers
+  const fingers = [[.050, .96], [-.004, 1], [-.058, .92]].map(([q, l]) => [[.014, -.05, q * .8, .050 + t], [.040, -.13 * S, q, .046 + t], [.046, -.20 * l * S, q, .042 + t], [.032, -.265 * l * S, q, .036 + t], [.004, -.318 * l * S, q * .95, .028 + t]]), thumb = [[-.020, .02, .030, .058], [-.046, -.05, .056, .051], [-.066, -.12, .074, .043 + t], [-.074, -.175 * S, .080, .037 + t], [-.072, -.215 * S, .082, .030 + t]];
+  const point = [[.046, -.115, .066, .044], [.040, -.20, .068, .042], [.026, -.29, .070, .036], [.012, -.35, .070, .029]], bent = (kind > 1 ? [0, -.064] : [.066, 0, -.064]).map((q) => [[.046, -.115, q, .042], [.004, -.180, q, .042], [-.066, -.164, q, .040], [-.078, -.095, q, .033]]);
+  const out = [[-.01, -.02, .070, .046], [-.055, -.075, .125, .040], [-.095, -.135, .165, .034], [-.115, -.185, .185, .028]] /* thumb out as well */, over = [[-.01, -.02, .078, .044], [-.068, -.06, .114, .038], [-.102, -.11, .090, .031]];
   const open = (x, y, z, d) => {
-    d = smin(d, ellipsoid(x - .002, y + .06, z, .080, .105, .086), .04); let f = 9;
-    const S = F.own ? .86 : 1, t = F.own ? .010 : 0; // Bolle: short, thick fingers
-    for (const [q, l] of [[.050, .96], [-.004, 1], [-.058, .92]])
-      f = smin(f, chain(x, y, z, [[.014, -.05, q * .8, .050 + t], [.040, -.13 * S, q, .046 + t], [.046, -.20 * l * S, q, .042 + t], [.032, -.265 * l * S, q, .036 + t], [.004, -.318 * l * S, q * .95, .028 + t]]), F.own ? .022 : .012);
-    d = smin(d, f, .022);
-    return smin(d, chain(x, y, z, [[-.020, .02, .030, .058], [-.046, -.05, .056, .051], [-.066, -.12, .074, .043 + t], [-.074, -.175 * S, .080, .037 + t], [-.072, -.215 * S, .082, .030 + t]]), .024);
+    d = smin(d, ellipsoid(x - .002, y + .06, z, .080, .105, .086), .04); let f = 9; for (let i = 0; i < fingers.length; i++) f = smin(f, chain(x, y, z, fingers[i]), melt);
+    return smin(smin(d, f, .022), chain(x, y, z, thumb), .024);
   };
   const fist = (x, y, z, d) => {
     d = smin(d, ellipsoid(x - .004, y + .09, z, .078, .095, .100), .05); let f = 9;
-    if (kind === 2) f = chain(x, y, z, [[.046, -.115, .066, .044], [.040, -.20, .068, .042], [.026, -.29, .070, .036], [.012, -.35, .070, .029]]);
-    if (kind === 3) f = Math.min(f, chain(x, y, z, [[.046, -.115, .066, .044], [.040, -.20, .068, .042], [.026, -.29, .070, .036], [.012, -.35, .070, .029]]));
-    for (const q of kind > 1 ? [0, -.064] : [.066, 0, -.064])
-      f = Math.min(f, chain(x, y, z, [[.046, -.115, q, .042], [.004, -.180, q, .042], [-.066, -.164, q, .040], [-.078, -.095, q, .033]]));
-    d = smin(d, f, .012);
-    if (kind === 3) return smin(d, chain(x, y, z, [[-.01, -.02, .070, .046], [-.055, -.075, .125, .040], [-.095, -.135, .165, .034], [-.115, -.185, .185, .028]]), .02); // thumb out as well
-    return smin(d, chain(x, y, z, [[-.01, -.02, .078, .044], [-.068, -.06, .114, .038], [-.102, -.11, .090, .031]]), .018);
+    if (kind > 1) f = Math.min(f, chain(x, y, z, point)); for (let i = 0; i < bent.length; i++) f = Math.min(f, chain(x, y, z, bent[i]));
+    d = smin(d, f, .012); return kind === 3 ? smin(d, chain(x, y, z, out), .02) : smin(d, chain(x, y, z, over), .018);
   };
-  const q = F.arm.hand || 1, g = sculpt((x, y, z) => (kind ? fist : open)(x / q, (y + w) / q, z / q, chain(x, y, z, A) / q) * q, [-.16 * Math.max(1, k * .8), -w - (kind === 1 ? .26 : .42), -.155], [.14, .10, kind === 3 ? .235 : .175], .018);
+  const q = F.arm.hand || 1, g = sculpt((x, y, z) => { const d = chain(x, y, z, A) / q; return (kind ? fist(x / q, (y + w) / q, z / q, d) : open(x / q, (y + w) / q, z / q, d)) * q; }, [-.16 * Math.max(1, k * .8), -w - (kind === 1 ? .26 : .42), -.155], [.14, .10, kind === 3 ? .235 : .175], .018);
   return chainSkin(g, (x, y) => smooth(-UP() + .09, -UP() - .09, y) + smooth(-w + .075, -w - .055, y));
 }
 

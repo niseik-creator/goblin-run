@@ -7,12 +7,12 @@ const ERRORS = [{ far: .0014, look: 1 }, { far: .0035, look: 1 }, { far: .008, l
 /** `slack`: how much may be seen of it, in points; more on a slow device. `fur`: draw the fuzz of figures at all? */
 export const spare = { slack: .45, fur: true };
 
-let worker, dead = false, id = 0; const jobs = new Map(), done = new Map(); // geometry -> promise of its ranges
+let worker, idle, dead = false, id = 0; const jobs = new Map(), done = new Map(); // geometry -> promise of its ranges
 function ask(g, pull) {
   if (done.has(g)) return done.get(g);
   const p = new Promise((ok) => {
     try { worker ||= Object.assign(new Worker(new URL('./simple.js', import.meta.url), { type: 'module' }), {
-      onmessage: ({ data }) => { const j = jobs.get(data.id); jobs.delete(data.id); j(data); }, onerror: () => { dead = true; for (const j of jobs.values()) j(null); jobs.clear(); } }); } catch { dead = true; }
+      onmessage: ({ data }) => { const j = jobs.get(data.id); jobs.delete(data.id); j(data); clearTimeout(idle); if (!jobs.size) idle = setTimeout(() => { if (!jobs.size) { worker?.terminate(); worker = null; } }, 1500); /* a worker that waits keeps all the memory it ever used */ }, onerror: () => { dead = true; for (const j of jobs.values()) j(null); jobs.clear(); } }); } catch { dead = true; }
     if (dead) return ok(null); const { index, attributes: { position, normal, uv } } = g, f = (a) => a && new Float32Array(a.array), m = { id: ++id, index: index && index.array.slice(), position: f(position), normal: f(normal), uv: f(uv), pull, errors: ERRORS };
     jobs.set(id, ok); worker.postMessage(m, [m.index, m.position, m.normal, m.uv, m.pull].filter(Boolean).map((v) => v.buffer));
   }).then((r) => {

@@ -11,9 +11,8 @@ export const aside = (f) => { const s = seed; f(); seed = s; };
 export const col = (h) => new THREE.Color(h);
 const hash = (x, y, z = 0) => { const s = sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - floor(s); };
 export function noise(x, y, z = 0) {
-  const X = floor(x), Y = floor(y), Z = floor(z), f = (t) => t * t * (3 - 2 * t), u = f(x - X), v = f(y - Y), w = f(z - Z);
-  const at = (a, b, c) => hash(X + a, Y + b, Z + c), l = (c) => lerp(lerp(at(0, 0, c), at(1, 0, c), u), lerp(at(0, 1, c), at(1, 1, c), u), v);
-  return lerp(l(0), l(1), w) * 2 - 1;
+  const X = floor(x), Y = floor(y), Z = floor(z), a = x - X, b = y - Y, c = z - Z, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), w = c * c * (3 - 2 * c);
+  return lerp(lerp(lerp(hash(X, Y, Z), hash(X + 1, Y, Z), u), lerp(hash(X, Y + 1, Z), hash(X + 1, Y + 1, Z), u), v), lerp(lerp(hash(X, Y, Z + 1), hash(X + 1, Y, Z + 1), u), lerp(hash(X, Y + 1, Z + 1), hash(X + 1, Y + 1, Z + 1), u), v), w) * 2 - 1;
 }
 
 /** Shared uniforms: time and the player's position (props between camera and player dissolve). */
@@ -152,7 +151,7 @@ const rounder = (g) => { g.deleteAttribute('uv'); return g; };
 /** A heap of cotton candy, about 1 in radius and .85 high: soft lumps that have melted together. */
 export function cotton(tint = 0xffb3d2, { step = .075, o = rnd() * 60 } = {}) {
   const L = [[0, .42, -.05, .50], [.42, .36, .12, .40], [-.45, .34, .05, .42], [.1, .26, .45, .36], [-.2, .62, -.05, .30], [.24, .60, -.12, .29], [.74, .20, .18, .27], [-.76, .18, .22, .28], [-.36, .20, .50, .28], [.46, .18, .48, .27], [0, .22, -.5, .36], [.55, .2, -.36, .3], [-.55, .2, -.36, .32]].map(([x, y, z, q], i) => [x + .07 * sin(o + i * 2), y, z + .07 * cos(o + i * 3), q * (1 + .12 * sin(o * 2 + i * 5))]);
-  const g = sculpt((x, y, z) => { let d = 9; for (const [a, b, c, q] of L) d = smin(d, hypot(x - a, (y - b) * 1.12, z - c) - q, .045); return max(d - .035 * noise(x * 5 + o, y * 5, z * 5) - .014 * noise(x * 14, y * 14 + o, z * 14), -.06 - y); }, [-1.15, -.1, -1], [1.15, 1.05, 1], step);
+  const g = sculpt((x, y, z) => { let d = 9; for (let i = 0; i < L.length; i++) { const l = L[i], a = x - l[0], b = (y - l[1]) * 1.12, c = z - l[2]; d = smin(d, Math.sqrt(a * a + b * b + c * c) - l[3], .045); } return max(d - .035 * noise(x * 5 + o, y * 5, z * 5) - .014 * noise(x * 14, y * 14 + o, z * 14), -.06 - y); }, [-1.15, -.1, -1], [1.15, 1.05, 1], step);
   const P = col(tint), W = col(0xfff8fa), B = col(0xc9dcff);
   return part(rounder(g), (x, y, z, k) => { const m = noise(x * 1.7 + o, y * 1.7, z * 1.7 + o) + .3 * noise(x * 5, y * 5 + o, z * 5); k.copy(W).lerp(P, smooth(.02, .75, m)).lerp(B, smooth(.25, .65, -m) * .75); }, { rough: 1, fuzz: .5, glitter: .3 });
 }
@@ -160,7 +159,7 @@ export function cotton(tint = 0xffb3d2, { step = .075, o = rnd() * 60 } = {}) {
 export function chocolate({ step = .04, o = rnd() * 50 } = {}) {
   const S = [], add = (pts, r0, r1) => { for (let k = 1; k < pts.length; k++) S.push([pts[k - 1], pts[k], lerp(r0, r1, (k - 1) / (pts.length - 1)), lerp(r0, r1, k / (pts.length - 1))]); };
   const polar = (a, q, y) => [cos(a) * q, y, sin(a) * q], line = (n, fn) => Array.from({ length: n + 1 }, (_, k) => fn(k / n));
-  const body = [[.94, .17], [.72, .23], [.45, .32], [.2, .44], [-.1, .62]], wide = (y) => { let k = 0; while (k < 3 && y < body[k + 1][0]) k++; const [y0, r0] = body[k], [y1, r1] = body[k + 1]; return lerp(r1, r0, max(0, Math.min(1, (y - y1) / (y0 - y1)))); };
+  const body = [[.94, .17], [.72, .23], [.45, .32], [.2, .44], [-.1, .62]], wide = (y) => { let k = 0; while (k < 3 && y < body[k + 1][0]) k++; const p = body[k], q = body[k + 1]; return lerp(q[1], p[1], max(0, Math.min(1, (y - q[0]) / (p[0] - q[0])))); };
   // Folds lying on the body like thick cloth: they waver, cross each other and spread a little at the foot
   for (let i = 0; i < 21; i++) { const a = i / 21 * TAU + .1 * sin(o + i * 4), w = .042 + .02 * abs(sin(o + i * 5)), foot = .05 + .11 * abs(sin(o * 2 + i * 2.7)); add(line(11, (t) => { const y = .93 - .98 * t; return polar(a + .24 * sin(t * 4.2 + i * 1.9 + o) * smooth(0, .3, t), wide(y) + .012 + foot * smooth(.75, 1, t) + .03 * sin(t * 8 + i * 2), y); }), w, w * 1.45); }
   // Arches standing out in front of dark hollows, each with a small curl on the shoulder
@@ -170,10 +169,10 @@ export function chocolate({ step = .04, o = rnd() * 50 } = {}) {
   }
   // Folded top
   add(line(14, (t) => polar(t * 10 + o, .17 * (1 - t * .8), .93 + .06 * t)), .055, .04);
-  const g = sculpt((x, y, z) => {
-    let d = max((hypot(x, z) - wide(y) + .03) * .8, y - .94);
-    for (const [a, h] of arch) d = max(d, -ellipsoid(x - cos(a) * wide(h * .45), y - h * .42, z - sin(a) * wide(h * .45), .17, h * .42, .17));
-    for (const [a, b, u, v] of S) { const m = max(abs(x - (a[0] + b[0]) / 2), abs(y - (a[1] + b[1]) / 2), abs(z - (a[2] + b[2]) / 2)) - .2; if (m > d) continue; d = smin(d, capsule(x, y, z, a, b, u, v), .02); } return max(d, -.08 - y);
+  const hollow = arch.map(([a, h]) => [cos(a) * wide(h * .45), h * .42, sin(a) * wide(h * .45)]), g = sculpt((x, y, z) => {
+    let d = max((Math.sqrt(x * x + z * z) - wide(y) + .03) * .8, y - .94);
+    for (let i = 0; i < 3; i++) { const o = hollow[i]; d = max(d, -ellipsoid(x - o[0], y - o[1], z - o[2], .17, o[1], .17)); }
+    for (let i = 0; i < S.length; i++) { const s = S[i], a = s[0], b = s[1], m = max(abs(x - (a[0] + b[0]) / 2), abs(y - (a[1] + b[1]) / 2), abs(z - (a[2] + b[2]) / 2)) - .2; if (m > d) continue; d = smin(d, capsule(x, y, z, a, b, s[2], s[3]), .02); } return max(d, -.08 - y);
   }, [-1.02, -.12, -1.02], [1.02, 1.12, 1.02], step);
   // Darker down in the folds than on their backs
   const D = col(0x1d0c07), H = col(0x4a2418); return part(rounder(g), (x, y, z, k) => k.copy(D).lerp(H, smooth(-.05, .09, hypot(x, z) - wide(y)) * (.8 + .2 * noise(x * 6, y * 6, z * 6))), { rough: .34 });
