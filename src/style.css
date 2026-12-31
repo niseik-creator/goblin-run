@@ -48,15 +48,16 @@ header { position: absolute; top: calc(12px + var(--t)); left: calc(14px + var(-
 #sway > canvas { width: var(--d); height: var(--d); margin: calc(var(--d) / -2); will-change: transform; }
 #near { opacity: .9; }
 /* Behind the whirl, seen through its open middle */
-#dusk { width: 90vmax; height: 90vmax; margin: -45vmax; background: radial-gradient(closest-side, #fff8f0 0 6%, #ffc2ea 16%, #a13fd0 40%, #3a1070 70%); }
+#dusk { width: 44vmax; height: 44vmax; margin: -22vmax; background: radial-gradient(circle, #fff8f0 0 2.7vmax, #ffc2ea 7.2vmax, #a13fd0 18vmax, #3a1070 31.5vmax); }
 #light { width: 96vmin; height: 96vmin; margin: -48vmin; background: radial-gradient(closest-side, #fff 0 10%, rgba(255,240,250,.94) 20%, rgba(255,176,232,.55) 40%, rgba(255,140,220,.16) 68%, transparent); will-change: transform, opacity; }
-#load.studio #dusk { background: radial-gradient(closest-side, #fbfff4 0 6%, #a8f5e4 16%, #1c8fa8 40%, #123064 70%); }
+#load.studio #dusk { background: radial-gradient(circle, #fbfff4 0 2.7vmax, #a8f5e4 7.2vmax, #1c8fa8 18vmax, #123064 31.5vmax); }
 #load.studio #light { background: radial-gradient(closest-side, #fff 0 10%, rgba(244,255,244,.94) 20%, rgba(150,244,226,.55) 40%, rgba(110,220,230,.16) 68%, transparent); }
-#load.arena #dusk { background: radial-gradient(closest-side, #fffaf0 0 6%, #ffdf9c 16%, #7b46b4 40%, #1c0e4c 70%); }
+#load.arena #dusk { background: radial-gradient(circle, #fffaf0 0 2.7vmax, #ffdf9c 7.2vmax, #7b46b4 18vmax, #1c0e4c 31.5vmax); }
 #load.arena #light { background: radial-gradient(closest-side, #fff 0 8%, rgba(255,248,226,.94) 18%, rgba(255,214,140,.50) 38%, rgba(200,140,255,.18) 68%, transparent); }
 /* The one who flies: a sheet of pictures behind a window as large as one of them */
 #hero { width: min(72vw, 48vh); aspect-ratio: 288/352; translate: -50% -25%; will-change: transform, opacity; }
 #load.arena #hero { width: min(80vw, 54vh); translate: -50% -40%; }
 #hero::before { content: ""; position: absolute; inset: -6%; background: radial-gradient(closest-side, rgba(40,6,70,.42), transparent); }
+#loop { position: absolute; inset: 0; will-change: transform; }
 #hero i { position: absolute; inset: 0; overflow: hidden; will-change: transform; }
 #hero canvas { position: absolute; left: 0; top: 0; width: 500%; height: 400%; will-change: transform; }

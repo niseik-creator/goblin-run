@@ -5,7 +5,7 @@ const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.
 const open = async (first) => {
   const c = await b.createBrowserContext(), p = await c.newPage(); p.on('pageerror', (e) => check('page error', false, e.message)); p.on('console', (m) => m.type() === 'error' && check('console', false, m.text())); await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const t = Date.now(); await p.goto(url); await p.waitForFunction('window.__g', { timeout: 40000 }); if (first) console.log('klar efter ms', Date.now() - t);
-  await p.evaluate(() => { const g = window.g = __g, A = window.A = g.worlds.arena, G = g.controls; window.S = [0, 0, 0]; G.read = () => { [G.x, G.y, G.jump] = S; S[2] = 0; return G; };
+  await p.evaluate(() => { const g = window.g = __g; window.start = { geo: g.renderer.info.memory.geometries }; const A = window.A = g.worlds.arena, G = g.controls; window.S = [0, 0, 0]; G.read = () => { [G.x, G.y, G.jump] = S; S[2] = 0; return G; };
     /** Steers towards a place until `done`. */ window.to = async (x, z, done, ms = 8000) => { const t = performance.now(); while (!done() && performance.now() - t < ms) { const dx = x - g.pos.x, dz = z - g.pos.z, l = Math.hypot(dx, dz) || 1, k = Math.min(1, l * 2.5); S[0] = dx / l * k; S[1] = -dz / l * k; await new Promise(requestAnimationFrame); } S[0] = S[1] = 0; return done(); };
     window.wait1 = (ms) => new Promise((r) => setTimeout(r, ms)); window.until = async (f, ms = 8000) => { const t = performance.now(); while (!f() && performance.now() - t < ms) await new Promise((r) => setTimeout(r, 30)); return !!f(); }; });
   return p;
@@ -16,6 +16,7 @@ const lane1 = async () => {
   check('begins on the podium in the castle square', await p.evaluate(() => g.state().mode === 'arena' && g.pos.y > .3 && Math.hypot(g.pos.x, g.pos.z) < .3)); check('nothing else is built yet', await p.evaluate(() => !g.worlds.studio && !g.worlds.course));
   check('no buttons but the sound and the jump', await p.evaluate(() => [...document.querySelectorAll('button')].filter((e) => e.getClientRects().length).map((e) => e.id).sort().join()) === 'jump,snd');
   check('reels, portal and name are in the picture with her', await p.evaluate(() => A.frame.every((v) => { const q = v.clone().project(g.camera); return Math.abs(q.x) <= 1 && Math.abs(q.y) <= 1; })));
+  const held = await p.evaluate(() => [g.renderer.info.memory.geometries, start.geo]); check('the worlds one has left are out of the graphics memory', held[0] < held[1] + 40, held.join());
   const sign = await p.evaluate(async () => { const E = A.emblem, n = A.reels.index, o = { first: E.now === n }; o.whole = await until(() => E.whole, 20000); A.reels.turn(1 - n, 1); await until(() => !A.reels.rolling); o.there = await until(() => E.now === 1 - n, 3000); A.reels.turn(n, 1); await until(() => !A.reels.rolling); o.back = await until(() => E.now === n, 3000); return o; });
   check('the sign over the portal goes with the reels', Object.values(sign).every(Boolean), JSON.stringify(sign));
   check('no words of help', await p.evaluate(() => document.getElementById('toast').textContent) === '');

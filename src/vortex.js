@@ -3,8 +3,9 @@
 // Building a world blocks the page for long stretches, so nothing here is drawn along the way: the pictures are made before it sets off,
 // and only turn and grow. That is done by the compositor alone. The whirl looks the same Q times larger and a little further round, so it can go on for ever.
 // The way home is another one: a quiet night sky with rings of golden light that sink away behind one, who now comes towards us.
-import { COLS, ROWS } from './portrait.js';
-const $ = (id) => document.getElementById(id), Q = 1.5, OUT = .62, HOME = -.16, SIZE = 1536, DUST = 1024, LAP = 560, SLOW = 1300, LAST = 2300, OPEN = 1150; // ms: one round, the shortest trip, and how long the light takes to open
+import * as THREE from 'three';
+import { COLS, ROWS, settle } from './portrait.js';
+const $ = (id) => document.getElementById(id), Q = 1.5, OUT = .62, HOME = -.16, SIZE = 1280, DUST = 768, LAP = 560, SLOW = 1300, LAST = 2500, OPEN = 1150; // ms: one round, the shortest trip, and how long the light takes to open
 const INKS = { course: [[1, .26, .66], [1, .80, .42], [.36, .10, .66]], studio: [[.10, .78, .80], [.86, .96, .50], [.13, .20, .52]], arena: [[.62, .34, .86], [1, .74, .34], [.10, .06, .30]] };
 export const LIGHT = { course: 0xff8fd0, studio: 0x7fe8e0, arena: 0xc39cff };
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -27,19 +28,21 @@ const SHADER = `precision highp float;varying vec2 p;uniform vec3 a,b,c;uniform 
     k+=mix(a,b,.4)*pow(vn(vec2(v*16.+3.,u*2.),vec2(16.,2.)),4.)*.8;k+=vec3(1.,.95,.9)*(sparks(vec2(v*70.,u*7.),vec2(70.,7.),.10,vec2(6.,6.))*.9+sparks(vec2(v*38.,u*4.),vec2(38.,4.),.10,vec2(9.,3.))*.9);
     float x=smoothstep(.055,.125,r)*smoothstep(1.,.93,r);gl_FragColor=vec4(min(k,vec3(1.))*x,x);}`; // open in the middle: that is where the new world comes out
 
-function painter() {
-  const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl', { antialias: false, preserveDrawingBuffer: true, premultipliedAlpha: true }); if (!gl) return null;
-  const pr = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, 'attribute vec2 q;varying vec2 p;void main(){p=q;gl_Position=vec4(q,0.,1.);}'], [gl.FRAGMENT_SHADER, SHADER]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS) && !gl.isContextLost()) console.warn('vortex', gl.getShaderInfoLog(o)); gl.attachShader(pr, o); }
-  gl.linkProgram(pr); gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const q = gl.getAttribLocation(pr, 'q'); gl.enableVertexAttribArray(q); gl.vertexAttribPointer(q, 2, gl.FLOAT, false, 0, 0);
-  const at = (n) => gl.getUniformLocation(pr, n);
-  return { end() { gl.getExtension('WEBGL_lose_context')?.loseContext(); }, paint(to, size, inks, dust) {
-    canvas.width = canvas.height = size; gl.viewport(0, 0, size, size); ['a', 'b', 'c'].forEach((n, i) => gl.uniform3fv(at(n), inks[i])); gl.uniform1f(at('dust'), dust ? 1 : 0); gl.uniform1f(at('home'), inks === INKS.arena ? 1 : 0); gl.uniform1f(at('TH'), !dust && inks === INKS.arena ? HOME : OUT); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    to.width = to.height = size; to.getContext('2d').drawImage(canvas, 0, 0);
-  } };
+/** Paints with the game's own renderer, one small tile after the other: a second WebGL context, or one large picture, is more than a phone may have to spare. */
+const TILE = 256; let brush = null;
+function paint(renderer, to, size, inks, dust) {
+  brush ||= (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const U = {}; for (const k of ['a', 'b', 'c']) U[k] = { value: new THREE.Vector3() }; for (const k of ['dust', 'TH', 'home']) U[k] = { value: 0 }; U.part = { value: new THREE.Vector3() };
+    const m = new THREE.Mesh(g, new THREE.RawShaderMaterial({ uniforms: U, vertexShader: 'attribute vec3 position;varying vec2 p;uniform vec3 part;void main(){p=part.xy+position.xy*part.z;gl_Position=vec4(position,1.);}', fragmentShader: SHADER, depthTest: false, depthWrite: false, blending: THREE.NoBlending })); m.frustumCulled = false; const s = new THREE.Scene(); s.add(m); return { s, U, cam: new THREE.Camera(), px: new Uint8Array(TILE * TILE * 4) }; })();
+  const { s, U, cam, px } = brush, home = inks === INKS.arena, target = new THREE.WebGLRenderTarget(TILE, TILE, { depthBuffer: false }), ctx = to.getContext('2d'), out = new ImageData(TILE, TILE), d = out.data;
+  ['a', 'b', 'c'].forEach((n, i) => U[n].value.fromArray(inks[i])); U.dust.value = dust ? 1 : 0; U.home.value = home ? 1 : 0; U.TH.value = !dust && home ? HOME : OUT; if (to.width !== size) to.width = to.height = size; const f = TILE / size;
+  for (let y = 0; y < size; y += TILE) for (let x = 0; x < size; x += TILE) {
+    U.part.value.set(-1 + 2 * x / size + f, 1 - 2 * y / size - f, f); renderer.setRenderTarget(target); renderer.render(s, cam); renderer.readRenderTargetPixels(target, 0, 0, TILE, TILE, px); settle(px, d, TILE, TILE); ctx.putImageData(out, x, y);
+  }
+  renderer.setRenderTarget(null); target.dispose();
 }
 
-export function makeVortex() {
-  const L = $('load'), whirl = $('whirl'), near = $('near'), far = $('far'), hero = $('hero'), light = $('light'), sway = $('sway'), strip = hero.querySelector('canvas'), row = strip.parentElement;
+export function makeVortex(renderer) {
+  const L = $('load'), whirl = $('whirl'), near = $('near'), far = $('far'), hero = $('hero'), light = $('light'), sway = $('sway'), strip = hero.querySelector('canvas'), row = strip.parentElement, loop1 = $('loop');
   let runs = [], t0 = 0, painted = null, dusty = false;
   const play = (e, frames, o) => { const a = e.animate(frames, o); runs.push(a); return a; }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
   /** Growing evenly to the eye: every step as many times larger as the one before. `from`, `to`: in rounds. */
@@ -50,8 +53,8 @@ export function makeVortex() {
     get shown() { return !L.hidden; },
     /** Painted ahead of time, so that the journey sets off at once. */
     prepare(land) {
-      if (painted === land) return; const P = painter(); if (!P) return; const { paint } = P; paint(whirl, SIZE, INKS[land], false); painted = land;
-      if (!dusty) { dusty = true; paint(far, DUST, INKS[land], true); near.width = near.height = DUST; near.getContext('2d').drawImage(far, 0, 0); } P.end();
+      if (painted === land) return; paint(renderer, whirl, SIZE, INKS[land], false); painted = land;
+      if (!dusty) { dusty = true; paint(renderer, far, DUST, INKS[land], true); near.width = near.height = DUST; near.getContext('2d').drawImage(far, 0, 0); }
     },
     async open(land) {
       me.prepare(land); me.reset(); L.className = land; L.hidden = false; const still = calm(), home = me.home = land === 'arena', way = home ? [1, 0] : [0, 1] /* sinking away it must never grow smaller than the screen */, turn = home ? HOME : OUT, pace = home ? SLOW : LAP, loop = { iterations: Infinity };
@@ -60,6 +63,8 @@ export function makeVortex() {
         me.spin = play(whirl, flight(...way, 24, undefined, turn, way[0] * turn), { duration: pace, ...loop }); me.haze = play(far, flight(...way, 24, undefined, OUT, way[0] * OUT), { duration: pace * .62, ...loop }); me.rain = play(near, flight(...way, 24, undefined, OUT, way[0] * OUT), { duration: pace * .40, ...loop });
         play(sway, [0, .25, .5, .75, 1].map((o) => ({ offset: o, transform: `translate(${(3.2 * Math.sin(o * 6.283)).toFixed(2)}vmin, ${(2.4 * Math.sin(o * 12.566 + 1)).toFixed(2)}vmin) rotate(${(4 * Math.sin(o * 6.283 + 1)).toFixed(2)}deg)`, easing: 'ease-in-out' })), { duration: 5200, ...loop });
         play(light, [{ transform: 'scale(.92)' }, { transform: 'scale(1.10)' }], { duration: 760, direction: 'alternate', easing: 'ease-in-out', ...loop });
+        play(loop1, Array.from({ length: 41 }, (_, i) => { // a loop: once round along the wall of the whirl, wider in the middle of it, always with her feet outwards
+          const k = i / 40, e = k * k * (3 - 2 * k), g = 6.2832 * e * (home ? -1 : 1), r = Math.sin(Math.PI * k) ** .8, R = home ? 17 : 21; return { offset: k, transform: `translate(${(-Math.sin(g) * R * r).toFixed(2)}vmin, ${((Math.cos(g) - 1) * R * r * 1.25).toFixed(2)}vmin) rotate(${(g * 57.2958).toFixed(2)}deg) scale(${(1 - .20 * r).toFixed(3)})` }; }), { delay: home ? 1000 : 760, duration: 1350, fill: 'both' });
         play(row, Array.from({ length: 5 }, (_, i) => ({ transform: `translateY(${[0, -1.6, 0, 1.6, 0][i]}%) rotate(${[-5, 1, 6, 1, -5][i]}deg)`, easing: 'ease-in-out' })), { duration: 2500, ...loop });
         if (home) play(hero, [{ transform: 'translateY(-4vh) scale(.10) rotate(-200deg)', opacity: 0 }, { transform: 'translateY(-3vh) scale(.16) rotate(-150deg)', opacity: 1, offset: .15, easing: 'cubic-bezier(.3,.5,.3,1)' }, { transform: 'none', opacity: 1 }], { duration: 1250, fill: 'both' }); // out of the depth, turning once
         else play(hero, [{ transform: 'translateY(75vh) scale(2.5)', opacity: 0 }, { transform: 'translateY(30vh) scale(1.6)', opacity: 1, offset: .35, easing: 'cubic-bezier(.2,.7,.3,1)' }, { transform: 'none', opacity: 1 }], { duration: 950, fill: 'both' });

@@ -51,3 +51,12 @@ export function slim(root, { least = 300, whole = () => false, loose = 1 } = {})
     });
   }));
 }
+
+/** Takes a world that one has left out of the graphics memory. Whatever is needed is put back by itself when it is seen again: a phone has room for one world and the castle, not for all of them. */
+export function release(root) {
+  const seen = new Set(), drop = (t) => { if (t?.isTexture && !t.isRenderTargetTexture && t.image && !seen.has(t)) { seen.add(t); t.dispose(); } };
+  root.traverse((o) => {
+    if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); } if (o.isInstancedMesh) o.dispatchEvent({ type: 'dispose' });
+    for (const m of [o.material].flat()) if (m && !seen.has(m)) { seen.add(m); for (const k in m) if (m[k]?.isTexture) drop(m[k]); for (const k in m.uniforms) drop(m.uniforms[k].value); }
+  });
+}

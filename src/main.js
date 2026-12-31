@@ -18,7 +18,7 @@ import { makeCast, remembered, remember } from './cast.js';
 import { makeVortex, LIGHT } from './vortex.js';
 import { portrait } from './portrait.js';
 import { smooth } from './geo.js';
-import { slim, spare, spared } from './spare.js';
+import { slim, spare, spared, release } from './spare.js';
 import { logoReady } from './logo3d.js';
 
 const $ = (id) => document.getElementById(id), view = $('game');
@@ -81,7 +81,7 @@ const spot = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
 }));
 spot.renderOrder = 1; spot.visible = false; scene.add(spot); let warming = false; let under = -Infinity, below = null; const UP = new THREE.Vector3(0, 1, 0);
 const safe = new THREE.Vector3();
-let loading = null; const vortex = makeVortex(), frame1 = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r, 0); }); }), within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
+let loading = null; const vortex = makeVortex(renderer), frame1 = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r, 0); }); }), within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
 /** Things that only show now and then are drawn once in advance, so that the first jump does not wait for them. */
 const prime = (on) => { warming = on; for (const q of [world.berries, world.balls, world.floaters, world.party, world.aura, world.organ, world.isle, world.current, comet, halo, magic, trail]) q?.warm(on); };
 /** The berries share one film, whichever world comes first. */
@@ -106,12 +106,17 @@ async function raise(m) {
   if (m !== 'course') { const shy = []; for (const f of [goblin, ...(m === 'studio' ? cast.spots.map((q) => q.g) : [])]) f?.traverse((o) => { if (!o.visible) { o.visible = true; shy.push(o); } }); for (const q of [world.berries, world.party?.berries]) q?.plain(); renderer.shadowMap.needsUpdate = true; glow(scene, camera, false); /* the hands they wave with and their happy eyes are hidden again by every step: a picture of their own */ for (const o of shy) o.visible = false; }
   prime(false); for (const o of seen) o.frustumCulled = true; await frame1(); choose(); await frame1();
 }
+/** A world that was let go of (see `release`) is put back whole, behind the vortex, and not bit by bit while one runs through it. */
+function again() {
+  const seen = []; scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; seen.push(o); } }); prime(true); renderer.shadowMap.needsUpdate = true; show(0, true);
+  prime(false); for (const o of seen) o.frustumCulled = true; stale = true;
+}
 /** The journey to another world, through the vortex. A world that is not there yet is raised meanwhile. `whole`: through a portal, where the trip always has its full length and ends with an arrival; otherwise it is over as soon as the world is ready. */
 async function load(m, whole) {
   const was = mode, home = m === 'arena', key = [goblin.figure.id, home, JSON.stringify(goblin.outfit)].join(); await frame1();
   try { vortex.prepare(m); if (pictured !== key) { portrait(renderer, scene, hemi, sun, goblin, vortex.strip, LIGHT[m], home); pictured = key; stale = true; await frame1(); } } catch (e) { console.warn('vortex', e); } // without its pictures the journey still goes on
-  await vortex.open(m); await frame1();
-  try { if (worlds[m]) { enter(m); show(0, true); await frame1(); } else await raise(m); await frame1(); if (whole) await vortex.rest(); } catch (e) { console.error(e); worlds[m] = null; enter(worlds[was] ? was : 'arena'); toast('Verdenen kunne ikke åbnes. Prøv igen.', 4000); vortex.done(); last = performance.now(); return; }
+  await vortex.open(m); await frame1(); if (whole && world) { scene.remove(world.group); release(world.group); }
+  try { if (worlds[m]) { enter(m); if (whole) again(); else show(0, true); await frame1(); } else await raise(m); await frame1(); if (whole) await vortex.rest(); } catch (e) { console.error(e); worlds[m] = null; enter(worlds[was] ? was : 'arena'); toast('Verdenen kunne ikke åbnes. Prøv igen.', 4000); vortex.done(); last = performance.now(); return; }
   if (whole) arrive(); last = performance.now(); acc = 0; vortex.leave(); begin(m);
 }
 let pictured = null;
