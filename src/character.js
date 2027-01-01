@@ -572,7 +572,7 @@ export class Goblin extends THREE.Group {
   soar(u, dt, front = false) {
     const w = (k, at = 0) => sin((u * k + at) * TAU), own = this.figure.arm.upper > .3 ? .8 : 1; this.time = u * 2; this.dt = dt; this.air = this.run = this.duck = 0; this.vy = 0; this.gale = { x: 3 * w(1, .1) + 2 * w(2, .4), y: .5 + 1.5 * w(2), z: -6 + 3.5 * w(2, .3) };
     this.apply({ ...idlePose(0), breath: w(1), bob: .02 * w(1), hipPitch: 4, hipYaw: 5 * w(1), pitch: -7 + 2 * w(1, .2), yaw: 5 * w(1, .1), roll: 3 * w(1, .3), headPitch: (front ? -58 : -30) + 3 * w(1, .4), headYaw: 7 * w(1, .55), headRoll: 5 * w(1, .3), hat: -6 + 6 * w(2), hatSide: 5 * w(1),
-      earUp: -8 + 8 * w(2, .2), earTip: -10 + 9 * w(2, .05), earFwd: -14, aRs: -14 + 8 * w(1), aRo: (92 + 9 * w(1, .25)) * own, aRe: 14, aRi: 6, aLs: -14 - 8 * w(1), aLo: (92 - 9 * w(1, .25)) * own, aLe: 14, aLi: 6, fist: 0, wrist: 8 * w(2),
+      earUp: 38 + 6 * w(2, .2), earTip: 7 + 7 * w(2, .05), earFwd: -6 + 3 * w(1, .2), aRs: -14 + 8 * w(1), aRo: (92 + 9 * w(1, .25)) * own, aRe: 14, aRi: 6, aLs: -14 - 8 * w(1), aLo: (92 - 9 * w(1, .25)) * own, aLe: 14, aLi: 6, fist: 0, wrist: 8 * w(2),
       rx: .12, rz: -.20 + .10 * w(2), rp: -62 + 10 * w(2), rl: .07 + .05 * w(2), lx: .12, lz: -.20 - .10 * w(2), lp: -62 - 10 * w(2), ll: .07 - .05 * w(2), toe: 4 }); this.gale = null;
   }
   /** speed: ratio of full running speed (0..1) */
