@@ -48,7 +48,7 @@
 <div id="veil"></div>
 <div id="load" role="status" aria-label="Gør verdenen klar" hidden></div>
 <script>(() => {
-  const S = document.getElementById('start'), F = S.querySelector('form'), I = F.querySelector('#kode'), M = F.querySelector('.keep input'), W = F.querySelector('small'), at = new URL('assets/game-df7567f16d.bin', document.baseURI).href, get = () => fetch(at).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }); let file = get(), busy = false; file.catch(() => {});
+  const S = document.getElementById('start'), F = S.querySelector('form'), I = F.querySelector('#kode'), M = F.querySelector('.keep input'), W = F.querySelector('small'), at = new URL('assets/game-095445ebb5.bin', document.baseURI).href, get = () => fetch(at).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }); let file = get(), busy = false; file.catch(() => {});
   // The code stays on this device only, and only if the player wants it to
   const NAME = 'goblin-kode', store = { get() { try { return localStorage.getItem(NAME); } catch { return null; } }, set(v) { try { v ? localStorage.setItem(NAME, v) : localStorage.removeItem(NAME); } catch { /* private mode */ } } };
   const open = async (code, known) => {
