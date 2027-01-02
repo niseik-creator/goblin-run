@@ -26,7 +26,7 @@
 @media (max-height: 480px) and (orientation: landscape) { #start form { margin: 0; } }
 #start form.no input[type=text] { animation: no .35s; } @keyframes no { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
 </style>
-  <link rel="stylesheet" crossorigin href="./assets/index-yiXSrix2.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-BT2SzeXG.css">
 </head>
 <body>
 <div id="start" role="status" aria-label="World of Sofie, gør klar"><img src="./assets/logo-D8bBlHM9.webp" alt="World of Sofie" width="892" height="1028" draggable="false" onload="this.classList.add('in'); window.logoAt = performance.now()"><b></b><form><label for="kode">Skriv koden</label><input id="kode" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"><label class="keep"><input type="checkbox" checked> Husk mig</label><button>Spil</button><small role="alert"></small></form></div>
@@ -35,7 +35,7 @@
 <div id="ui">
   <!-- The top (src/topbar.js): the glass with the magic and her hat as its lid are drawn in the picture (src/tube.js); here are the diamonds on a plate of their own, the drop with what one still carries home, and the spark that wakes the magic button. Figures come from src/signs.js, the diamond and all buttons from src/assets/signs.webp (src/sheet.js) -->
   <div id="bar" role="meter" aria-label="Magisk kraft" aria-valuemin="0" aria-valuemax="24" aria-valuenow="0">
-    <div class="gem" role="img" aria-label="Diamanter"><span class="num"></span><span class="sym"></span></div>
+    <div class="gem" role="img" aria-label="Diamanter"><span class="num"></span><span class="sym"></span><span class="slots"></span></div>
     <span class="drop" role="img" aria-label="Magi på vej hjem"><i class="skin"></i><span class="num"></span></span>
     <i class="spark"></i>
   </div>
@@ -48,7 +48,7 @@
 <div id="veil"></div>
 <div id="load" role="status" aria-label="Gør verdenen klar" hidden></div>
 <script>(() => {
-  const S = document.getElementById('start'), F = S.querySelector('form'), I = F.querySelector('#kode'), M = F.querySelector('.keep input'), W = F.querySelector('small'), at = new URL('assets/game-a19e9f3731.bin', document.baseURI).href, get = () => fetch(at).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }); let file = get(), busy = false; file.catch(() => {});
+  const S = document.getElementById('start'), F = S.querySelector('form'), I = F.querySelector('#kode'), M = F.querySelector('.keep input'), W = F.querySelector('small'), at = new URL('assets/game-9800689645.bin', document.baseURI).href, get = () => fetch(at).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }); let file = get(), busy = false; file.catch(() => {});
   // The code stays on this device only, and only if the player wants it to
   const NAME = 'goblin-kode', store = { get() { try { return localStorage.getItem(NAME); } catch { return null; } }, set(v) { try { v ? localStorage.setItem(NAME, v) : localStorage.removeItem(NAME); } catch { /* private mode */ } } };
   const open = async (code, known) => {
